@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 640" width="680" height="640" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Three-tier ticket resolution workflow</title>
+  <desc id="d">Tickets pass down three tiers. Tier 1 rules and the optional tier 2 Jev classifier each send confident matches straight to rendering. Tickets neither decides reach the tier 3 matcher agent, then verification and a judge, which either confirm the match for rendering or escalate to an engineer.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M2 1 L8 5 L2 9" fill="none" stroke="#5E5E5E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .bg { fill: #FFFFFF; }
+      .code rect { fill: #EFEFEF; stroke: #5E5E5E; }
+      .code .th { fill: #2C2C2C; }
+      .code .ts { fill: #5E5E5E; }
+      .jev rect { fill: #E1F5EE; stroke: #0F6E56; }
+      .jev .th { fill: #085041; }
+      .jev .ts { fill: #0F6E56; }
+      .llm rect { fill: #EEEDFE; stroke: #534AB7; }
+      .llm .th { fill: #3C3489; }
+      .llm .ts { fill: #534AB7; }
+      rect { stroke-width: 1; }
+      .th { font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .ts { font-size: 12px; text-anchor: middle; dominant-baseline: central; }
+      .lg { font-size: 12px; fill: #5E5E5E; dominant-baseline: central; }
+      .arr { fill: none; stroke: #5E5E5E; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="680" height="640" rx="8"/>
+
+  <g class="code"><rect x="60" y="40" width="240" height="56" rx="8"/><text class="th" x="180" y="58">Load and parse</text><text class="ts" x="180" y="78">Fields, innermost error</text></g>
+  <line class="arr" x1="180" y1="96" x2="180" y2="126" marker-end="url(#arrow)"/>
+
+  <g class="code"><rect x="60" y="136" width="240" height="56" rx="8"/><text class="th" x="180" y="154">Tier 1: rule engine</text><text class="ts" x="180" y="174">Exactly one rule fires</text></g>
+  <line class="arr" x1="180" y1="192" x2="180" y2="222" marker-end="url(#arrow)"/>
+  <path class="arr" d="M300 164 L500 164 L500 222" marker-end="url(#arrow)"/>
+
+  <g class="jev"><rect x="60" y="232" width="240" height="56" rx="8"/><text class="th" x="180" y="250">Tier 2: Jev classifier</text><text class="ts" x="180" y="270">Optional, off by default</text></g>
+  <line class="arr" x1="300" y1="260" x2="370" y2="260" marker-end="url(#arrow)"/>
+  <line class="arr" x1="180" y1="288" x2="180" y2="318" marker-end="url(#arrow)"/>
+
+  <g class="code"><rect x="380" y="232" width="240" height="56" rx="8"/><text class="th" x="500" y="250">Render resolution</text><text class="ts" x="500" y="270">Article's own steps</text></g>
+
+  <g class="llm"><rect x="60" y="328" width="240" height="56" rx="8"/><text class="th" x="180" y="346">Tier 3: matcher agent</text><text class="ts" x="180" y="366">Claude or OpenAI</text></g>
+  <line class="arr" x1="180" y1="384" x2="180" y2="414" marker-end="url(#arrow)"/>
+
+  <g class="llm"><rect x="60" y="424" width="240" height="56" rx="8"/><text class="th" x="180" y="442">Verify and judge</text><text class="ts" x="180" y="462">Code checks, then judge</text></g>
+  <path class="arr" d="M300 452 L500 452 L500 298" marker-end="url(#arrow)"/>
+  <path class="arr" d="M180 480 L180 528 L370 528" marker-end="url(#arrow)"/>
+
+  <g class="code"><rect x="380" y="500" width="240" height="56" rx="8"/><text class="th" x="500" y="518">Escalate to engineer</text><text class="ts" x="500" y="538">No known article</text></g>
+
+  <g class="code"><rect x="60" y="592" width="16" height="16" rx="4"/></g><text class="lg" x="84" y="600">Plain code</text>
+  <g class="jev"><rect x="180" y="592" width="16" height="16" rx="4"/></g><text class="lg" x="204" y="600">Decision model</text>
+  <g class="llm"><rect x="330" y="592" width="16" height="16" rx="4"/></g><text class="lg" x="354" y="600">LLM call</text>
+</svg>
