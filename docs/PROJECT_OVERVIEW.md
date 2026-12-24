@@ -18,8 +18,10 @@ Working notes for the AYBI Senior AI Engineer take-home. This is the plan, not t
 ## What to build
 
 - A Mastra **workflow** that takes a tickets file and returns one result per ticket.
-- Two small **agents** used as steps inside it: a matcher and a judge.
-- Plain TypeScript functions for parsing, shortlisting and verification, with unit tests.
+- A deterministic **rule engine** that resolves the certain cases with no model call.
+- An optional **Jev classifier** tier, off by default.
+- Two small **agents** used as steps: a matcher and a judge.
+- Plain TypeScript functions for parsing and verification, with unit tests.
 - A **command-line entry point**: `npm run resolve -- path/to/tickets.json`.
 - An **evaluation script** that scores the workflow against hand labels for the 34 tickets.
 - **Tracing** stored locally, viewable in Mastra Studio.
@@ -27,16 +29,26 @@ Working notes for the AYBI Senior AI Engineer take-home. This is the plan, not t
 
 Out of scope: executing fixes automatically, a web interface, a vector database, a hosted deployment.
 
+## Design in one paragraph
+
+A fixed workflow with three tiers of increasing cost. Tier 1 is code: exact rules that decide the certain cases. Tier 2 is an optional decision model (Jev) that decides the clear-but-not-literal cases. Tier 3 is an LLM matcher, checked by code and, when uncertain, by an LLM judge. A ticket stops at the first tier that can decide it. Anything nobody can match is escalated as "no known article".
+
+```
+load -> parse -> tier 1: rules ----------------------------> render
+                    |
+                    v
+                 tier 2: Jev (optional) -------------------> render
+                    |
+                    v
+                 tier 3: matcher agent -> verify -> judge --> render
+                                                        \--> escalate
+```
+
 ## Why a workflow and not a free agent
 
-Every ticket follows the same path, so the order of steps is known in advance. A fixed workflow is cheaper, repeatable and testable step by step. A free agent that decides when to search adds unpredictability that 27 articles do not justify. The model is used only where code cannot decide.
+Every ticket follows the same path, so the order of steps is known in advance. A fixed workflow is cheaper, repeatable and testable step by step. A free agent that decides when to search adds unpredictability that 27 articles do not justify. Models are used only where code cannot decide.
 
 ## The workflow, step by step
-
-```
-load -> parse -> shortlist -> match (model) -> verify -> render
-                                                  \-> judge (model) -> render or escalate
-```
 
 ### 1. Load (code)
 
@@ -68,20 +80,70 @@ Example, INC-52445: the message ends after the last "failed:", so `innermostErro
 
 Fields that may be missing (start, end, duration, category, job name) are parsed as optional. The `Category` line is kept but treated as a weak hint: most values are "Other > Other (rule: default, best guess)".
 
-### 3. Shortlist (code)
+### 3. Tier 1: rule engine (code, decides)
 
-Produces hints for the model. It does not decide.
+Exact-pattern rules that map a ticket straight to an article. When exactly one rule fires, the ticket skips every model and goes to render.
 
-- **Literal signatures.** Some article signatures appear verbatim in errors and are reliable: `40197`, `2812`, `229`, `SQL1109N`, `7200 seconds`, `cannot be formatted to date`, `InternalServerError`.
-- **Structural rules.** Empty error plus a duration near seven days points to KB-024 (copy hangs until the platform timeout).
+Why hand-written rules: the articles' own `error_signatures` are mostly descriptive labels, not error text. KB-001's signatures are "staging folder exists" and "create table step fails", while the tickets say `Folder already exists at path`. Signatures cannot be matched mechanically, so the rules are written against real error strings.
 
-Example: INC-95319 contains "Sql error number: 40197", so the shortlist is `[KB-003]`.
+First-pass rule set:
 
-Limit found in the data: many signatures are descriptive labels, not error text. KB-001's signatures are "staging folder exists" and "create table step fails", while the tickets say `Folder already exists at path`. So a signature miss means nothing, and the model always sees all 27 articles with the shortlist marked as a hint. With this few articles, everything fits in one prompt.
+| Rule | Pattern in the ticket | Article | Sample tickets |
+| --- | --- | --- | --- |
+| R01 | `Sql error number: 40197` | KB-003 | INC-95319, INC-86748 |
+| R02 | `Sql error number: 2812` and `Could not find stored procedure` | KB-007 | INC-41544 |
+| R03 | `Sql error number: 229` and `EXECUTE permission was denied` | KB-008 | INC-14914 |
+| R04 | `SQL1109N` | KB-020 | INC-80239 |
+| R05 | `Folder already exists at path` | KB-001 | INC-19494, INC-22337, INC-86414 |
+| R06 | `Flight SQL` and `Deadline Exceeded` | KB-002 | INC-86387, INC-66838 |
+| R07 | `502` and `BadGateway` | KB-022 | INC-61750 |
+| R08 | `timeout after '7200' seconds` | KB-018 | INC-82226 |
+| R09 | `cannot be formatted to date` | KB-011 | INC-29772, INC-17602 |
+| R10 | Whole message is `InternalServerError executing request` | KB-025 | INC-64810 |
+| R11 | `NULL values in column` under `Validation failed` | KB-012 | INC-17747 |
+| R12 | `Transform job execution failed` | KB-010 | INC-26226 |
+| R13 | `see the Central MW child pipeline run` | KB-016 | INC-38140 |
+| R14 | `Inner activity name: Switch` with no further error | KB-009 | INC-76510, INC-39260, INC-92238 |
+| R15 | `PK_dm_` | KB-005 | INC-92657, INC-16499 |
+| R16 | Empty error, duration at least 6.9 days, last step `Copy data to Raw layer` | KB-024 | INC-52445 |
 
-### 4. Match (model, structured output)
+Checked by script against the 34 sample tickets: 24 are decided by exactly one rule, 10 match no rule, and none match two. Whether each of those 24 points at the right article still depends on the first-pass mapping.
 
-A Mastra agent receives the parsed ticket, the shortlist and all articles, and returns a Zod-validated object:
+What makes a rule safe to trust:
+
+- **Exact patterns with guards.** `2627` alone is not a rule: it appears in a staging duplicate (KB-006) and in INC-85642, which has no article.
+- **Exactly one rule must fire.** Zero hits, or two rules pointing at different articles, send the ticket down to the next tier.
+- **Rules never say "none".** An unknown error always goes on to a model.
+- **Zero false positives on the labelled set.** A test runs every rule against all 34 labels and fails on any wrong hit.
+- **Tied to the article version.** Each rule records its article ID and that article's `last_updated`. If the live article is missing or newer, the rule stops deciding and becomes a hint for the next tier.
+
+Rules live in one data file (`src/lib/rules.ts`), so adding a failure type is one entry plus one test case.
+
+### 4. Tier 2: Jev classifier (decision model, optional)
+
+Jev is TypeSafe AI's decision model. It answers typed questions about a text and returns structured values only: a choice with probabilities, a score, or a yes/no probability. It writes no prose. Mastra supports it through its `Classifier` primitive and a `.classifier()` workflow step.
+
+Where it goes: between the rules and the LLM. It handles tickets that are clear to a reader but not catchable by a literal pattern.
+
+- **Question asked:** "Which article explains this failure?" as a choice over the fetched article IDs plus `none`.
+- **It decides only when** the top choice is an article, its probability is above a threshold, and the gap to the second choice is wide. Both numbers are tuned on the labelled set.
+- **It never decides "none".** A `none` answer, or a low-confidence one, passes the ticket to tier 3 with Jev's top candidates attached as hints.
+- **Second use:** the judge's question in step 7 ("does this article's root cause explain this ticket?") is a yes/no decision, so Jev can serve as the judge when enabled.
+
+Example, INC-16328: the error is "Cannot connect to SQL Database ... Server provided routing information, but timeout already expired". No rule is safe here, because connection errors can also mean KB-015 (on-premises source unreachable). A classifier that returns KB-014 with high probability and KB-015 far behind can decide it without an LLM call.
+
+Why it is off by default:
+
+- The brief asks for Anthropic or OpenAI models so the reviewers can run the project. Jev is a hosted model with waitlisted access, and they may not have a key.
+- It returns no reasoning or quoted evidence, so the substring check in step 6 does not apply. Its decisions rest on a probability threshold alone.
+
+How it is switched: the tier runs only when `TYPESAFE_API_KEY` is set and `--tier2 jev` is passed. Without them the workflow goes from tier 1 straight to tier 3 and behaves identically for the reviewers.
+
+Value for the submission: it shows a three-speed design (code, fast decision model, LLM) and gives a measured comparison for the design document: accuracy, latency and cost with and without the tier.
+
+### 5. Tier 3: matcher agent (LLM, structured output)
+
+A Mastra agent on Claude or OpenAI receives the parsed ticket, any hints from earlier tiers, and all 27 articles. It returns a Zod-validated object:
 
 ```json
 {
@@ -92,40 +154,40 @@ A Mastra agent receives the parsed ticket, the shortlist and all articles, and r
 }
 ```
 
-`articleId` is an enum built at runtime from the fetched article IDs plus `"none"`. The model cannot return an article that does not exist.
+`articleId` is an enum built at runtime from the fetched article IDs plus `"none"`. The model cannot return an article that does not exist. With this few articles, everything fits in one prompt, so there is no retrieval step to miss the right one.
 
 This is where near-identical tickets are separated. Three primary-key violations, three outcomes:
 
-| Ticket | What the error says | Result |
-| --- | --- | --- |
-| INC-57931 | Lake-to-DWH copy, duplicate value is `(<TERMINAL>, <BUSINESS_KEY>)` | KB-006 |
-| INC-92657 | `dm.<ENTITY> FACT`, duplicate value is a hash | KB-005 |
-| INC-85642 | `adm.Watermark`, duplicate is a pipeline name and timestamp | none |
+| Ticket | What the error says | Result | Decided by |
+| --- | --- | --- | --- |
+| INC-92657 | `dm.<ENTITY> FACT`, duplicate value is a hash | KB-005 | Rule R15 |
+| INC-57931 | Lake-to-DWH copy, duplicate value is `(<TERMINAL>, <BUSINESS_KEY>)`, message truncated | KB-006 | Matcher |
+| INC-85642 | `adm.Watermark`, duplicate is a pipeline name and timestamp | none | Matcher and judge |
 
-### 5. Verify (code)
+### 6. Verify (code)
 
-Checks the model's answer before anyone trusts it:
+Checks the matcher's answer before anyone trusts it:
 
 - `articleId` exists in the fetched set, or is `"none"`.
 - `evidence` is a literal substring of the ticket. If the model quotes something the ticket does not say, the result is rejected.
-- If the shortlist had a literal-signature hit and the model chose a different article, the ticket is marked as a disagreement.
+- If an earlier tier left a hint and the matcher chose a different article, the ticket is marked as a disagreement.
 - Confidence below a threshold marks the ticket as uncertain.
 
-Clean results go to step 7. Disagreements and uncertain results go to step 6.
+Clean results go to render. Disagreements, uncertain results and every `none` go to the judge.
 
-### 6. Judge (model, uncertain cases only)
+### 7. Judge (LLM, uncertain cases only)
 
 A second agent, preferably on the other provider, answers one narrow question: does this article's root cause explain this ticket? It verifies; it does not choose.
 
 Example, INC-84115: the error says the self-hosted integration runtime is offline. A matcher could be tempted by KB-015 (cannot reach the on-premises source). The judge compares root causes: KB-015 is about a lost network path to the terminal, while here the runtime itself is down. It rejects the match and the ticket is escalated as "no known article".
 
-Running the judge only on uncertain cases keeps the cost close to one model call per ticket.
+Running the judge only on uncertain cases keeps the cost low: most tickets cost zero or one model call.
 
-### 7. Render (code)
+### 8. Render (code)
 
-Builds the final result. The resolution steps are copied from the chosen article, so the model never invents a fix.
+Builds the final result. The resolution steps are copied from the chosen article, so no model ever invents a fix. Every result records which tier decided it.
 
-Matched:
+Matched by a rule:
 
 ```json
 {
@@ -133,10 +195,10 @@ Matched:
   "status": "matched",
   "articleId": "KB-003",
   "articleTitle": "Target SQL database resource limit reached (error 40197 with code 1104 / 8645)",
-  "confidence": 0.95,
-  "evidence": "Sql error number: 40197 ... Error code 1104",
-  "resolutionSteps": ["(copied from KB-003)"],
-  "path": "shortlist+matcher"
+  "decidedBy": "rule",
+  "ruleId": "R01",
+  "evidence": "Sql error number: 40197",
+  "resolutionSteps": ["(copied from KB-003)"]
 }
 ```
 
@@ -146,20 +208,28 @@ Escalated:
 {
   "ticketId": "INC-18108",
   "status": "no_known_article",
+  "decidedBy": "matcher+judge",
   "summary": "Key vault secret is disabled or expired (expiry 2026-11-04).",
-  "nearestArticles": [],
   "action": "Escalate to an engineer; candidate for a new knowledge base article."
 }
 ```
 
-A third status, `needs_child_error`, covers articles such as KB-009 and KB-016 whose own guidance is "open the child run and read the real error". The honest output there is the article plus a note that the diagnosis is incomplete.
+A third status, `needs_child_error`, covers KB-009 and KB-016, whose own guidance is "open the child run and read the real error". The honest output there is the article plus a note that the diagnosis is incomplete.
 
-Results are written to `out/results.json` with a readable summary table in the terminal.
+Results are written to `out/results.json` with a readable summary table in the terminal, including how many tickets each tier decided.
+
+## Trade-offs to defend
+
+- **Rules are only certain for failures already seen.** They are hand-written, so each new failure type needs a new rule, and an unseen ticket could match a pattern for the wrong reason. Mitigations: narrow patterns, the one-rule requirement, the article-version check, and `--audit`.
+- **`--audit` mode.** Runs the LLM matcher on tickets the rules or Jev already decided and reports every disagreement. This is how the "100% sure" claim is measured instead of assumed.
+- **Jev adds a dependency the reviewers may not have.** Hence off by default, with identical behaviour without it.
+- **No embeddings or vector store.** 27 articles fit in a prompt. Retrieval becomes worth adding at a few hundred articles; the rule engine and matcher interface would not change.
 
 ## Evaluation
 
 - Hand-label all 34 tickets with the expected article or "none" (`evals/labels.json`).
-- Score exact match, and separately score the no-article cases, since false matches are the costly error.
+- Score exact match overall and per tier, and separately score the no-article cases, since false matches are the costly error.
+- Report cost and latency per tier, with and without tier 2.
 - Use Mastra's evals to run the workflow against the labels, and an LLM judge only for the quality of explanations.
 - Six articles (KB-013, 015, 019, 021, 023, 027) match none of the sample tickets. Write a few synthetic tickets for them, because the reviewers' own test tickets may hit them.
 
@@ -168,13 +238,14 @@ Results are written to `out/results.json` with a readable summary table in the t
 **No deployment is needed.** The brief asks for code the reviewers can run, not a hosted service.
 
 - **For the reviewers:** clone, `npm install`, copy `.env.example` to `.env` and add an Anthropic or OpenAI key, then `npm run resolve -- data/tickets.json`. Four steps, no accounts beyond the model provider.
-- **For my own testing:** everything runs on a laptop. Needs Node 22 or later and one API key. A full run of 34 tickets is a few dozen model calls.
+- **For my own testing:** everything runs on a laptop. Needs Node 22 or later and one API key. With the rule engine, a full run of 34 tickets is roughly ten to twenty model calls.
 - **Studio:** Mastra's local development server gives a browser view of the workflow, each run and its traces. Useful for debugging and for the follow-up conversation.
 - **Traces:** stored in a local file database, so nothing leaves the machine.
 - **If it ever had to be deployed:** Mastra can run as a server and documents managed runners and its own platform. In production this would be triggered by the ticketing system's webhook. One paragraph on that belongs in `DESIGN.md`; building it does not belong in the submission.
 
 ## To confirm before coding
 
-- Exact Mastra signatures for `createWorkflow`, `.foreach()`, `.branch()`, `structuredOutput`, `runEvals` and observability storage, against the installed version.
-- Whether Mastra's `Classifier` accepts Anthropic or OpenAI models. If so it is an alternative for step 4; if it needs a decision model such as Jev, keep it as an optional matcher behind a flag.
-- The ticket-to-article mapping in this file is a first pass and needs a careful read of each article.
+- Exact Mastra signatures for `createWorkflow`, `.foreach()`, `.branch()`, `.classifier()`, `structuredOutput`, `runEvals` and observability storage, against the installed version.
+- Whether Mastra's `Classifier` accepts a choice list built at runtime with 28 options, and whether it also accepts Anthropic or OpenAI models. If it does, tier 2 can run for the reviewers too.
+- Jev access: TypeSafe's API is hosted and was waitlisted at launch.
+- The ticket-to-article mapping and the rule table are a first pass. Each needs a careful read of the article before it is trusted.
