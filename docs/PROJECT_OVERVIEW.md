@@ -33,6 +33,10 @@ Out of scope: executing fixes automatically, a web interface, a vector database,
 
 A fixed workflow with three tiers of increasing cost. Tier 1 is code: exact rules that decide the certain cases. Tier 2 is an optional decision model (Jev) that decides the clear-but-not-literal cases. Tier 3 is an LLM matcher, checked by code and, when uncertain, by an LLM judge. A ticket stops at the first tier that can decide it. Anything nobody can match is escalated as "no known article".
 
+![Three-tier ticket resolution workflow](workflow.svg)
+
+The same flow as text:
+
 ```
 load -> parse -> tier 1: rules ----------------------------> render
                     |
