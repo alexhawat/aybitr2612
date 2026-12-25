@@ -70,6 +70,8 @@ Each decision with the alternatives considered and the reason. This feeds the "d
 - **Alternative.** Report them as plain matches; keep a fixed list of article IDs in code; or use the tag alone, which would also include KB-010.
 - **Why.** Those two articles say only "open the child run and read the real error". The honest output is the article plus a note that the diagnosis is incomplete. KB-010 is a transform failure with its own resolution branches, and the expected labels treat it as a match. Testing article data means new wrapper articles need no code change.
 
+- **Status.** Open for KB-010. Whether it should also be `needs_child_error` is undecided; see the open items in [BUILD_PLAN.md](BUILD_PLAN.md).
+
 ## D12. One bad ticket does not stop the batch
 
 - **Decision.** A ticket that cannot be parsed or processed gets a `failed` result.
