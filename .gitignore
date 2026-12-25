@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+.env
+.mastra/
+*.db
+*.db-*
+.DS_Store

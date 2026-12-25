@@ -1,0 +1,86 @@
+# 04 Classifier (tier 2)
+
+A decision model answers one typed question about the ticket. It returns a choice and, on some providers, a probability for every option. It writes no prose.
+
+It handles tickets that are clear to a reader but not catchable by a literal pattern.
+
+## Providers
+
+Mastra's `Classifier` takes a decision model, created with a provider's `decisionModel()` factory. It does not take a chat model.
+
+| Provider | Model | Choice probabilities | Role |
+| --- | --- | --- | --- |
+| OpenAI | `gpt-6-luna` | Yes | May decide |
+| TypeSafe | `jev-1.16.0` | Yes | May decide |
+| Anthropic | `claude-haiku-4-5-20251001` | No | Hints only |
+
+- Provider selection is in [07](07-cli-and-config.md).
+- `--tier2 off` skips the tier; the outcome is `skipped`.
+- Jev limits: up to 255 options per choice, 64k tokens per request. 28 options and a 25 KB knowledge base fit.
+
+## Call
+
+One `classifier.decide({ state, questions })` per ticket, inside a normal workflow step.
+
+### State
+
+The parsed ticket fields a reader would use, and nothing else:
+
+```json
+{
+  "jobName": "Daily Load",
+  "environment": "prod",
+  "durationSeconds": 9211,
+  "targetChain": ["..."],
+  "innermostError": "...",
+  "emptyError": false,
+  "truncated": false
+}
+```
+
+### Question
+
+One `choice` question named `article`.
+
+- **Instructions:** "Which knowledge base article explains this pipeline failure?"
+- **Options:** one per fetched article, keyed by article ID. The description is an object with the article's `title`, `symptoms` and `root_cause`.
+- **Escape option:** `none`, described as "No listed article explains this failure, or the ticket does not contain enough information to tell."
+- Options are built at run time from the fetched articles.
+
+## Decision policy
+
+Thresholds `classifier.minProbability` and `classifier.minGap` are stored per provider in `evals/thresholds.json`.
+
+The classifier **decides** only when all of these hold:
+
+- The provider returns probabilities.
+- The top option is an article, not `none`.
+- Its probability is at least `minProbability`.
+- The gap to the second option is at least `minGap`.
+- No rule hint points at a different article.
+
+Otherwise the outcome is `hint`, carrying the top three options.
+
+- The classifier never decides "none". A `none` answer goes to the matcher.
+- On Anthropic the outcome is always `hint`, with null probabilities.
+- A failed, refused or invalid call yields `error`; the ticket goes to the matcher with no hints. The SDK's default of two retries applies.
+
+## Experiment: one yes/no question per article
+
+Not part of the design until measured. See [08](08-evaluation.md).
+
+- Ask one `boolean` question per article in the same call: "Is the failure in this ticket caused by the root cause this article describes?"
+- "None" is then the case where no article scores high, not a competing option.
+- Compare against the single choice question on the held-out set. Adopt only if it is better.
+
+## Required tests
+
+All with the AI SDK's mock decision model; no network.
+
+- Top article above both thresholds: `decided`.
+- Top option `none` with high probability: `hint`.
+- Top article above `minProbability` but gap too small: `hint`.
+- Probabilities absent: `hint`.
+- A rule hint for a different article blocks a decision.
+- A thrown provider error yields `error` and does not fail the ticket.
+- The question builder produces one option per article plus `none`.
