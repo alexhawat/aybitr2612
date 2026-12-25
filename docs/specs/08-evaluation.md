@@ -6,26 +6,28 @@ How the workflow is scored, and how its thresholds are set without fooling ourse
 
 | Set | File | Size | Used for |
 | --- | --- | --- | --- |
-| Dev | `evals/labels.json` | The 34 sample tickets | Writing rules, tuning thresholds |
-| Held-out | `evals/synthetic.json` | About 64 tickets | Reporting only |
+| Dev | `eval/expected.json` | The 34 sample tickets | Writing rules, tuning thresholds |
+| Held-out | `eval/synthetic.json` | About 64 tickets | Reporting only |
 
 ### Labels
 
-One entry per ticket:
+`eval/expected.json` has one entry per ticket; `eval/expected.md` is the same as a table.
 
 ```json
 {
-  "ticketId": "INC-29772",
-  "expected": "KB-011",
-  "expectedStatus": "matched",
-  "rationale": "Date value in a new format; the create-table step failed.",
-  "alsoAcceptable": []
+  "ticket_id": "INC-29772",
+  "expected_status": "matched",
+  "expected_article_ids": ["KB-011"],
+  "confidence": "high",
+  "evidence": "...",
+  "notes": "..."
 }
 ```
 
-- `expected` is an article ID or `none`.
-- `rationale` is required, one line. It matters most for `none` labels and for look-alike tickets.
-- `alsoAcceptable` lists other defensible answers. It should be empty for almost all tickets; a ticket such as the integration-runtime-offline case (KB-015 or none) is the kind that may need it.
+- `expected_status` is `matched`, `needs_child_error` or `no_match`. The current set has 26, 4 and 4.
+- `expected_article_ids` is a list. It is empty for `no_match`. A result is correct when its article is in the list.
+- `notes` holds the rationale, which matters most for `no_match` and look-alike tickets.
+- The labels are proposed and not yet confirmed by a person. The `hitl/` files define the review; confirmed labels carry `reviewed_by` and `reviewed_at`. The evaluation reports whether it ran on reviewed labels.
 
 ### Held-out set
 
@@ -33,16 +35,17 @@ Written by hand in the sample ticket format, and never used for tuning or for wr
 
 - Two reworded tickets for each of the 27 articles, with different entity names, environments and wrapper chains from the samples.
 - About ten near-miss tickets with no article: errors that share words with an article but have a different root cause.
-- Each synthetic ticket has a label and rationale like the dev set.
+- Each synthetic ticket has a label in the same format as `eval/expected.json`.
 
 ## Metrics
 
 | Metric | Definition | Why |
 | --- | --- | --- |
-| Exact match | Result equals `expected`, or is in `alsoAcceptable` | Headline number |
+| Exact match | Status equals `expected_status` and the article is in `expected_article_ids` | Headline number |
+| Article match | The article is right, whatever the status | Separates matching from the wrapper judgment |
 | False-match rate | Share of tickets given a wrong article | The costly error |
-| "None" recall | Share of `none` tickets reported as no known article | Judgment on unknown failures |
-| Missed-match rate | Share of article tickets reported as no known article | The cheaper error |
+| "No match" recall | Share of `no_match` tickets reported as `no_match` | Judgment on unknown failures |
+| Missed-match rate | Share of article tickets reported as `no_match` | The cheaper error |
 | Share per tier | Tickets decided by rule, classifier, matcher, matcher and judge | Shows what each tier contributes |
 | Per-tier accuracy | Exact match among tickets each tier decided | Finds the weak tier |
 | Cost and latency | Model calls, tokens and seconds per ticket | Trade-off discussion |
@@ -51,7 +54,7 @@ All metrics are reported for the dev set and the held-out set separately. The he
 
 ## Threshold tuning
 
-Thresholds: `classifier.minProbability`, `classifier.minGap`, `matcher.minConfidence`. Stored per provider in `evals/thresholds.json`.
+Thresholds: `classifier.minProbability`, `classifier.minGap`, `matcher.minConfidence`. Stored per provider in `eval/thresholds.json`.
 
 - `npm run eval -- --tune` sweeps each threshold on the dev set.
 - Selection rule: the lowest thresholds with zero false matches on the dev set, then one step stricter as a margin.

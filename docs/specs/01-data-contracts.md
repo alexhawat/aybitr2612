@@ -4,15 +4,15 @@ Every object that crosses a step boundary. Each has a Zod schema in `src/lib/sch
 
 ## RawTicket (input)
 
-Provisional: the exact shape must be confirmed against the sample tickets file.
+Confirmed against `data/tickets.json` (34 tickets).
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `id` | string | Yes | For example `INC-29772` |
-| `ticket_info` | string | Yes | Free text: job name, environment, timings, category, error message |
+| `ticket_info` | string | Yes | The whole ticket as free text; see [02](02-load-and-parse.md) |
 
 - The input file is a JSON array of these objects.
-- Unknown extra fields are kept and ignored.
+- There is no ID field. The ID is on the first line of the text, as `Ticket INC-29772`.
+- Unknown extra fields are kept and ignored. An `id` field, if present, is used only when the text has none.
 
 ## Article (knowledge base)
 
@@ -28,23 +28,25 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `error_signatures` | string[] | Descriptive labels, not literal error text; may be empty |
 | `root_cause` | string | |
 | `resolution_steps` | string[] | Copied into results unchanged |
-| `tags` | string[] | `wrapper-error` drives the `needs_child_error` status |
+| `tags` | string[] | `wrapper-error`, with an `Orchestration` category, drives the `needs_child_error` status |
 
 ## ParsedTicket
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | string | |
+| `id` | string | From the first line of the text |
+| `title` | string or null | Second line, for example `PROD - Daily Load` |
 | `environment` | string or null | For example `prod`, `test` |
 | `jobName` | string or null | |
 | `start`, `end` | string or null | ISO timestamps when present |
 | `durationSeconds` | number or null | |
 | `category` | string or null | Weak hint only |
 | `description` | string or null | Free-text description when the ticket has one |
-| `targetChain` | string[] | Names from the "Operation on target X failed" prefixes, outermost first |
-| `innermostError` | string | Text after the last wrapper prefix; may be empty |
+| `targetChain` | string[] | Step names from the wrapper prefixes, outermost first |
+| `innermostError` | string | Message text after the wrappers are removed; may be empty |
 | `rawText` | string | The original `ticket_info`, used by the evidence check |
 | `flags.emptyError` | boolean | `innermostError` is empty |
+| `flags.wrapperOnly` | boolean | The message is only a wrapper with no underlying error |
 | `flags.truncated` | boolean | The message appears cut off |
 | `flags.hasDescription` | boolean | |
 
@@ -99,7 +101,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | Field | Type | Present | Notes |
 | --- | --- | --- | --- |
 | `ticketId` | string | Always | |
-| `status` | `matched`, `needs_child_error`, `no_known_article` or `failed` | Always | See [06](06-render-and-output.md) |
+| `status` | `matched`, `needs_child_error`, `no_match` or `failed` | Always | The first three are the names used in `eval/expected.json`; see [06](06-render-and-output.md) |
 | `summary` | string | Always | What failed, in one sentence |
 | `articleId`, `articleTitle` | string | Matched statuses | |
 | `resolutionSteps` | string[] | Matched statuses | Copied from the article |
@@ -107,7 +109,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `ruleId` | string | Rule decisions | |
 | `evidence` | string | When available | Literal text from the ticket |
 | `reasoning` | string | Matcher decisions | |
-| `action` | string | `no_known_article`, `needs_child_error`, `failed` | What the engineer should do next |
+| `action` | string | `no_match`, `needs_child_error`, `failed` | What the engineer should do next |
 | `flags.lowConfidence` | boolean | Always | Matcher and judge disagreed, or the judge was unavailable |
 | `flags.kbFromSnapshot` | boolean | Always | Articles came from the snapshot |
 | `trail` | object | Always | `RuleOutcome`, `ClassifierOutcome`, `VerifyOutcome`, `JudgeOutcome` as far as the ticket got |

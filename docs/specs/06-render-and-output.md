@@ -14,12 +14,15 @@ Builds the `TicketResult` from the trail. No model is used.
 | Status | When | `action` |
 | --- | --- | --- |
 | `matched` | An article was chosen | None |
-| `needs_child_error` | The chosen article has the `wrapper-error` tag | "Open the child run and read the real error, then run the resolver on that error." |
-| `no_known_article` | Matcher and judge found no fit | "Escalate to an engineer; candidate for a new knowledge base article." |
+| `needs_child_error` | The chosen article is an orchestration wrapper (see below) | "Open the child run and read the real error, then run the resolver on that error." |
+| `no_match` | Matcher and judge found no fit | "Escalate to an engineer; candidate for a new knowledge base article." |
 | `failed` | The ticket could not be processed | Names the cause, for example a missing API key |
 
+- Status names follow `eval/expected.json`. `failed` is the one addition, for tickets that could not be processed.
 - `needs_child_error` still carries the article and its steps. The article's own guidance is to find the child error, so the honest output is the article plus a note that the diagnosis is incomplete.
-- The `wrapper-error` tag is on KB-009, KB-010 and KB-016 in the current snapshot. Using the tag means a new wrapper article needs no code change.
+- An article is an orchestration wrapper when its category starts with `Orchestration` and it has the `wrapper-error` tag. In the current snapshot that is KB-009 and KB-016, which matches the expected labels.
+- KB-010 also has the `wrapper-error` tag but is a transform failure with its own resolution branches, and the labels treat it as `matched`. Its result gets a note that the job run output must be read.
+- The test is on article data, so a new orchestration wrapper article needs no code change.
 
 ## Output file
 
@@ -36,7 +39,7 @@ Written to `out/results.json`, or the path given with `--out`.
   },
   "summary": {
     "total": 34,
-    "byStatus": { "matched": 0, "needs_child_error": 0, "no_known_article": 0, "failed": 0 },
+    "byStatus": { "matched": 0, "needs_child_error": 0, "no_match": 0, "failed": 0 },
     "byDecider": { "rule": 0, "classifier": 0, "matcher": 0, "matcher+judge": 0 },
     "lowConfidence": 0,
     "modelCalls": 0
@@ -69,6 +72,6 @@ With `--audit`, an extra section lists every ticket where the matcher disagrees 
 ## Required tests
 
 - A matched result carries the article's steps exactly.
-- An article tagged `wrapper-error` yields `needs_child_error`.
+- KB-009 and KB-016 yield `needs_child_error`; KB-010 yields `matched`.
 - Result order equals input order under concurrency.
 - Summary counts equal the counts in `results`.
