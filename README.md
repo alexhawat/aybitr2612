@@ -3,8 +3,28 @@ Failed pipeline ticket resolution (Mastra)
 
 ## Status
 
-Planning. No code yet.
+Design and specifications. No code yet.
 
-- [Project overview](docs/PROJECT_OVERVIEW.md): what the project is, what to build, the workflow step by step with examples, and how it runs.
-- [Workflow diagram](docs/workflow.svg): the three-tier flow as an SVG.
+## Documents
+
+Read in this order:
+
+1. [Assignment](assignment/senior-ai-engineer-assignment.md): the brief, as received.
+2. [Project overview](docs/PROJECT_OVERVIEW.md): the problem, the design in prose, examples.
+3. [Workflow diagram](docs/workflow.svg): the three-tier flow as an SVG.
+4. [Fixes to the design](docs/DESIGN_FIXES.md): five changes to the overview, plus one experiment.
+5. [Architecture](docs/ARCHITECTURE.md): components, workflow structure, source layout, failure handling.
+6. [Specifications](docs/specs/README.md): step-level behaviour and required tests.
+7. [Decision log](docs/DECISIONS.md): each decision with alternatives and reasons.
+8. [Build plan](docs/BUILD_PLAN.md): build order and a done-check per stage.
+
+## Data
+
+- `data/tickets.json`: the 34 sample tickets.
 - `data/kb-articles.json`: snapshot of the 27 knowledge base articles.
+- `eval/expected.json` and `eval/expected.md`: expected result per ticket, with evidence and notes.
+- `hitl/`: review workflow and source items for confirming the labels by hand.
+
+## Setup
+
+Not runnable yet. The intended setup is in [specs/07](docs/specs/07-cli-and-config.md); `.env.example` lists the settings.
