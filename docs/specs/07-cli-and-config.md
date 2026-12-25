@@ -25,7 +25,7 @@
 | Flag | Default | Effect |
 | --- | --- | --- |
 | `--set <dev, heldout, all>` | `all` | Which labelled set to score |
-| `--tune` | Off | Sweep thresholds on the dev set and write `evals/thresholds.json` |
+| `--tune` | Off | Sweep thresholds on the dev set and write `eval/thresholds.json` |
 | `--compare <name>` | None | Run a named comparison from [08](08-evaluation.md) |
 
 ## Environment
@@ -37,7 +37,7 @@ Listed in `.env.example`.
 | `ANTHROPIC_API_KEY` | One of these two | Chat and decision models |
 | `OPENAI_API_KEY` | One of these two | Chat and decision models |
 | `TYPESAFE_AI_API_KEY` | No | Jev as the classifier |
-| `KB_URL` | No | Knowledge base endpoint; the snapshot is used when unset |
+| `KB_URL` | No | Knowledge base endpoint, preset in `.env.example`; the snapshot is used when unset or unreachable |
 | `DECISION_PROVIDER` | No | Same values as `--tier2`; the flag wins |
 | `MATCHER_MODEL` | No | Chat model for the matcher, as `provider/model` |
 | `JUDGE_MODEL` | No | Chat model for the judge |

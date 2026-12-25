@@ -2,7 +2,7 @@
 
 Notes on `docs/PROJECT_OVERVIEW.md` (pull request 1). The three-tier design stays as it is. These are five changes to apply to it, plus one experiment.
 
-Status: notes only. The 34 sample tickets are not in the repository, so nothing here has been checked against them.
+Status: notes. The fixes are applied in [ARCHITECTURE.md](ARCHITECTURE.md) and the [specs](specs/README.md), where the rules are checked against the 34 sample tickets.
 
 ## 1. Make the tier 2 provider configurable
 
@@ -50,14 +50,14 @@ Applies to: step 1 (load), step 6 (verify).
 
 Applies to: step 3, the rule table.
 
-- **R15 (`PK_dm_` to KB-005).** Fires on any data mart key violation. KB-005 is specifically about a duplicate hash key. Add a guard that the duplicate value looks like a hash, or let tier 3 decide.
+- **R15 (`PK_dm_` to KB-005).** Fires on any data mart key violation. KB-005 is specifically about a duplicate hash key. Add a guard that the duplicate value is a single hash (the sample tickets show the placeholder `<HASH>`), or let tier 3 decide.
 - **R14 (`Inner activity name: Switch` with no further error).** "No further error" is a negative condition. Define it exactly (for example: the innermost error is empty after stripping the wrapper prefixes) and test it.
 
 The other 14 rules stay. All 16 still need the check against the real tickets that the plan already lists.
 
 ## One example label to revisit
 
-The plan gives INC-84115 (integration runtime offline) as a clear "no known article", rejecting KB-015. KB-015's first resolution step is "Confirm the self-hosted integration runtime is online". The label may still be right, since the root causes differ, but it needs a written rationale.
+The plan gives INC-84115 (integration runtime offline) as a clear "no known article", rejecting KB-015. KB-015's first resolution step is "Confirm the self-hosted integration runtime is online". `eval/expected.json` now labels it `no_match` with that rationale: an offline runtime is not the on-premises network error KB-015 describes.
 
 ## Experiment, not a design change
 

@@ -16,6 +16,6 @@ Step-level specifications for the ticket resolver. Read [ARCHITECTURE.md](../ARC
 ## Conventions
 
 - **Must** marks behaviour a test has to cover. Each spec ends with its required tests.
-- **Provisional** marks anything that depends on the 34 sample tickets, which are not in the repository yet. These parts must be re-checked against the real tickets before they are coded.
+- Ticket-dependent parts (specs 01, 02, 03 and 08) are checked against `data/tickets.json` and `eval/expected.json`.
 - Field names are the ones used in code. Schemas live in `src/lib/schemas.ts`.
-- Thresholds are named here and their values live in `evals/thresholds.json`.
+- Thresholds are named here and their values live in `eval/thresholds.json`.

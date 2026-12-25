@@ -24,16 +24,19 @@ One `classifier.decide({ state, questions })` per ticket, inside a normal workfl
 
 ### State
 
-The parsed ticket fields a reader would use, and nothing else:
+The parsed ticket fields a reader would use, and nothing else. `description` matters: INC-61993 has no error message and is matched on its description alone.
 
 ```json
 {
+  "title": "PROD - Daily Load",
   "jobName": "Daily Load",
   "environment": "prod",
   "durationSeconds": 9211,
   "targetChain": ["..."],
   "innermostError": "...",
+  "description": null,
   "emptyError": false,
+  "wrapperOnly": false,
   "truncated": false
 }
 ```
@@ -49,7 +52,7 @@ One `choice` question named `article`.
 
 ## Decision policy
 
-Thresholds `classifier.minProbability` and `classifier.minGap` are stored per provider in `evals/thresholds.json`.
+Thresholds `classifier.minProbability` and `classifier.minGap` are stored per provider in `eval/thresholds.json`.
 
 The classifier **decides** only when all of these hold:
 

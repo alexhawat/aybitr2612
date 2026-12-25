@@ -64,11 +64,11 @@ Each decision with the alternatives considered and the reason. This feeds the "d
 - **Alternative.** Let the model adapt the steps to the ticket.
 - **Why.** The knowledge base is the source of truth. A generated fix could be wrong in a way nobody reviews.
 
-## D11. A separate status for wrapper errors, driven by the article tag
+## D11. A separate status for orchestration wrapper errors, driven by article data
 
-- **Decision.** Articles tagged `wrapper-error` yield `needs_child_error`.
-- **Alternative.** Report them as plain matches; or keep a fixed list of article IDs in code.
-- **Why.** Those articles say "open the child run and read the real error". The honest output is the article plus a note that the diagnosis is incomplete. The tag means new wrapper articles need no code change.
+- **Decision.** Articles whose category starts with `Orchestration` and that carry the `wrapper-error` tag yield `needs_child_error`. Today that is KB-009 and KB-016.
+- **Alternative.** Report them as plain matches; keep a fixed list of article IDs in code; or use the tag alone, which would also include KB-010.
+- **Why.** Those two articles say only "open the child run and read the real error". The honest output is the article plus a note that the diagnosis is incomplete. KB-010 is a transform failure with its own resolution branches, and the expected labels treat it as a match. Testing article data means new wrapper articles need no code change.
 
 ## D12. One bad ticket does not stop the batch
 

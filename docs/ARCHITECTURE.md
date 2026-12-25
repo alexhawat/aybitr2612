@@ -2,7 +2,7 @@
 
 How the ticket resolver is put together. This is the three-tier design from [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) with the changes from [DESIGN_FIXES.md](DESIGN_FIXES.md) applied. Step-level detail is in [specs/](specs/README.md).
 
-Status: design. No code exists yet. The 34 sample tickets are not in the repository, so everything that depends on the ticket text is marked provisional in the specs.
+Status: design. No code exists yet. The ticket-dependent parts of the specs are checked against the 34 sample tickets and the expected labels.
 
 ## Goal and scope
 
@@ -99,13 +99,13 @@ src/
     resolve.ts
     eval.ts
 tests/                       Unit tests, no network
-evals/
-  labels.json                Expected result per sample ticket, with rationale
+eval/
+  expected.json              Expected result per sample ticket, with evidence and notes
   synthetic.json             Held-out synthetic tickets with labels
   thresholds.json            Tuned thresholds per provider
 data/
   kb-articles.json           Knowledge base snapshot
-  tickets.json               Sample tickets (to be added)
+  tickets.json               The 34 sample tickets
 out/                         Results; not committed
 ```
 
