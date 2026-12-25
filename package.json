@@ -1,0 +1,28 @@
+{
+  "name": "aybi-ticket-resolver",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Failed pipeline ticket resolution (Mastra)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "resolve": "tsx src/cli/resolve.ts",
+    "eval": "tsx src/cli/eval.ts",
+    "dev": "mastra dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mastra/core": "^1.91.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "mastra": "^1.44.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

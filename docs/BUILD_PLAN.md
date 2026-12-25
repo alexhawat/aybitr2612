@@ -16,8 +16,8 @@ The order to build in, with a check that says each stage is done. Each stage lea
 
 | Stage | Build | Done when |
 | --- | --- | --- |
-| 0. Scaffold | `package.json`, TypeScript, test runner, Mastra instance, local storage | `npm test` runs; `npm run dev` opens Studio |
-| 1. Contracts | Zod schemas from spec 01 | Schema tests pass; all 27 snapshot articles validate |
+| 0. Scaffold (done, except storage) | `package.json`, TypeScript, test runner, Mastra instance, local storage | `npm test` runs; `npm run dev` opens Studio |
+| 1. Contracts (done) | Zod schemas from spec 01 | Schema tests pass; all 27 snapshot articles validate |
 | 2. Load and parse | Spec 02 | Parser tests pass on real ticket fixtures; all 34 tickets parse without error |
 | 3. Labels | Review `eval/expected.json` through the `hitl/` workflow | Every label carries `reviewed_by` and `reviewed_at` |
 | 4. End to end, matcher only | Matcher, verify, render, `resolve` command | `npm run resolve -- data/tickets.json` writes a result for every ticket |

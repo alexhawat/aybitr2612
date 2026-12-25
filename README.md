@@ -3,7 +3,19 @@ Failed pipeline ticket resolution (Mastra)
 
 ## Status
 
-Design and specifications. No code yet.
+In progress. The data contracts (`src/lib/schemas.ts`) and the file structure exist; the other modules are typed stubs. The tool does not resolve tickets yet.
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
 
 ## Documents
 
@@ -27,4 +39,4 @@ Read in this order:
 
 ## Setup
 
-Not runnable yet. The intended setup is in [specs/07](docs/specs/07-cli-and-config.md); `.env.example` lists the settings.
+Requires Node 22.13 or later. The intended reviewer setup is in [specs/07](docs/specs/07-cli-and-config.md); `.env.example` lists the settings.

@@ -2,7 +2,7 @@
 
 How the ticket resolver is put together. This is the three-tier design from [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) with the changes from [DESIGN_FIXES.md](DESIGN_FIXES.md) applied. Step-level detail is in [specs/](specs/README.md).
 
-Status: design. No code exists yet. The ticket-dependent parts of the specs are checked against the 34 sample tickets and the expected labels.
+Status: the data contracts and the file structure exist; every other module is a typed stub until its build stage. The ticket-dependent parts of the specs are checked against the 34 sample tickets and the expected labels.
 
 ## Goal and scope
 
@@ -86,6 +86,7 @@ src/
       article-classifier.ts  Provider selection and question builder
   lib/
     schemas.ts               Zod schemas for every contract
+    not-implemented.ts       Error thrown by stubs until their stage lands
     config.ts                Environment and flags
     kb.ts                    Fetch articles, snapshot fallback
     parse.ts                 Ticket text to ParsedTicket
@@ -102,7 +103,7 @@ tests/                       Unit tests, no network
 eval/
   expected.json              Expected result per sample ticket, with evidence and notes
   synthetic.json             Held-out synthetic tickets with labels
-  thresholds.json            Tuned thresholds per provider
+  thresholds.json            Thresholds: strict defaults, tuned values per provider
 data/
   kb-articles.json           Knowledge base snapshot
   tickets.json               The 34 sample tickets

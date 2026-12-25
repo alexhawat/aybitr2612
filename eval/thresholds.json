@@ -1,0 +1,7 @@
+{
+  "default": {
+    "classifier": { "minProbability": 0.9, "minGap": 0.5 },
+    "matcher": { "minConfidence": 0.8 }
+  },
+  "providers": {}
+}
