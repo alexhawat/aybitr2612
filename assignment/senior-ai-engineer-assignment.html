@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYBI · Senior AI Engineer assignment</title>
+<style>
+:root{
+  --black:#000;--white:#fff;--light-grey:#E9EBF6;--purple:#8B4CF3;--orange:#FF722A;--pink:#FE909A;
+  --light-pink:#F1C8CF;--light-purple:#D7BAFA;--blue:#6EAEFF;--yellow:#FFDE02;--grey-text:#4C4363;--rule:#D3D3D3;
+  --font:"TWK Everett","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);color:var(--black);background:var(--white);font-size:16px;line-height:1.3125;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+/* top nav */
+.nav{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:6px;
+  padding:6px;border-radius:50px;background:rgba(233,235,246,.7);backdrop-filter:blur(53px);-webkit-backdrop-filter:blur(53px)}
+.nav .brand{padding:0 14px 0 12px;font-weight:500;letter-spacing:.02em}
+.nav button{font:inherit;font-size:14px;border:0;background:transparent;padding:9px 18px;border-radius:30px;cursor:pointer;color:var(--black)}
+.nav button.active{background:var(--black);color:var(--white)}
+/* deck */
+.deck{height:100vh;width:100vw;overflow:hidden;position:relative}
+.slide{position:absolute;inset:0;display:none;padding:110px 50px 90px;overflow:auto}
+.slide.on{display:block;animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.inner{max-width:1340px;margin:0 auto}
+.hero{background:
+  radial-gradient(60% 80% at 15% 20%, var(--light-pink) 0%, transparent 60%),
+  radial-gradient(55% 70% at 85% 30%, var(--orange) 0%, transparent 65%),
+  radial-gradient(60% 70% at 70% 90%, var(--pink) 0%, transparent 60%),
+  radial-gradient(50% 60% at 20% 90%, var(--light-purple) 0%, transparent 60%),
+  var(--light-pink)}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
+  background:repeating-linear-gradient(105deg, transparent 0 22px, rgba(255,255,255,.55) 22px 23px)}
+.hero .inner{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:10px;border:1px solid var(--black);
+  font-size:12px;font-weight:500;letter-spacing:.05em;text-transform:uppercase}
+.display{font-size:clamp(48px,7vw,100px);line-height:1;letter-spacing:-.01em;font-weight:400;max-width:1100px}
+.lead{font-size:clamp(18px,1.8vw,24px);line-height:1.4;max-width:760px}
+.wordmark{font-size:20px;font-weight:500}
+/* section header: thick + thin rule */
+.sh{position:relative;border-top:1px solid var(--light-grey);padding-top:36px;margin-bottom:48px}
+.sh::before{content:"";position:absolute;top:-2px;left:0;width:min(510px,60%);height:3px;background:var(--black)}
+.sh h2{font-size:clamp(32px,3.6vw,48px);line-height:1.2;font-weight:400;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:305px 1fr;gap:40px 155px}
+.label{color:var(--grey-text);font-size:16px;line-height:1.4}
+.body p{font-size:18px;line-height:1.45;margin-bottom:16px;max-width:820px}
+.body p:last-child{margin-bottom:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.card{border-radius:20px;padding:28px;min-height:190px;display:flex;flex-direction:column;gap:14px}
+.card h3{font-size:24px;font-weight:400;line-height:1.25}
+.card p{font-size:16px;line-height:1.4}
+.c-purple{background:var(--light-purple)} .c-pink{background:var(--light-pink)} .c-grey{background:var(--light-grey)}
+.c-yellow{background:#FFF3A6} .c-blue{background:#CFE3FF}
+.num{font-size:12px;letter-spacing:.05em;font-weight:500}
+.list{list-style:none;border-top:1px solid var(--rule)}
+.list li{display:grid;grid-template-columns:64px 1fr;gap:24px;padding:24px 0;border-bottom:1px solid var(--rule)}
+.list .n{font-size:32px;line-height:1}
+.list h3{font-size:24px;font-weight:400;margin-bottom:8px}
+.list p{font-size:16px;line-height:1.45;color:var(--grey-text);max-width:820px}
+code,.code{font-family:var(--mono);font-size:14px}
+.endpoint{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--light-grey);border-radius:20px;padding:18px 22px;margin:8px 0 24px}
+.endpoint code{font-size:15px;word-break:break-all}
+.get{background:var(--black);color:var(--white);border-radius:10px;padding:3px 10px;font-size:12px;font-weight:500;letter-spacing:.05em}
+pre.sample{background:var(--light-grey);border-radius:20px;padding:22px;font-family:var(--mono);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:330px;overflow:auto}
+.btn{font:inherit;font-weight:500;font-size:16px;height:48px;padding:0 24px;border-radius:30px;border:1px solid var(--black);cursor:pointer;
+  background:var(--black);color:var(--white);display:inline-flex;align-items:center;gap:10px;transition:transform .12s}
+.btn:hover{background:#1A1A1A} .btn:active{transform:scale(.98)}
+.btn.sec{background:var(--white);color:var(--black)} .btn.sec:hover{background:var(--black);color:var(--white)}
+.btn.small{height:34px;padding:0 16px;font-size:14px}
+/* controls */
+.ctrl{position:fixed;bottom:22px;right:50px;display:flex;align-items:center;gap:12px;z-index:20}
+.circ{width:40px;height:40px;border-radius:50%;border:1px solid var(--black);background:var(--white);font-size:18px;cursor:pointer}
+.circ:disabled{opacity:.3;cursor:default}
+.count{font-size:14px;min-width:48px;text-align:center}
+.progress{position:fixed;left:0;bottom:0;height:3px;background:var(--black);z-index:20;transition:width .2s ease-out}
+/* tickets page */
+.tickets{display:none;padding:110px 50px 80px}
+.tickets.on{display:block}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:32px}
+.tlist{display:grid;gap:14px}
+details.t{border:1px solid var(--rule);border-radius:20px;overflow:hidden}
+details.t summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:130px 70px 1fr auto;gap:16px;align-items:center;padding:16px 22px}
+details.t summary::-webkit-details-marker{display:none}
+details.t[open] summary{background:var(--light-grey)}
+.tid{font-weight:500}
+.env{font-size:12px;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--black);border-radius:10px;padding:2px 8px;justify-self:start}
+.ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-text)}
+details.t pre{padding:20px 22px;font-family:var(--mono);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;border-top:1px solid var(--rule)}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--black);color:var(--white);
+  padding:12px 20px;border-radius:30px;font-size:14px;transition:all .2s ease-out;z-index:30;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.foot{margin-top:56px;font-size:12px;color:var(--grey-text)}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;gap:20px}
+  .slide,.tickets{padding:96px 22px 90px}
+  .ctrl{right:22px}
+  details.t summary{grid-template-columns:1fr auto}
+  .env,.ttl{display:none}
+}
+@media print{
+  .nav,.ctrl,.progress{display:none}
+  .deck{height:auto;overflow:visible}
+  .slide{display:block!important;position:relative;min-height:100vh;page-break-after:always}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Sections">
+  <span class="brand">AYBI</span>
+  <button id="nav-brief" class="active" onclick="go('brief')">Assignment</button>
+  <button id="nav-tickets" onclick="go('tickets')">Tickets</button>
+</nav>
+
+<main class="deck" id="deck">
+
+<!-- 1. Cover -->
+<section class="slide hero">
+  <div class="inner">
+    <span class="wordmark">All Your BI</span>
+    <div>
+      <span class="chip" style="margin-bottom:28px">Senior AI engineer · take-home assignment</span>
+      <h1 class="display" style="margin:24px 0 32px">Automate the resolution of failed pipeline tickets</h1>
+      <p class="lead">We run data pipelines for container terminals around the world. When a load fails, a ticket with the error log lands with our engineers, who search our knowledge base for how we fixed it last time. Your assignment is to automate that process.</p>
+    </div>
+    <span style="font-size:14px">Use the arrow keys or the buttons at the bottom right to move through the slides.</span>
+  </div>
+</section>
+
+<!-- 2. The task -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>The task</h2></div>
+    <div class="grid">
+      <div class="label">What we're asking you to build</div>
+      <div class="body">
+        <p>Every night our pipelines load data from terminal operating systems into a data warehouse. Loads fail for all kinds of reasons: a source system times out, a schema changes, a database runs out of space, a value doesn't parse.</p>
+        <p>Each failure creates a ticket containing the job name, environment, timings and the raw error message. Over time we've written knowledge base articles describing the root cause and fix for the failures we've seen.</p>
+        <p>Today our engineers handle this manually: they read the ticket, search the knowledge base and work out the solution. We want to automate that process.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. What you get -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>What you get</h2></div>
+    <div class="grid">
+      <div class="label"></div>
+      <div class="body">
+        <h3 style="font-size:24px;font-weight:400;margin-bottom:10px">Knowledge base</h3>
+        <p>An open REST endpoint with no authentication. It returns all articles as a JSON array.</p>
+        <div class="endpoint"><span class="get">GET</span><code>https://6b17dc06130972d84bdca8a5.mockapi.io/api/v1/articles</code>
+          <button class="btn small sec" onclick="copyText('https://6b17dc06130972d84bdca8a5.mockapi.io/api/v1/articles','Endpoint copied')">Copy</button></div>
+        <h3 style="font-size:24px;font-weight:400;margin:28px 0 10px">Tickets</h3>
+        <p>34 tickets, on the <a href="#tickets" onclick="go('tickets');return false">Tickets page</a> of this document.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Example ticket -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>What a ticket looks like</h2></div>
+    <div class="grid">
+      <div class="label">One of the tickets you'll work with. They vary in length and detail.</div>
+      <div class="body"><pre class="sample" id="sample"></pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Expected behaviour -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>What it should do</h2></div>
+    <div class="cards">
+      <div class="card c-purple"><span class="num">01</span><h3>Understand the ticket</h3></div>
+      <div class="card c-pink"><span class="num">02</span><h3>Propose a resolution based on our known articles</h3></div>
+    </div>
+    <p class="body" style="margin-top:32px"><span style="font-size:18px;line-height:1.45">The architecture is up to you.</span></p>
+  </div>
+</section>
+
+<!-- 6. Requirements -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>Requirements</h2></div>
+    <ul class="list">
+      <li><span class="n">1</span><div><h3>Built with Mastra</h3><p>The project uses the Mastra framework. Documentation: <a href="https://mastra.ai/docs" target="_blank" rel="noopener">mastra.ai/docs</a>. To make testing easier for us, please use models from Anthropic or OpenAI.</p></div></li>
+      <li><span class="n">2</span><div><h3>It runs, and it works</h3><p>We'll run your submission ourselves. Unfortunately we can't consider projects we aren't able to run, so please make sure yours does.</p></div></li>
+      <li><span class="n">3</span><div><h3>We may test with our own data</h3><p>Besides the tickets provided here, we may run your solution on other tickets in the same format. Make it easy for us to point it at new tickets.</p></div></li>
+      <li><span class="n">4</span><div><h3>A short design document</h3><p>A separate, high-level document explaining your technical solution and the decisions and tradeoffs you made, and why. See the next slide.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 7. Design document -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>The design document</h2></div>
+    <div class="grid">
+      <div class="label">High level, a few pages at most.</div>
+      <div class="body">
+        <p>We read this as carefully as the code. We'd like it to cover:</p>
+        <ul class="list" style="margin-top:12px;margin-bottom:28px">
+          <li><span class="n" style="font-size:20px">→</span><div><h3>The solution</h3><p>How it works end to end, and the main components.</p></div></li>
+          <li><span class="n" style="font-size:20px">→</span><div><h3>Decisions and tradeoffs</h3><p>The choices you made, the alternatives you considered and why you chose as you did. For example, how you retrieve articles.</p></div></li>
+        </ul>
+        <p>We'll use this document to discuss your solution with you in the follow-up conversation.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Submission -->
+<section class="slide">
+  <div class="inner">
+    <div class="sh"><h2>What to submit</h2></div>
+    <div class="cards">
+      <div class="card c-grey"><span class="num">01</span><h3>The code</h3><p>A Git repository or a zipped archive.</p></div>
+      <div class="card c-grey"><span class="num">02</span><h3>The design document</h3><p>In the repository or sent as a separate file.</p></div>
+    </div>
+    <p style="margin-top:32px;font-size:18px;line-height:1.45;max-width:820px">You're welcome to use AI coding tools; we do too. What we care about is the decisions you make and being able to talk them through with you in the follow-up conversation.</p>
+  </div>
+</section>
+
+<!-- 9. Closing -->
+<section class="slide hero">
+  <div class="inner">
+    <span class="wordmark">All Your BI</span>
+    <div>
+      <h2 class="display" style="margin-bottom:32px">Good luck</h2>
+      <p class="lead" style="margin-bottom:32px">We're looking forward to seeing what you build. If anything is unclear, ask us.</p>
+      <button class="btn" onclick="go('tickets')">Go to the tickets →</button>
+    </div>
+    <span style="font-size:12px">© 2026 All Your BI</span>
+  </div>
+</section>
+
+</main>
+
+<!-- Tickets page -->
+<section class="tickets" id="tickets">
+  <div class="inner">
+    <div class="sh"><h2>Tickets</h2></div>
+    <div class="grid" style="margin-bottom:36px">
+      <div class="label">34 tickets.</div>
+      <div>
+        <div class="toolbar">
+          <button class="btn" onclick="copyAll()">Copy all tickets (JSON)</button>
+          <button class="btn sec" onclick="download()">Download tickets.json</button>
+          <button class="btn sec" onclick="toggleAll(this)">Expand all</button>
+        </div>
+      </div>
+    </div>
+    <div class="tlist" id="tlist"></div>
+    <p class="foot">© 2026 All Your BI</p>
+  </div>
+</section>
+
+<div class="ctrl" id="ctrl">
+  <button class="circ" id="prev" aria-label="Previous slide" onclick="step(-1)">←</button>
+  <span class="count" id="count"></span>
+  <button class="circ" id="next" aria-label="Next slide" onclick="step(1)">→</button>
+</div>
+<div class="progress" id="progress"></div>
+<div class="toast" id="toast"></div>
+
+<script type="application/json" id="tickets-data">[
+  {
+    "ticket_info": "Ticket INC-52445\nPROD - Source table Full\n\nhttps://pipeline.com/runs/RUN-4150\n\nJob name: <SOURCE_TABLE> Full\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-06 03:15:13\nEnd: 2026-09-13 02:21:58\nDuration: 601605\nMessage:\nOperation on target Load <SOURCE_TABLE> Full failed: Operation on target fetch_raw_data failed: Operation on target Copy data to Raw layer failed:"
+  },
+  {
+    "ticket_info": "Ticket INC-29772\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-2139\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-04 19:30:01\nEnd: 2026-10-04 22:03:32\nDuration: 9211\nMessage:\nOperation on target Raw Vault Load Frequent failed: Operation on target TOS Load <ENTITY> Incremental failed: Operation on target Load <ENTITY> Incremental failed: Operation on target create_table failed: Operation on target create_table_helper failed: Operation on target check_job_status failed: Operation on target Fail1 failed: FUNCTION ERROR: Input text cannot be formatted to date Details Invalid format: \"04-OCT-26\" is malformed at \"-OCT-26\" Input text 04-OCT-26 PROJECTION_OUTPUT_FIELD_ID 1 ErrorOrigin: EXECUTOR [Error Id: <UUID> on <QUERY_NODE>]"
+  },
+  {
+    "ticket_info": "Ticket INC-61750\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-1750\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-05 01:45:00\nEnd: 2026-10-05 02:46:13\nDuration: 3673\nMessage:\nOperation on target Data Lake Daily failed: Operation on target Fetch Reference Entities Incremental failed: Operation on target Fetch <SOURCE_TABLE> Incremental failed: Operation on target Fetch <SOURCE_TABLE> Incremental failed: Operation on target fetch_raw_data failed: Operation on target Update ODS table failed: Operation on target Query Select Columns failed: Operation on target Get Status failed: Invoking endpoint failed with HttpStatusCode - '502 : BadGateway', message - 'The server was acting as a gateway or proxy and received an invalid response from the upstream server. Please retry, if the problem persists please verify the request server'"
+  },
+  {
+    "ticket_info": "Ticket INC-95319\nTEST - Full Load\n\nhttps://pipeline.com/runs/RUN-4733\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-09-19 05:15:00\nEnd: 2026-09-19 20:06:37\nDuration: 53497\nMessage:\nOperation on target Business Vault Full failed: Operation on target Business Vault <ENTITY> Full failed: Operation on target process_business_vault_virtual_stage failed: Operation on target load_business_vault failed: Operation on target Execute Procedure failed: Execution fail against sql server. Please contact SQL Server team if you need further support. Sql error number: 40197. Error Message: The service has encountered an error processing your request. Please try again. Error code 1104."
+  },
+  {
+    "ticket_info": "Ticket INC-16328\nPROD - Databricks Full Load\n\nhttps://pipeline.com/runs/RUN-5741\n\nJob name: Databricks Full Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-18 19:45:01\nEnd: 2026-10-18 22:22:35\nDuration: 9454\nMessage:\nOperation on target Raw Vault Full failed: Operation on target ForEach dataset for terminal dependancies failed: Activity failed because an inner activity failed; Inner activity name: Truncate Staging Table, Error: Failed to execute script. Exception: ''Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=Cannot connect to SQL Database. Please contact SQL server team for further support. Server: '<SQL_SERVER>', Database: '<DATABASE>', User: '<SQL_USER>'. Check the linked service configuration is correct, and make sure the SQL Database firewall allows the integration runtime to access.,Source=Microsoft.DataTransfer.Connectors.MSSQL,''Type=Microsoft.Data.SqlClient.SqlException,Message=Server provided routing information, but timeout already expired.,Source=Framework Microsoft SqlClient Data Provider,''"
+  },
+  {
+    "ticket_info": "Ticket INC-19494\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-2307\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-28 22:45:00\nEnd: 2026-10-28 23:20:19\nDuration: 2119\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target Raw Vault Daily failed: Operation on target Raw Vault CMMS Daily failed: Operation on target Raw Vault <DOMAIN> Daily failed: Operation on target Load Raw <ENTITY> Incremental failed: Operation on target load_raw_vault_incremental_added failed: Operation on target create_table failed: Operation on target create_table_helper failed: Operation on target check_job_status failed: Operation on target Fail1 failed: Folder already exists at path: \"<DATA_LAKE>\".staging.CMMS.<ENTITY>. Please see attachment for flow details."
+  },
+  {
+    "ticket_info": "Ticket INC-80239\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-4814\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nMessage:\nOperation on target Data Lake Daily failed: Operation on target CMMS Entities Daily failed: Operation on target <DOMAIN> Entities Daily failed: Operation on target Fetch <SOURCE_TABLE> Incremental failed: Operation on target fetch_raw_data_incremental failed: Operation on target fetch_raw_data failed: Operation on target copy_data_to_lake failed: Operation on target Copy Raw Data to Lake CMMS failed: ErrorCode=UserErrorFailedToConnectOdbcSource,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=ERROR [42724] [IBM][CLI Driver] SQL1109N  The command was not processed because the database manager failed to load the following DLL: \"\".  SQLSTATE=42724 ERROR [42724] [IBM][CLI Driver] SQL1109N  The command was not processed because the database manager failed to load the following DLL: \"\".  SQLSTATE=42724,Source=Microsoft.DataTransfer.Runtime.GenericOdbcConnectors,''Type=System.Data.Odbc.OdbcException,Message=ERROR [42724] [IBM][CLI Driver] SQL1109N  The command was not processed because the database manager failed to load the following DLL: \"\".  SQLSTATE=42724,Source=,'"
+  },
+  {
+    "ticket_info": "Ticket INC-22337\nPROD - Frequent Load - End Of Shift\n\nhttps://pipeline.com/runs/RUN-2654\n\nJob name: Frequent Load - End Of Shift\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-17 20:01:02\nEnd: 2026-09-17 20:38:17\nDuration: 2235\nMessage:\nOperation on target Raw Vault Frequent - End Of Shift failed: Operation on target Raw Vault <DOMAIN> Frequent failed: Operation on target Load Raw <ENTITY> Incremental failed: Operation on target load_raw_vault_incremental failed: Operation on target create_table failed: Operation on target create_table_helper failed: Operation on target check_job_status failed: Operation on target Fail1 failed: Query job FAILED (jobId: <UUID>). Details: Folder already exists at path: \"<DATA_LAKE>\".staging.<SOURCE>.<ENTITY>."
+  },
+  {
+    "ticket_info": "Ticket INC-57931\nTEST - Daily Load\n\nhttps://pipeline.com/runs/RUN-7227\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-09-30 20:30:00\nEnd: 2026-10-01 01:18:35\nDuration: 17315\nMessage:\nOperation on target Raw Vault Load Frequent failed: Operation on target TOS Load <DOMAIN> Incremental failed: Operation on target TOS Load <ENTITY> Incremental failed: Operation on target Load <ENTITY> Incremental failed: Operation on target Process Data failed: Operation on target Copy data from Data Lake to DWH failed: Failure happened on 'Sink' side. ErrorCode=SqlOperationFailed,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=A database operation failed. Please search error to get more details.,Source=Microsoft.DataTransfer.ClientLibrary,''Type=System.Data.SqlClient.SqlException,Message=Violation of PRIMARY KEY constraint 'PK_<SCHEMA>_<ENTITY>'. Cannot insert duplicate key in object '<SCHEMA>.<ENTITY>'. The duplicate key value is (<TERMINAL>, <BUSINESS_KEY>). The statement has been terminated.,Source=.Net SqlClient Data Provider,SqlErrorNumber=2627,Class=14,ErrorCode=-2146232060,State=1,Errors=[{Class=14,Number=2627,State=1,Message=Violation of PRIMARY KEY constraint 'PK_<SCHEMA>_<ENTITY>"
+  },
+  {
+    "ticket_info": "Ticket INC-86387\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-5554\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-19 19:30:00\nEnd: 2026-09-19 19:54:56\nDuration: 1496\nMessage:\nOperation on target Data Lake Frequent failed: Operation on target <DOMAIN> Entities Incremental failed: Operation on target Fetch Raw <SOURCE_TABLE> Incremental failed: Operation on target fetch_raw_data_tos_incremental_ods failed: Operation on target Get Last Modified failed: ErrorCode=UserErrorFailedToConnectOdbcSource,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded,Source=Microsoft.DataTransfer.Runtime.GenericOdbcConnectors,''Type=System.Data.Odbc.OdbcException,Message=ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded,Source=,'"
+  },
+  {
+    "ticket_info": "Ticket INC-17602\nTEST - Full Load\n\nhttps://pipeline.com/runs/RUN-8428\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-10-24 20:45:00\nEnd: 2026-10-24 21:21:36\nDuration: 2196\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target Raw Vault Full failed: Operation on target Raw Vault CMMS Full failed: Operation on target Raw Vault <ENTITY> Full failed: Operation on target Load Raw <ENTITY> Full failed: Operation on target load_raw_vault_full failed: Operation on target create_table failed: Operation on target create_table_helper failed: Operation on target check_job_status failed: Operation on target Fail1 failed: FUNCTION ERROR: Input text cannot be formatted to date Details Cannot parse \"0000-00-00 00:00:00\": Value 0 for monthOfYear must be in the range [1,12] Input text 0000-00-00 00:00:00 [Error Id: <UUID> on <QUERY_NODE>] Please see attachment for flow details."
+  },
+  {
+    "ticket_info": "Ticket INC-76510\nPROD - Databricks Daily Load\n\nhttps://pipeline.com/runs/RUN-6977\n\nJob name: Databricks Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-21 12:45:00\nEnd: 2026-09-21 16:16:11\nDuration: 12671\nMessage:\nOperation on target Deletion Detection failed: Operation on target ForEach dataset for terminal failed: Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed"
+  },
+  {
+    "ticket_info": "Ticket INC-38140\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-3664\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-20 01:45:01\nEnd: 2026-10-20 03:10:42\nDuration: 5141\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target Fail - Central MW Daily Load failed: Central MW Daily Load failed - see the Central MW child pipeline run for details. Data Mart still ran."
+  },
+  {
+    "ticket_info": "Ticket INC-14914\nTEST - Daily Load\n\nhttps://pipeline.com/runs/RUN-7065\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-09-16 20:45:00\nEnd: 2026-09-16 20:47:27\nDuration: 147\nMessage:\nOperation on target log_pipeline_start failed: Operation on target Log Pipeline Start failed: Execution fail against sql server. Please contact SQL Server team if you need further support. Sql error number: 229. Error Message: The EXECUTE permission was denied on the object 'udp_InsertWatermark', database '<DATABASE>', schema 'adm'."
+  },
+  {
+    "ticket_info": "Ticket INC-21265\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-6820\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-14 03:15:00\nEnd: 2026-09-15 03:34:38\nDuration: 87578\nMessage:\nOperation on target Central Incremental Load failed: Operation on target Central <ENTITY> Incremental failed: Operation on target Central <ENTITY> Dynamic entity load failed: Operation on target Upload entity to Central failed: Operation on target Upload to landing store failed: Failure happened on 'Source' side. ErrorCode=UserErrorWriteFailedFileOperation,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=The file operation is failed, upload file failed at path: '<TERMINAL>/inbox/2026_09_14_10_09_10_<ENTITY>_incremental.parquet'.,Source=Microsoft.DataTransfer.Common,''Type=System.Data.SqlClient.SqlException,Message=A severe error occurred on the current command. The results, if any, should be discarded. A severe error occurred on the current command. The results, if any, should be discarded.,Source=.Net SqlClient Data Provider,SqlErrorNumber=0,Class=11,ErrorCode=-2146232060,State=0,Errors=[{Class=11,Number=0,State=0,Message=A severe error occurred on the current comma"
+  },
+  {
+    "ticket_info": "Ticket INC-66838\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-4432\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-11-18 19:30:00\nEnd: 2026-11-18 19:52:32\nDuration: 1352\nCategory: Source system > Unavailable (rule: source_unavailable)\nMessage:\nOperation on target Data Lake Frequent failed: Operation on target <DOMAIN> Entities Incremental failed: Operation on target Fetch Raw <SOURCE_TABLE> Incremental failed: Operation on target fetch_raw_data_tos_incremental_ods failed: Operation on target Get Last Modified failed: ErrorCode=UserErrorFailedToConnectOdbcSource,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded,Source=Microsoft.DataTransfer.Runtime.GenericOdbcConnectors,''Type=System.Data.Odbc.OdbcException,Message=ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded ERROR [HY000] [Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded,Source=,'"
+  },
+  {
+    "ticket_info": "Ticket INC-64810\nPROD - Full Load\n\nhttps://pipeline.com/runs/RUN-5374\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-13 03:15:00\nEnd: 2026-09-13 04:29:35\nDuration: 4475\nMessage:\nInternalServerError executing request"
+  },
+  {
+    "ticket_info": "Ticket INC-19156\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-2169\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-08 00:30:01\nEnd: 2026-10-08 01:31:22\nDuration: 3681\nMessage:\nOperation on target Raw Vault Daily failed: Operation on target Raw Vault <DOMAIN> Daily failed: Operation on target Load Raw <ENTITY> Incremental failed: Operation on target load_raw_vault_incremental failed: Operation on target process_data failed: Operation on target Load staging data in to datavault failed: Execution fail against sql server. Please contact SQL Server team if you need further support. Sql error number: 0. Error Message: A severe error occurred on the current command. The results, if any, should be discarded. A severe error occurred on the current command. The results, if any, should be discarded."
+  },
+  {
+    "ticket_info": "Ticket INC-41544\nPROD/TEST - Data Mart - Dimension full load procedure does not exist\n\nhttps://pipeline.com/runs/RUN-3803\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: prod+test\nStatus: Failed\nMessage:\nOperation on target Data Mart Load With Parameters failed: Execution fail against sql server. Please contact SQL Server team if you need further support. Sql error number: 2812. Error Message: Could not find stored procedure 'dm.udp_default_full_load_<ENTITY>_DIM_table'.\n\nDescription:\nPROD and TEST full load is failing. Server could not find the stored procedure for the full load of a data mart dimension."
+  },
+  {
+    "ticket_info": "Ticket INC-21889\nPROD - Frequent Load - End Of Shift\n\nhttps://pipeline.com/runs/RUN-9751\n\nJob name: Frequent Load - End Of Shift\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-11-19 20:01:00\nEnd: 2026-11-19 20:04:33\nDuration: 213\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target Raw Vault Frequent - End Of Shift failed: Operation on target Load Raw <ENTITY> Incremental failed: Operation on target Write to lake failed: ErrorCode=AdlsGen2OperationFailed,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=ADLS Gen2 operation failed for: Operation returned an invalid status code 'Forbidden'. Account: '<STORAGE_ACCOUNT>'. FileSystem: '<DATA_LAKE>'. Path: 'raw/<SOURCE>/<ENTITY>/2026/11/19/part-0000.parquet'. ErrorCode: 'AuthorizationPermissionMismatch'. Message: 'This request is not authorized to perform this operation using this permission.'"
+  },
+  {
+    "ticket_info": "Ticket INC-82226\nPROD - Full Load\n\nhttps://pipeline.com/runs/RUN-5010\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-20 00:30:01\nEnd: 2026-09-20 10:28:07\nDuration: 35886\nMessage:\nOperation on target Central MW Full Load failed: Operation on target <DOMAIN> Entities Central MW Full Load failed: Operation on target Central <ENTITY> Full failed: Operation on target Upload entity to Central failed: Operation on target Upload to landing store failed: Failure happened on 'Source' side. ErrorCode=UserErrorSourceQueryTimeout,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=Query source database timeout after '7200' seconds.,Source=Microsoft.DataTransfer.DataContracts,''Type=System.TimeoutException,Message=,Source=Microsoft.DataTransfer.DataContracts,'"
+  },
+  {
+    "ticket_info": "Ticket INC-65642\nPROD - Databricks Daily Load\n\nhttps://pipeline.com/runs/RUN-3677\n\nJob name: Databricks Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-01 12:45:01\nEnd: 2026-10-01 15:14:42\nDuration: 8981\nMessage:\nOperation on target Central MW Daily Load failed: Operation on target <DOMAIN> Entities Central MW Daily Load failed: Operation on target Central <ENTITY> Incremental failed: Operation on target Upload entity to Central failed: Operation on target Wait for non-empty file failed: Activity timed out"
+  },
+  {
+    "ticket_info": "Ticket INC-17747\nPROD - Central upload - NULL keys in entity\n\nhttps://pipeline.com/runs/RUN-8573\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nMessage:\nOperation on target Central <ENTITY> Incremental failed: Operation on target Upload entity to Central failed: Operation on target Validation failed failed: Found 9349x NULL values in column: <KEY_COLUMN_1>, Found 874x NULL values in column: <KEY_COLUMN_2>"
+  },
+  {
+    "ticket_info": "Ticket INC-84115\nTEST - Full Load\n\nhttps://pipeline.com/runs/RUN-7216\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-10-11 20:45:00\nEnd: 2026-10-11 20:45:41\nDuration: 41\nCategory: Integration runtime > Unavailable (rule: ir_offline)\nMessage:\nOperation on target Data Lake Full failed: Operation on target Fetch Raw TOS Data Full failed: Operation on target fetch_raw_data failed: Operation on target Copy data to Raw layer failed: ErrorCode=UserErrorSelfHostedIntegrationRuntimeOffline,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=The self-hosted integration runtime '<IR_NAME>' is offline. Make sure the integration runtime is online and registered.,Source=Microsoft.DataTransfer.TransferTask,'"
+  },
+  {
+    "ticket_info": "Ticket INC-26226\nPROD - Databricks Full Load\n\nhttps://pipeline.com/runs/RUN-5422\n\nJob name: Databricks Full Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-25 20:45:00\nEnd: 2026-10-26 00:07:21\nDuration: 12141\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target Raw Vault Full failed: Operation on target ForEach dataset for terminal dependancies failed: Activity failed because an inner activity failed; Inner activity name: trigger_incremental_transform_dependencies, Error: Operation on target Transform Layer failed: Transform job execution failed with error state: Terminated, error message: Workload failed, see run output for details. For more details please check the run page url: https://pipeline.com/jobs/run/0000. Please see attachment for flow details."
+  },
+  {
+    "ticket_info": "Ticket INC-39260\nTEST - Databricks Daily Load\n\nhttps://pipeline.com/runs/RUN-4598\n\nJob name: Databricks Daily Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-10-07 23:45:00\nEnd: 2026-10-08 00:35:32\nDuration: 3032\nMessage:\nOperation on target Data Lake Daily failed: Operation on target ForEach source table failed: Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed"
+  },
+  {
+    "ticket_info": "Ticket INC-92657\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-6313\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nMessage:\nOperation on target Data Mart <DOMAIN> Daily failed: Operation on target Load <ENTITY> FACT Incremental failed: Operation on target load_data_mart_table failed: Operation on target Load Data Mart Table failed: Violation of PRIMARY KEY constraint 'PK_dm_<ENTITY>_FACT'. Cannot insert duplicate key in object 'dm.<ENTITY> FACT'. The duplicate key value is (<HASH>)."
+  },
+  {
+    "ticket_info": "Ticket INC-92238\nTEST - Databricks Daily Load\n\nhttps://pipeline.com/runs/RUN-1916\n\nJob name: Databricks Daily Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-10-14 13:01:01\nEnd: 2026-10-14 13:38:47\nDuration: 2266\nMessage:\nOperation on target Data Lake Daily failed: Operation on target ForEach source table failed: Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed"
+  },
+  {
+    "ticket_info": "Ticket INC-86414\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-4752\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-09-11 20:45:00\nEnd: 2026-09-11 21:37:44\nDuration: 3164\nMessage:\nOperation on target TOS Raw Vault Daily failed: Operation on target Raw Vault <DOMAIN> Frequent failed: Operation on target Load Raw <ENTITY> Incremental failed: Operation on target load_raw_vault_incremental failed: Operation on target create_table failed: Operation on target create_table_helper failed: Operation on target check_job_status failed: Operation on target Fail1 failed: Folder already exists at path: \"<DATA_LAKE>\".staging.<SOURCE>.<ENTITY>."
+  },
+  {
+    "ticket_info": "Ticket INC-18108\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-1525\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-11-04 19:30:00\nEnd: 2026-11-04 19:31:12\nDuration: 72\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target Get Connection Secrets failed: Operation on target Get Secret failed: ErrorCode=SecretNotAccessible,'Type=Microsoft.DataTransfer.Common.Shared.HybridDeliveryException,Message=The secret '<SECRET_NAME>' in vault '<KEY_VAULT>' is disabled or has expired (expiry: 2026-11-04T00:00:00Z). Operation returned an invalid status code 'Forbidden'.,Source=Microsoft.DataTransfer.Common,'"
+  },
+  {
+    "ticket_info": "Ticket INC-85642\nPROD - Daily Load\n\nhttps://pipeline.com/runs/RUN-6168\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nStart: 2026-10-26 01:30:00\nEnd: 2026-10-26 01:33:05\nDuration: 185\nCategory: Other > Other (rule: default, best guess)\nMessage:\nOperation on target log_pipeline_start failed: Operation on target Log Pipeline Start failed: Execution fail against sql server. Please contact SQL Server team if you need further support. Sql error number: 2627. Error Message: Violation of PRIMARY KEY constraint 'PK_adm_Watermark'. Cannot insert duplicate key in object 'adm.Watermark'. The duplicate key value is (<PIPELINE_NAME>, 2026-10-26 02:00:00)."
+  },
+  {
+    "ticket_info": "Ticket INC-86748\nTEST - Daily Load\n\nhttps://pipeline.com/runs/RUN-7572\n\nJob name: Daily Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-09-30 05:15:01\nEnd: 2026-10-01 06:11:42\nDuration: 89801\nMessage:\nOperation on target Business Vault Daily failed: Operation on target <ENTITY> Incremental failed: Operation on target process_business_vault_virtual_stage failed: Operation on target load_business_vault failed: Operation on target Execute Procedure failed: Execution fail against sql server. Please contact SQL Server team if you need further support. Sql error number: 40197. Error Message: The service has encountered an error processing your request. Please try again. Error code 1104."
+  },
+  {
+    "ticket_info": "Ticket INC-61993\nPROD - Yard volume wrong data\n\nhttps://pipeline.com/runs/RUN-5386\n\nJob name: \nType: Data pipeline\nEnvironment: prod\nStatus: Failed\nCategory: Data quality\n\nDescription:\nA user at the terminal reported misalignment in the yard occupancy data. The volume in the yard differs from what the terminal reports: about 5000 TEUs are missing in the data warehouse compared to the same yard blocks they shared. Differences per yard block are in the attached Excel (Analysis tab). No particular yard block contains the issue; no correlation to 45' containers. Steps: data analyzed for 7 May at 11:00; all yard blocks seem to have some data missing."
+  },
+  {
+    "ticket_info": "Ticket INC-16499\nTEST - Full Load\n\nhttps://pipeline.com/runs/RUN-2084\n\nJob name: Full Load\nType: Data pipeline\nEnvironment: test\nStatus: Failed\nStart: 2026-09-13 13:01:01\nEnd: 2026-09-13 14:08:16\nDuration: 4035\nMessage:\nOperation on target Data Mart Full failed: Operation on target Data Mart <DOMAIN> Full failed: Operation on target Load <ENTITY> DIM Full failed: Operation on target load_data_mart_table failed: Operation on target Load Data Mart Table failed: Violation of PRIMARY KEY constraint 'PK_dm_<ENTITY>_DIM'. Cannot insert duplicate key in object 'dm.<ENTITY> DIM'. The duplicate key value is (<HASH>)."
+  }
+]</script>
+<script>
+const TICKETS = JSON.parse(document.getElementById('tickets-data').textContent);
+const RAW = JSON.stringify(TICKETS, null, 2);
+const slides = [...document.querySelectorAll('.slide')];
+let cur = 0, view = 'brief';
+
+function show(i){
+  cur = Math.max(0, Math.min(slides.length-1, i));
+  slides.forEach((s,k)=>s.classList.toggle('on', k===cur));
+  document.getElementById('count').textContent = (cur+1)+' / '+slides.length;
+  document.getElementById('prev').disabled = cur===0;
+  document.getElementById('next').disabled = cur===slides.length-1;
+  document.getElementById('progress').style.width = ((cur+1)/slides.length*100)+'%';
+  if (view==='brief') history.replaceState(null,'','#slide-'+(cur+1));
+}
+function step(d){ show(cur+d); }
+function go(v){
+  view = v;
+  document.getElementById('deck').style.display = v==='brief' ? '' : 'none';
+  document.getElementById('tickets').classList.toggle('on', v==='tickets');
+  document.getElementById('ctrl').style.display = v==='brief' ? '' : 'none';
+  document.getElementById('progress').style.display = v==='brief' ? '' : 'none';
+  document.getElementById('nav-brief').classList.toggle('active', v==='brief');
+  document.getElementById('nav-tickets').classList.toggle('active', v==='tickets');
+  if (v==='tickets'){ history.replaceState(null,'','#tickets'); window.scrollTo(0,0); } else show(cur);
+}
+document.addEventListener('keydown', e=>{
+  if (view!=='brief') return;
+  if (['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); step(1); }
+  if (['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); step(-1); }
+});
+
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1600); }
+function copyText(text,msg){
+  const done=()=>toast(msg||'Copied');
+  if (navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done,()=>fallback(text,done)); }
+  else fallback(text,done);
+}
+function fallback(text,done){
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(e){ toast('Copy failed. Use Download instead'); } ta.remove();
+}
+function copyAll(){ copyText(RAW, TICKETS.length+' tickets copied as JSON'); }
+function download(){
+  const a=document.createElement('a'); a.href='data:application/json;charset=utf-8,'+encodeURIComponent(RAW);
+  a.download='tickets.json'; document.body.appendChild(a); a.click(); a.remove();
+}
+let expanded=false;
+function toggleAll(el){ expanded=!expanded; document.querySelectorAll("details.t").forEach(d=>d.open=expanded); el.textContent = expanded?'Collapse all':'Expand all'; }
+
+// render tickets
+const list=document.getElementById('tlist');
+TICKETS.forEach((t,i)=>{
+  const lines=t.ticket_info.split('\n');
+  const id=(lines[0]||'').replace('Ticket ','');
+  const title=lines[1]||'';
+  const env=(t.ticket_info.match(/Environment: (\S+)/)||[])[1]||'';
+  const d=document.createElement('details'); d.className='t';
+  const s=document.createElement('summary');
+  const a=document.createElement('span'); a.className='tid'; a.textContent=id;
+  const b=document.createElement('span'); b.className='env'; b.textContent=env;
+  const c=document.createElement('span'); c.className='ttl'; c.textContent=title;
+  const btn=document.createElement('button'); btn.className='btn small sec'; btn.textContent='Copy';
+  btn.onclick=(e)=>{ e.preventDefault(); e.stopPropagation(); copyText(JSON.stringify(t,null,2), id+' copied'); };
+  s.append(a,b,c,btn);
+  const p=document.createElement('pre'); p.textContent=t.ticket_info;
+  d.append(s,p); list.appendChild(d);
+});
+document.getElementById('sample').textContent = (TICKETS.find(t=>t.ticket_info.length>700 && t.ticket_info.length<1100)||TICKETS[0]).ticket_info;
+
+// initial route
+const h=location.hash;
+if (h==='#tickets') go('tickets');
+else { const m=h.match(/#slide-(\d+)/); show(m?parseInt(m[1])-1:0); }
+</script>
+</body>
+</html>
