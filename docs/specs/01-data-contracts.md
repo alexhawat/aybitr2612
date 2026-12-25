@@ -58,7 +58,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `articleId` | string | Present when `decided` |
 | `ruleId` | string | Present when `decided` |
 | `evidence` | string | The matched text, present when `decided` |
-| `hints` | `{ ruleId, articleId, reason }[]` | Present when `hint`; `reason` says why the rule did not decide |
+| `hints` | `{ ruleId, articleId, reason }[]` | Present when `hint`; `reason` is `article_changed`, `article_missing`, `conflict` or `rules_disabled` |
 
 ## ClassifierOutcome
 
@@ -95,6 +95,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | --- | --- | --- |
 | `verdicts` | `{ articleId, explains, reason }[]` | One per candidate checked, in order |
 | `accepted` | article ID or null | The first candidate the judge accepted |
+| `unavailable` | boolean | A judge call failed, so a candidate could not be confirmed |
 
 ## TicketResult (output)
 
@@ -115,8 +116,21 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `trail` | object | Always | `RuleOutcome`, `ClassifierOutcome`, `VerifyOutcome`, `JudgeOutcome` as far as the ticket got |
 | `error` | string | `failed` | |
 
+## Files
+
+| Contract | Schema | Notes |
+| --- | --- | --- |
+| Results file | `RunOutputSchema` | Layout in [06](06-render-and-output.md) |
+| `eval/expected.json` | `ExpectedLabelsSchema` | `expected_article_ids` is empty exactly when the status is `no_match` |
+| `eval/thresholds.json` | `ThresholdsFileSchema` | A default set, with optional overrides per provider |
+
+The matcher's schema is built at run time by `makeMatcherOutputSchema(articleIds)`, so the model can only name fetched articles.
+
 ## Required tests
 
 - Each schema accepts a valid example and rejects one with a missing required field.
 - The article schema accepts all 27 articles in the snapshot.
 - A `MatcherOutput` whose `answer` is not the first candidate is rejected.
+- The 34 sample tickets, the 34 expected labels and the thresholds file validate.
+
+These tests are in `tests/schemas.test.ts`.

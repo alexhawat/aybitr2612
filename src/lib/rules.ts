@@ -1,0 +1,19 @@
+/**
+ * Tier 1 rule data. Adding a failure type is one entry plus one test case.
+ * Specification: docs/specs/03-rules.md
+ */
+import type { ParsedTicket } from './schemas.js';
+
+export interface Rule {
+  id: string;
+  articleId: string;
+  /** The article's last_updated when the rule was written. */
+  articleLastUpdated: string;
+  /** Every pattern must match in innermostError. May be empty for guard-only rules. */
+  all: ReadonlyArray<string | RegExp>;
+  /** Extra condition on the parsed ticket. */
+  guard?: (ticket: ParsedTicket) => boolean;
+}
+
+/** The rule table from the specification is added in stage 7. */
+export const RULES: readonly Rule[] = [];

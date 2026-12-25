@@ -16,8 +16,8 @@ The order to build in, with a check that says each stage is done. Each stage lea
 
 | Stage | Build | Done when |
 | --- | --- | --- |
-| 0. Scaffold | `package.json`, TypeScript, test runner, Mastra instance, local storage | `npm test` runs; `npm run dev` opens Studio |
-| 1. Contracts | Zod schemas from spec 01 | Schema tests pass; all 27 snapshot articles validate |
+| 0. Scaffold (done, except storage) | `package.json`, TypeScript, test runner, Mastra instance, local storage | `npm test` runs; `npm run dev` opens Studio |
+| 1. Contracts (done) | Zod schemas from spec 01 | Schema tests pass; all 27 snapshot articles validate |
 | 2. Load and parse | Spec 02 | Parser tests pass on real ticket fixtures; all 34 tickets parse without error |
 | 3. Labels | Review `eval/expected.json` through the `hitl/` workflow | Every label carries `reviewed_by` and `reviewed_at` |
 | 4. End to end, matcher only | Matcher, verify, render, `resolve` command | `npm run resolve -- data/tickets.json` writes a result for every ticket |
@@ -40,3 +40,4 @@ The order to build in, with a check that says each stage is done. Each stage lea
 - Whether the reviewers' OpenAI key can use the decision model. If not, the Anthropic path is the fallback and tier 2 gives hints only.
 - Whether a decision call limits the number of questions, for the per-article experiment. The provider documents state token limits only.
 - Exact chat model IDs for the matcher and judge, against the installed model registry.
+- **KB-010 status (open, owner's call).** The specs currently follow the labels and report KB-010 as `matched`. The alternative is `needs_child_error`, like KB-009 and KB-016, since all three carry the `wrapper-error` tag. Changing it means one line in spec 06, decision D11 and the label for INC-26226.
