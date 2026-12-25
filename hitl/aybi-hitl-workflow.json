@@ -1,0 +1,921 @@
+{
+  "schema_version": "1",
+  "id": "aybi-ticket-label",
+  "version": 1,
+  "title": "All Your BI ticket ground-truth review",
+  "description": "Confirm or correct the proposed KB label for each of the 34 failed-pipeline tickets: status (matched / needs_child_error / no_match) and the KB article(s) that resolve it.",
+  "item": {
+    "id_field": "ticket_id",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "ticket_text",
+        "proposed_status",
+        "proposed_article_ids",
+        "proposed_articles_label",
+        "confidence",
+        "evidence",
+        "proposed_notes"
+      ],
+      "properties": {
+        "ticket_id": {
+          "type": "string",
+          "pattern": "^INC-[0-9]+$"
+        },
+        "ticket_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "proposed_status": {
+          "enum": [
+            "matched",
+            "needs_child_error",
+            "no_match"
+          ]
+        },
+        "proposed_article_ids": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "KB-001",
+              "KB-002",
+              "KB-003",
+              "KB-004",
+              "KB-005",
+              "KB-006",
+              "KB-007",
+              "KB-008",
+              "KB-009",
+              "KB-010",
+              "KB-011",
+              "KB-012",
+              "KB-013",
+              "KB-014",
+              "KB-015",
+              "KB-016",
+              "KB-017",
+              "KB-018",
+              "KB-019",
+              "KB-020",
+              "KB-021",
+              "KB-022",
+              "KB-023",
+              "KB-024",
+              "KB-025",
+              "KB-026",
+              "KB-027"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "proposed_articles_label": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "proposed_notes": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "display": {
+    "eyebrow": "{ticket_id}",
+    "blocks": [
+      {
+        "type": "heading",
+        "template": "Ticket {ticket_id}"
+      },
+      {
+        "type": "facts",
+        "label": "Proposed label",
+        "items": [
+          {
+            "label": "Ticket",
+            "field": "ticket_id",
+            "style": "mono"
+          },
+          {
+            "label": "Proposed status",
+            "field": "proposed_status",
+            "style": "badge",
+            "tones": {
+              "matched": "ok",
+              "needs_child_error": "warning",
+              "no_match": "danger"
+            }
+          },
+          {
+            "label": "Proposed KB article(s)",
+            "field": "proposed_articles_label"
+          },
+          {
+            "label": "Confidence",
+            "field": "confidence",
+            "style": "badge"
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "label": "Raw ticket",
+        "field": "ticket_text",
+        "language": "text"
+      },
+      {
+        "type": "callout",
+        "label": "Evidence for the proposed label",
+        "tone": "neutral",
+        "field": "evidence"
+      },
+      {
+        "type": "markdown",
+        "label": "Notes",
+        "field": "proposed_notes",
+        "show_if": {
+          "field": "proposed_notes",
+          "present": true
+        }
+      }
+    ]
+  },
+  "question": {
+    "text": "Is the proposed label correct for this ticket?",
+    "help": "Press 1 = matched (a KB article resolves it), 2 = needs_child_error (wrapper error; the KB article describes the wrapper but the child run error is needed), 3 = no_match (no KB article covers it; the system should abstain). Adjust the KB article(s) if the proposal is wrong, then press Enter."
+  },
+  "form": {
+    "fields": [
+      {
+        "name": "expected_status",
+        "label": "Expected status",
+        "type": "choice",
+        "required": true,
+        "options": [
+          {
+            "value": "matched",
+            "label": "matched",
+            "help": "A KB article resolves this ticket.",
+            "hotkey": "1"
+          },
+          {
+            "value": "needs_child_error",
+            "label": "needs_child_error",
+            "help": "Wrapper error (ForEach/Switch inner activity or child pipeline); the child run error is needed.",
+            "hotkey": "2"
+          },
+          {
+            "value": "no_match",
+            "label": "no_match",
+            "help": "No KB article covers this ticket; abstain.",
+            "hotkey": "3"
+          }
+        ],
+        "default": [
+          {
+            "if": {
+              "field": "proposed_status",
+              "equals": "matched"
+            },
+            "value": "matched"
+          },
+          {
+            "if": {
+              "field": "proposed_status",
+              "equals": "needs_child_error"
+            },
+            "value": "needs_child_error"
+          },
+          {
+            "if": {
+              "field": "proposed_status",
+              "equals": "no_match"
+            },
+            "value": "no_match"
+          }
+        ]
+      },
+      {
+        "name": "expected_article_ids",
+        "label": "Expected KB article(s)",
+        "type": "multi_choice",
+        "required": true,
+        "min": 1,
+        "help": "Shown unless the status is no_match. Pre-filled with the proposed article(s).",
+        "show_if": {
+          "answer": "expected_status",
+          "not_equals": "no_match"
+        },
+        "options": [
+          {
+            "value": "KB-001",
+            "label": "KB-001: Load fails because the staging folder already exists in the query engine",
+            "help": "Query engine / staging"
+          },
+          {
+            "value": "KB-002",
+            "label": "KB-002: Source system query timeouts (Flight SQL 'Deadline Exceeded')",
+            "help": "Source system / availability"
+          },
+          {
+            "value": "KB-003",
+            "label": "KB-003: Target SQL database resource limit reached (error 40197 with code 1104 / 8645)",
+            "help": "Database / capacity"
+          },
+          {
+            "value": "KB-004",
+            "label": "KB-004: 'A severe error occurred on the current command' during SQL load steps",
+            "help": "Database / transient"
+          },
+          {
+            "value": "KB-005",
+            "label": "KB-005: Duplicate hash key when loading a data mart dimension or fact",
+            "help": "Data mart / data quality"
+          },
+          {
+            "value": "KB-006",
+            "label": "KB-006: Duplicate business key when copying from data lake to staging",
+            "help": "Staging / data quality"
+          },
+          {
+            "value": "KB-007",
+            "label": "KB-007: Full load fails: default full-load stored procedure not found",
+            "help": "Deployment"
+          },
+          {
+            "value": "KB-008",
+            "label": "KB-008: EXECUTE permission denied on the watermark procedure",
+            "help": "Database / permissions"
+          },
+          {
+            "value": "KB-009",
+            "label": "KB-009: Generic 'inner activity failed' in a ForEach/Switch loop",
+            "help": "Orchestration"
+          },
+          {
+            "value": "KB-010",
+            "label": "KB-010: Transform layer job terminated ('Workload failed, see run output')",
+            "help": "Transform / compute"
+          },
+          {
+            "value": "KB-011",
+            "label": "KB-011: Date/timestamp values in the source cannot be parsed in the staging view",
+            "help": "Query engine / data quality"
+          },
+          {
+            "value": "KB-012",
+            "label": "KB-012: Central upload validation: NULL values in key columns",
+            "help": "Central upload / validation"
+          },
+          {
+            "value": "KB-013",
+            "label": "KB-013: Central upload validation: values not in the allowed list",
+            "help": "Central upload / validation"
+          },
+          {
+            "value": "KB-014",
+            "label": "KB-014: Cannot connect to the target SQL database (unavailable / login timeout)",
+            "help": "Database / availability"
+          },
+          {
+            "value": "KB-015",
+            "label": "KB-015: Cannot reach the on-premises source database (network-related error)",
+            "help": "Source system / network"
+          },
+          {
+            "value": "KB-016",
+            "label": "KB-016: Parent load reports 'Central MW child pipeline failed'",
+            "help": "Orchestration"
+          },
+          {
+            "value": "KB-017",
+            "label": "KB-017: Central landing endpoint unavailable or not responding",
+            "help": "Central upload / availability"
+          },
+          {
+            "value": "KB-018",
+            "label": "KB-018: Central full upload times out querying the source view (7200 s)",
+            "help": "Central upload / performance"
+          },
+          {
+            "value": "KB-019",
+            "label": "KB-019: Out-of-memory when copying a large table from the Oracle source",
+            "help": "Source system / copy"
+          },
+          {
+            "value": "KB-020",
+            "label": "KB-020: IBM DB2 driver fails to load on the integration runtime (SQL1109N)",
+            "help": "Integration runtime / drivers"
+          },
+          {
+            "value": "KB-021",
+            "label": "KB-021: Column not found when updating the ODS table after a source schema change",
+            "help": "Source system / schema change"
+          },
+          {
+            "value": "KB-022",
+            "label": "KB-022: Source API returns 502 Bad Gateway during reference data fetch",
+            "help": "Source system / transient"
+          },
+          {
+            "value": "KB-023",
+            "label": "KB-023: Catalog commit conflict when refreshing table metadata",
+            "help": "Query engine / concurrency"
+          },
+          {
+            "value": "KB-024",
+            "label": "KB-024: Full table copy hangs for days and fails without an error message",
+            "help": "Orchestration / long-running"
+          },
+          {
+            "value": "KB-025",
+            "label": "KB-025: 'InternalServerError executing request' with no further detail",
+            "help": "Orchestration / platform"
+          },
+          {
+            "value": "KB-026",
+            "label": "KB-026: Yard volume in the data warehouse is lower than the terminal reports",
+            "help": "Data quality / reconciliation"
+          },
+          {
+            "value": "KB-027",
+            "label": "KB-027: Aggregated move counts are NULL in a middleware view",
+            "help": "Data quality / middleware"
+          }
+        ],
+        "default": [
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-52445"
+            },
+            "value": [
+              "KB-024"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-29772"
+            },
+            "value": [
+              "KB-011"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-61750"
+            },
+            "value": [
+              "KB-022"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-95319"
+            },
+            "value": [
+              "KB-003"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-16328"
+            },
+            "value": [
+              "KB-014"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-19494"
+            },
+            "value": [
+              "KB-001"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-80239"
+            },
+            "value": [
+              "KB-020"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-22337"
+            },
+            "value": [
+              "KB-001"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-57931"
+            },
+            "value": [
+              "KB-006"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-86387"
+            },
+            "value": [
+              "KB-002"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-17602"
+            },
+            "value": [
+              "KB-011"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-76510"
+            },
+            "value": [
+              "KB-009"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-38140"
+            },
+            "value": [
+              "KB-016"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-14914"
+            },
+            "value": [
+              "KB-008"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-21265"
+            },
+            "value": [
+              "KB-004"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-66838"
+            },
+            "value": [
+              "KB-002"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-64810"
+            },
+            "value": [
+              "KB-025"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-19156"
+            },
+            "value": [
+              "KB-004"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-41544"
+            },
+            "value": [
+              "KB-007"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-82226"
+            },
+            "value": [
+              "KB-018"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-65642"
+            },
+            "value": [
+              "KB-017"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-17747"
+            },
+            "value": [
+              "KB-012"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-26226"
+            },
+            "value": [
+              "KB-010"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-39260"
+            },
+            "value": [
+              "KB-009"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-92657"
+            },
+            "value": [
+              "KB-005"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-92238"
+            },
+            "value": [
+              "KB-009"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-86414"
+            },
+            "value": [
+              "KB-001"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-86748"
+            },
+            "value": [
+              "KB-003"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-61993"
+            },
+            "value": [
+              "KB-026"
+            ]
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-16499"
+            },
+            "value": [
+              "KB-005"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "notes",
+        "label": "Notes",
+        "type": "textarea",
+        "required": false,
+        "help": "Pre-filled with the proposed rationale; edit if you change the label.",
+        "default": [
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-52445"
+            },
+            "value": "Subtle match: empty error tail combined with ~7-day duration on full table copy matches KB-024's 7-day activity timeout."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-29772"
+            },
+            "value": "Exact match to KB-011 ('04-OCT-26' is even cited in KB-011 symptoms)."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-61750"
+            },
+            "value": "Transient 502 Bad Gateway on reference-entity REST fetch."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-95319"
+            },
+            "value": "Azure SQL resource limit (40197 / code 1104 = data/log file full) on TEST."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-16328"
+            },
+            "value": "Not KB-009: although wrapped in ForEach, the actual leaf SQL connectivity error is present and matches KB-014."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-19494"
+            },
+            "value": "Noisy Category 'Other > Other' should be ignored; exact staging folder collision match."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-80239"
+            },
+            "value": "Broken/missing IBM DB2 CLI driver DLL on self-hosted integration runtime."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-22337"
+            },
+            "value": "Leftover staging folder from prior interrupted run."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-57931"
+            },
+            "value": "SQL 2627 lookalike #1: readable business key on Data Lake → DWH staging sink (KB-006), not a dm.* hash key (KB-005) or adm.Watermark (no_match)."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-86387"
+            },
+            "value": "Transient source Flight SQL endpoint timeout during evening incremental window."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-17602"
+            },
+            "value": "Zero-date string in staging view; '0000-00-00 00:00:00' is explicitly cited in KB-011."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-76510"
+            },
+            "value": "Wrapper error only — root cause is in the child activity run inside Switch; flag that child run error is required."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-38140"
+            },
+            "value": "Deliberate parent fail-at-the-end wrapper; root cause is in the Central MW child pipeline run."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-14914"
+            },
+            "value": "Missing EXECUTE grant on adm.udp_InsertWatermark."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-21265"
+            },
+            "value": "Dropped SQL connection (error number 0) while querying upload view for Central."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-66838"
+            },
+            "value": "Transient source Flight SQL timeout during evening load window."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-64810"
+            },
+            "value": "Transient orchestration platform error."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-19156"
+            },
+            "value": "Transient Azure SQL connection drop during staging-to-vault load."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-41544"
+            },
+            "value": "Missing generated full-load stored procedure on both PROD and TEST."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-21889"
+            },
+            "value": "Abstain case: ADLS Gen2 RBAC/ACL permission error is not covered by any of the 27 KB articles (KB-008 is SQL 229 on adm schema only)."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-82226"
+            },
+            "value": "Exact 2-hour (7200s) source view timeout on Central full upload."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-65642"
+            },
+            "value": "Matches KB-017 symptom: 'Wait for non-empty file' activity timing out on Central upload."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-17747"
+            },
+            "value": "Unmapped reference dimension rows causing NULL key columns in Central upload view."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-84115"
+            },
+            "value": "Abstain case: offline/unregistered SHIR is not covered by any KB article (do not confuse with KB-015 on-prem DB network error)."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-26226"
+            },
+            "value": "Matches KB-010 directly; resolution requires inspecting the linked compute job run output for schema/quota/OOM cause."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-39260"
+            },
+            "value": "Wrapper error only — child activity error inside Switch is required to diagnose root cause."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-92657"
+            },
+            "value": "SQL 2627 lookalike #2: duplicate hash key on dm.* FACT table → KB-005."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-92238"
+            },
+            "value": "Wrapper error only — child activity error inside Switch is required to diagnose root cause."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-86414"
+            },
+            "value": "Leftover staging folder from prior interrupted run."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-18108"
+            },
+            "value": "Abstain case: expired/disabled Key Vault secret is not covered by any of the 27 KB articles."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-85642"
+            },
+            "value": "Abstain case + SQL 2627 lookalike #3: duplicate key on adm.Watermark (not dm.* hash key KB-005, not staging sink business key KB-006, not SQL 229 permission KB-008)."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-86748"
+            },
+            "value": "Azure SQL resource limit (40197 / code 1104 = data/log file full) on TEST."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-61993"
+            },
+            "value": "No pipeline error message; matches KB-026 symptoms (yard occupancy TEU lower across all blocks, no block/size pattern)."
+          },
+          {
+            "if": {
+              "field": "ticket_id",
+              "equals": "INC-16499"
+            },
+            "value": "SQL 2627 lookalike #2: duplicate hash key on dm.* DIM table → KB-005."
+          }
+        ]
+      }
+    ]
+  },
+  "output": {
+    "format": "json",
+    "include": "answered",
+    "envelope": {
+      "schema_version": {
+        "const": "1"
+      },
+      "source_id": {
+        "source_meta": "source_id"
+      }
+    },
+    "records_key": "labels",
+    "record": {
+      "ticket_id": {
+        "item": "ticket_id"
+      },
+      "expected_status": {
+        "answer": "expected_status"
+      },
+      "expected_article_ids": {
+        "answer": "expected_article_ids",
+        "empty_as": []
+      },
+      "confidence": {
+        "item": "confidence"
+      },
+      "evidence": {
+        "item": "evidence"
+      },
+      "notes": {
+        "answer": "notes",
+        "empty_as": ""
+      },
+      "proposed_status": {
+        "item": "proposed_status"
+      },
+      "proposed_article_ids": {
+        "item": "proposed_article_ids"
+      },
+      "reviewed_by": {
+        "response": "user"
+      },
+      "reviewed_at": {
+        "response": "submitted_at"
+      }
+    }
+  }
+}

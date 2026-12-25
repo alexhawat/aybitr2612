@@ -1,0 +1,334 @@
+[
+  {
+    "ticket_id": "INC-52445",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-024"
+    ],
+    "confidence": "high",
+    "evidence": "Duration: 601605 (~6.96 days); leaf error: 'Operation on target Copy data to Raw layer failed:' with empty error message.",
+    "notes": "Subtle match: empty error tail combined with ~7-day duration on full table copy matches KB-024's 7-day activity timeout."
+  },
+  {
+    "ticket_id": "INC-29772",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-011"
+    ],
+    "confidence": "high",
+    "evidence": "create_table step: 'FUNCTION ERROR: Input text cannot be formatted to date Details Invalid format: \"04-OCT-26\" is malformed at \"-OCT-26\"'.",
+    "notes": "Exact match to KB-011 ('04-OCT-26' is even cited in KB-011 symptoms)."
+  },
+  {
+    "ticket_id": "INC-61750",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-022"
+    ],
+    "confidence": "high",
+    "evidence": "Fetch Reference Entities Incremental: \"Invoking endpoint failed with HttpStatusCode - '502 : BadGateway'\".",
+    "notes": "Transient 502 Bad Gateway on reference-entity REST fetch."
+  },
+  {
+    "ticket_id": "INC-95319",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-003"
+    ],
+    "confidence": "high",
+    "evidence": "TEST Business Vault Full: 'Sql error number: 40197. Error Message: The service has encountered an error processing your request. Please try again. Error code 1104.'",
+    "notes": "Azure SQL resource limit (40197 / code 1104 = data/log file full) on TEST."
+  },
+  {
+    "ticket_id": "INC-16328",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-014"
+    ],
+    "confidence": "high",
+    "evidence": "Inner activity 'Truncate Staging Table': 'Cannot connect to SQL Database... Server provided routing information, but timeout already expired.'",
+    "notes": "Not KB-009: although wrapped in ForEach, the actual leaf SQL connectivity error is present and matches KB-014."
+  },
+  {
+    "ticket_id": "INC-19494",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-001"
+    ],
+    "confidence": "high",
+    "evidence": "Raw Vault Daily create_table: 'Folder already exists at path: \"<DATA_LAKE>\".staging.CMMS.<ENTITY>.'",
+    "notes": "Noisy Category 'Other > Other' should be ignored; exact staging folder collision match."
+  },
+  {
+    "ticket_id": "INC-80239",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-020"
+    ],
+    "confidence": "high",
+    "evidence": "Copy Raw Data to Lake CMMS: '[IBM][CLI Driver] SQL1109N The command was not processed because the database manager failed to load the following DLL: \"\"'.",
+    "notes": "Broken/missing IBM DB2 CLI driver DLL on self-hosted integration runtime."
+  },
+  {
+    "ticket_id": "INC-22337",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-001"
+    ],
+    "confidence": "high",
+    "evidence": "Raw Vault Frequent - End Of Shift create_table: 'Folder already exists at path: \"<DATA_LAKE>\".staging.<SOURCE>.<ENTITY>.'",
+    "notes": "Leftover staging folder from prior interrupted run."
+  },
+  {
+    "ticket_id": "INC-57931",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-006"
+    ],
+    "confidence": "high",
+    "evidence": "Copy data from Data Lake to DWH (Sink): SqlErrorNumber=2627, PK_<SCHEMA>_<ENTITY>, duplicate key '(<TERMINAL>, <BUSINESS_KEY>)'.",
+    "notes": "SQL 2627 lookalike #1: readable business key on Data Lake → DWH staging sink (KB-006), not a dm.* hash key (KB-005) or adm.Watermark (no_match)."
+  },
+  {
+    "ticket_id": "INC-86387",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-002"
+    ],
+    "confidence": "high",
+    "evidence": "Get Last Modified: '[Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded'.",
+    "notes": "Transient source Flight SQL endpoint timeout during evening incremental window."
+  },
+  {
+    "ticket_id": "INC-17602",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-011"
+    ],
+    "confidence": "high",
+    "evidence": "Raw Vault Full create_table: 'FUNCTION ERROR: Input text cannot be formatted to date Details Cannot parse \"0000-00-00 00:00:00\"'.",
+    "notes": "Zero-date string in staging view; '0000-00-00 00:00:00' is explicitly cited in KB-011."
+  },
+  {
+    "ticket_id": "INC-76510",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "confidence": "high",
+    "evidence": "Deletion Detection / ForEach: 'Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed'.",
+    "notes": "Wrapper error only — root cause is in the child activity run inside Switch; flag that child run error is required."
+  },
+  {
+    "ticket_id": "INC-38140",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-016"
+    ],
+    "confidence": "high",
+    "evidence": "Fail - Central MW Daily Load: 'Central MW Daily Load failed - see the Central MW child pipeline run for details. Data Mart still ran.'",
+    "notes": "Deliberate parent fail-at-the-end wrapper; root cause is in the Central MW child pipeline run."
+  },
+  {
+    "ticket_id": "INC-14914",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-008"
+    ],
+    "confidence": "high",
+    "evidence": "Log Pipeline Start: \"Sql error number: 229. Error Message: The EXECUTE permission was denied on the object 'udp_InsertWatermark', database '<DATABASE>', schema 'adm'.\"",
+    "notes": "Missing EXECUTE grant on adm.udp_InsertWatermark."
+  },
+  {
+    "ticket_id": "INC-21265",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-004"
+    ],
+    "confidence": "high",
+    "evidence": "Upload to landing store (Source): \"SqlException, Message=A severe error occurred on the current command. The results, if any, should be discarded. ... SqlErrorNumber=0\".",
+    "notes": "Dropped SQL connection (error number 0) while querying upload view for Central."
+  },
+  {
+    "ticket_id": "INC-66838",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-002"
+    ],
+    "confidence": "high",
+    "evidence": "Get Last Modified: '[Apache Arrow][Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded'.",
+    "notes": "Transient source Flight SQL timeout during evening load window."
+  },
+  {
+    "ticket_id": "INC-64810",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-025"
+    ],
+    "confidence": "high",
+    "evidence": "Message: 'InternalServerError executing request' (no activity-level detail).",
+    "notes": "Transient orchestration platform error."
+  },
+  {
+    "ticket_id": "INC-19156",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-004"
+    ],
+    "confidence": "high",
+    "evidence": "Load staging data in to datavault: 'Sql error number: 0. Error Message: A severe error occurred on the current command. The results, if any, should be discarded.'",
+    "notes": "Transient Azure SQL connection drop during staging-to-vault load."
+  },
+  {
+    "ticket_id": "INC-41544",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-007"
+    ],
+    "confidence": "high",
+    "evidence": "Data Mart Load With Parameters: \"Sql error number: 2812. Error Message: Could not find stored procedure 'dm.udp_default_full_load_<ENTITY>_DIM_table'.\"",
+    "notes": "Missing generated full-load stored procedure on both PROD and TEST."
+  },
+  {
+    "ticket_id": "INC-21889",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "confidence": "high",
+    "evidence": "Write to lake: \"ErrorCode=AdlsGen2OperationFailed ... 'Forbidden' ... ErrorCode: 'AuthorizationPermissionMismatch'\".",
+    "notes": "Abstain case: ADLS Gen2 RBAC/ACL permission error is not covered by any of the 27 KB articles (KB-008 is SQL 229 on adm schema only)."
+  },
+  {
+    "ticket_id": "INC-82226",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-018"
+    ],
+    "confidence": "high",
+    "evidence": "Central MW Full Load / Upload to landing store (Source): \"ErrorCode=UserErrorSourceQueryTimeout ... Query source database timeout after '7200' seconds.\"",
+    "notes": "Exact 2-hour (7200s) source view timeout on Central full upload."
+  },
+  {
+    "ticket_id": "INC-65642",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-017"
+    ],
+    "confidence": "high",
+    "evidence": "Upload entity to Central / 'Wait for non-empty file': 'Activity timed out'.",
+    "notes": "Matches KB-017 symptom: 'Wait for non-empty file' activity timing out on Central upload."
+  },
+  {
+    "ticket_id": "INC-17747",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-012"
+    ],
+    "confidence": "high",
+    "evidence": "Upload entity to Central / Validation failed: 'Found 9349x NULL values in column: <KEY_COLUMN_1>, Found 874x NULL values in column: <KEY_COLUMN_2>'.",
+    "notes": "Unmapped reference dimension rows causing NULL key columns in Central upload view."
+  },
+  {
+    "ticket_id": "INC-84115",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "confidence": "high",
+    "evidence": "Copy data to Raw layer: \"ErrorCode=UserErrorSelfHostedIntegrationRuntimeOffline ... The self-hosted integration runtime '<IR_NAME>' is offline.\"",
+    "notes": "Abstain case: offline/unregistered SHIR is not covered by any KB article (do not confuse with KB-015 on-prem DB network error)."
+  },
+  {
+    "ticket_id": "INC-26226",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-010"
+    ],
+    "confidence": "high",
+    "evidence": "trigger_incremental_transform_dependencies / Transform Layer: 'Transform job execution failed with error state: Terminated, error message: Workload failed, see run output for details.'",
+    "notes": "Matches KB-010 directly; resolution requires inspecting the linked compute job run output for schema/quota/OOM cause."
+  },
+  {
+    "ticket_id": "INC-39260",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "confidence": "high",
+    "evidence": "Data Lake Daily / ForEach source table: 'Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed'.",
+    "notes": "Wrapper error only — child activity error inside Switch is required to diagnose root cause."
+  },
+  {
+    "ticket_id": "INC-92657",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-005"
+    ],
+    "confidence": "high",
+    "evidence": "Load <ENTITY> FACT Incremental: \"Violation of PRIMARY KEY constraint 'PK_dm_<ENTITY>_FACT'. Cannot insert duplicate key in object 'dm.<ENTITY> FACT'. The duplicate key value is (<HASH>).\"",
+    "notes": "SQL 2627 lookalike #2: duplicate hash key on dm.* FACT table → KB-005."
+  },
+  {
+    "ticket_id": "INC-92238",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "confidence": "high",
+    "evidence": "Data Lake Daily / ForEach source table: 'Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed'.",
+    "notes": "Wrapper error only — child activity error inside Switch is required to diagnose root cause."
+  },
+  {
+    "ticket_id": "INC-86414",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-001"
+    ],
+    "confidence": "high",
+    "evidence": "TOS Raw Vault Daily create_table: 'Folder already exists at path: \"<DATA_LAKE>\".staging.<SOURCE>.<ENTITY>.'",
+    "notes": "Leftover staging folder from prior interrupted run."
+  },
+  {
+    "ticket_id": "INC-18108",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "confidence": "high",
+    "evidence": "Get Secret: \"ErrorCode=SecretNotAccessible ... The secret '<SECRET_NAME>' in vault '<KEY_VAULT>' is disabled or has expired ... 'Forbidden'\".",
+    "notes": "Abstain case: expired/disabled Key Vault secret is not covered by any of the 27 KB articles."
+  },
+  {
+    "ticket_id": "INC-85642",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "confidence": "high",
+    "evidence": "Log Pipeline Start: \"Sql error number: 2627. Violation of PRIMARY KEY constraint 'PK_adm_Watermark'. Cannot insert duplicate key in object 'adm.Watermark'. The duplicate key value is (<PIPELINE_NAME>, 2026-10-26 02:00:00).\"",
+    "notes": "Abstain case + SQL 2627 lookalike #3: duplicate key on adm.Watermark (not dm.* hash key KB-005, not staging sink business key KB-006, not SQL 229 permission KB-008)."
+  },
+  {
+    "ticket_id": "INC-86748",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-003"
+    ],
+    "confidence": "high",
+    "evidence": "TEST Business Vault Daily: 'Sql error number: 40197. Error Message: The service has encountered an error processing your request. Please try again. Error code 1104.'",
+    "notes": "Azure SQL resource limit (40197 / code 1104 = data/log file full) on TEST."
+  },
+  {
+    "ticket_id": "INC-61993",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-026"
+    ],
+    "confidence": "high",
+    "evidence": "User-reported data quality issue: 'about 5000 TEUs are missing in the data warehouse compared to the same yard blocks... No particular yard block contains the issue; no correlation to 45\\' containers.'",
+    "notes": "No pipeline error message; matches KB-026 symptoms (yard occupancy TEU lower across all blocks, no block/size pattern)."
+  },
+  {
+    "ticket_id": "INC-16499",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-005"
+    ],
+    "confidence": "high",
+    "evidence": "Load <ENTITY> DIM Full: \"Violation of PRIMARY KEY constraint 'PK_dm_<ENTITY>_DIM'. Cannot insert duplicate key in object 'dm.<ENTITY> DIM'. The duplicate key value is (<HASH>).\"",
+    "notes": "SQL 2627 lookalike #2: duplicate hash key on dm.* DIM table → KB-005."
+  }
+]
