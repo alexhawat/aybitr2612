@@ -153,15 +153,23 @@ describe('RuleOutcome', () => {
 });
 
 describe('ClassifierOutcome', () => {
-  it('accepts a hint with null probabilities', () => {
+  it.each(['openai', 'typesafe'])('accepts a %s hint with null probabilities', (provider) => {
     const outcome = {
       kind: 'hint',
       top: [{ articleId: 'KB-014', probability: null }],
-      provider: 'anthropic',
-      modelId: 'claude-haiku-4-5-20251001',
+      provider,
+      modelId: provider === 'openai' ? 'gpt-6-luna' : 'jev-1.16.0',
       reason: 'provider returns no probabilities',
     };
     expect(ClassifierOutcomeSchema.safeParse(outcome).success).toBe(true);
+  });
+
+  it('rejects a chat-only provider even with a high score', () => {
+    const outcome = {
+      kind: 'decided', articleId: 'KB-001', top: [{ articleId: 'KB-001', probability: 1 }],
+      provider: 'anthropic', modelId: 'claude-haiku-5-5',
+    };
+    expect(ClassifierOutcomeSchema.safeParse(outcome).success).toBe(false);
   });
 
   it('rejects more than three top options', () => {
