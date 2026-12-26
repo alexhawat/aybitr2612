@@ -29,16 +29,34 @@ The first GET returns 27 articles. POST returns 201 and the next GET includes [K
 
 Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Once inference is wired, use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
 
-## Live Claude smoke tests
+## Live model smoke tests
 
-With `ANTHROPIC_API_KEY` exported in the shell, run `npm run smoke:claude`. This makes four billable requests using synthetic data, one each for Sonnet 5.6 and Opus 5.6 as matcher and judge. The [checks](docs/specs/07-cli-and-config.md#live-claude-checks) exercise the agents directly and report each pair separately. The default `npm test` mocks the provider.
+All five chat models run as matcher and judge at **low effort only**. Export the credentials or login settings in the shell before running these commands. The smoke scripts use synthetic data and consume API credit or plan usage. `npm test` uses mocks.
+
+| Command | Models | Cases |
+| --- | --- | --- |
+| `npm run smoke:openai` | GPT-6 Luna and GPT-6.3 Astra | 4 |
+| `npm run smoke:claude` | Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 | 6 |
+| `npm run smoke:models` | Both providers | 10 |
+
+API mode is the default and reads `OPENAI_API_KEY` and/or `ANTHROPIC_API_KEY`. For personal subscription use, install the official [Codex](https://developers.openai.com/codex/auth/) or [Claude Code](https://code.claude.com/docs/en/authentication) CLI, sign in with your own eligible account and select the corresponding mode. For example, with both CLIs installed, run the following.
+
+```sh
+codex login
+claude auth login
+export OPENAI_AUTH=subscription
+export ANTHROPIC_AUTH=subscription
+npm run smoke:models
+```
+
+You can mix modes across providers. Access depends on the plan, CLI version and model. A CLI that omits the served model ID cannot pass [live qualification](docs/specs/07-cli-and-config.md#live-model-checks). Sign-in and plan limits stay with each CLI. Tier 2 decision models still require API keys. The agent calls and smoke scripts work independently of the unfinished resolver and evaluation commands.
 
 ## Reviewer quick start
 
-These steps apply once the end-to-end resolver lands. Default chat model IDs are pending one-key smoke tests. Start in a fresh clone.
+These steps apply once the end-to-end resolver lands. Default chat model IDs are pending live smoke tests. Start in a fresh clone.
 
 1. Run `npm ci`.
-2. Copy `.env.example` to `.env` and set either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+2. Copy `.env.example` to `.env` and configure at least one chat provider using the [authentication options above](#live-model-smoke-tests).
 3. Run `npm run resolve -- data/tickets.json`. Substitute your own JSON file of [ticket objects](docs/specs/02-load-and-parse.md) to test new inputs.
 4. Inspect the terminal summary and `out/results.json`. Check individual failures even when the command succeeds.
 
@@ -74,7 +92,7 @@ npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need both keys. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. With `@mastra/core` 1.91.0, the [offline router test](tests/claude-routing.test.ts) confirms that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema to a mocked Anthropic endpoint. Its model registry omits both IDs and automatic structured output detection returns false. Require a live structured response through the intended agent path before enabling either in the resolver registry.
+These examples need access to both chat providers. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. With `@mastra/core` 1.91.0, the [offline router test](tests/model-routing.test.ts) confirms that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema to a mocked Anthropic endpoint. Its model registry omits both IDs and automatic structured output detection returns false. Require a live structured response through the intended agent path before enabling either in the resolver registry.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |

@@ -14,7 +14,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "kb:serve": "tsx src/cli/kb-server.ts",
-    "smoke:claude": "tsx scripts/smoke-claude.ts"
+    "smoke:claude": "tsx scripts/smoke-models.ts anthropic",
+    "smoke:openai": "tsx scripts/smoke-models.ts openai",
+    "smoke:models": "tsx scripts/smoke-models.ts all"
   },
   "dependencies": {
     "@mastra/core": "^1.91.0",

@@ -1,13 +1,29 @@
-import type { Agent } from '@mastra/core/agent';
+import { Agent } from '@mastra/core/agent';
 import type { z } from 'zod';
+import { CHAT_EFFORT, authMode, localResponse, type LocalAgent } from './subscription.js';
+
+export type ChatAgent = Agent | LocalAgent;
+
+export function createChatAgent(options: { id: string, name: string, model: string, instructions: string }): ChatAgent {
+  const [provider, id] = options.model.split('/');
+  if ((provider !== 'openai' && provider !== 'anthropic') || !id || !/^[a-z0-9.-]+$/.test(id)
+    || options.model !== provider + '/' + id) throw new Error('Invalid chat model');
+  if (authMode(provider) === 'subscription') return { provider, id, instructions: options.instructions };
+  return new Agent(options);
+}
 
 /** One attempt. The caller owns transport retries and matcher repair. */
 export async function generateStructured<T extends object>(
-  agent: Agent, input: unknown, schema: z.ZodObject, validator: z.ZodType<T>,
+  agent: ChatAgent, input: unknown, schema: z.ZodObject, validator: z.ZodType<T>,
 ) {
+  if (!(agent instanceof Agent)) {
+    const result = await localResponse(agent, input, schema);
+    return { output: validator.parse(result.object), modelId: result.modelId, usage: result.usage };
+  }
   const result = await agent.generate(JSON.stringify(input), {
     structuredOutput: { schema, jsonPromptInjection: false, errorStrategy: 'strict' },
     maxSteps: 1,
+    providerOptions: { openai: { reasoningEffort: CHAT_EFFORT }, anthropic: { effort: CHAT_EFFORT } },
     modelSettings: { maxRetries: 0 },
     abortSignal: AbortSignal.timeout(30_000),
   });

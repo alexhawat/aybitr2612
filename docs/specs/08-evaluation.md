@@ -56,6 +56,8 @@ Read [eval/thresholds.json](../../eval/thresholds.json). Except for the controll
 
 ## Comparisons
 
+Apply the [same login selection](07-cli-and-config.md#environment-and-provider-selection) to tests, scoring and training runs. Training here means tuning thresholds on development data. No provider weights are updated. Pin low effort for every matcher and judge. Hold authentication mode fixed per provider across arms and label CLI versus API results. Exclude unconfirmed model IDs from model rankings and report unknown subscription costs under [06](06-render-and-output.md). Keep accuracy and timing available even when spend is unknown.
+
 Use `npm run eval -- --compare <name>` on dev. Hold unrelated settings fixed, log each arm and keep comparison results out of the threshold file. Experiment settings take precedence over environment defaults. [07](07-cli-and-config.md) disallows conflicting explicit flags.
 
 | Name | Controlled settings and comparison |

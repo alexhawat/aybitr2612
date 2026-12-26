@@ -9,12 +9,19 @@ const article = {
 };
 const ticket = { rawText: 'Checkpoint write failed because the worker disk is full.' };
 
-export const cases = ['claude-sonnet-5-6', 'claude-opus-5-6'].flatMap(id =>
-  (['matcher', 'judge'] as const).map(role => ({ id, role })),
+const models = {
+  openai: ['gpt-6-luna', 'gpt-6.3-astra'],
+  anthropic: ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'],
+};
+
+export const cases = (['openai', 'anthropic'] as const).flatMap(provider =>
+  models[provider].flatMap(id =>
+    (['matcher', 'judge'] as const).map(role => ({ id, role, provider })),
+  ),
 );
 
-export async function checkRole({ id, role }: typeof cases[number]) {
-  const model = 'anthropic/' + id;
+export async function checkRole({ id, role, provider }: typeof cases[number]) {
+  const model = provider + '/' + id;
   if (role === 'matcher') {
     const { output, modelId } = await requestMatch(createMatcherAgent(model), { articles: [article], ticket });
     assert.equal(modelId, id);

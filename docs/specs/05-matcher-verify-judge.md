@@ -4,9 +4,18 @@ When tier 3 is enabled, the matcher receives every ticket still open, including 
 
 ## Structured responses
 
-For inference, evaluation, repairs and audits, use the [shared Mastra agent call](../../src/mastra/agents/structured.ts) for every matcher or judge attempt. Pass `structuredOutput: { schema, jsonPromptInjection: false, errorStrategy: 'strict' }` explicitly to `Agent.generate`. Request native JSON schema output even when automatic capability detection misses a model. Never fall back to prompt-only JSON, a second formatting model, text extraction or a default answer.
+For inference, testing, evaluation, tuning, repairs and audits, use the [shared structured call](../../src/mastra/agents/structured.ts) for every matcher or judge attempt. Fix effort to **low** for both roles. Never retry at another effort. This setting does not apply to the tier 2 decision model.
 
-Use [Zod schemas](../../src/lib/schemas.ts) at both boundaries. The provider schema specifies required fields, types and allowed IDs. After a normal completion, parse `result.object` with the full local validator before reading any field. Reject unknown keys, missing fields, wrong types and blank required strings without coercion.
+| Path | Schema setting | Low effort setting |
+| --- | --- | --- |
+| OpenAI API | Mastra structured output | `providerOptions.openai.reasoningEffort = "low"` |
+| Anthropic API | Mastra structured output | `providerOptions.anthropic.effort = "low"` |
+| Codex CLI | `--output-schema` | `-c 'model_reasoning_effort="low"'` |
+| Claude Code CLI | `--json-schema` | `--effort low` |
+
+For [local subscription runs](07-cli-and-config.md#environment-and-provider-selection), pass the prompt through stdin in a temporary directory, disable shell and external tools, request ephemeral sessions and validate the structured reply using the same local schema. Reject explicit model substitutions. For API calls, pass `structuredOutput: { schema, jsonPromptInjection: false, errorStrategy: 'strict' }` explicitly to `Agent.generate`. Request native JSON schema output even when automatic capability detection misses a model. Never fall back to prompt-only JSON, a second formatting model, text extraction or a default answer.
+
+Use [Zod schemas](../../src/lib/schemas.ts) at both boundaries. The provider schema specifies required fields, types and allowed IDs. After a normal completion, parse the structured response with the full local validator before reading any field. Reject unknown keys, missing fields, wrong types and blank required strings without coercion.
 
 | Role | Provider schema | Local validation |
 | --- | --- | --- |
@@ -67,7 +76,7 @@ Successful judged results credit `matcher+judge`. Use the accepted candidate's v
 
 ## Required tests
 
-- Inspect the outbound native schema for both roles and run the [live Claude checks](07-cli-and-config.md#live-claude-checks) before enabling a model for a role. Test malformed output, unexpected keys, numeric strings, string booleans and whitespace-only reasons. Assert invalid output cannot bypass validation on repair.
+- Inspect the outbound native schema for both roles and run the [live model checks](07-cli-and-config.md#live-model-checks) before enabling a model for a role. Test malformed output, unexpected keys, numeric strings, string booleans and whitespace-only reasons. Assert invalid output cannot bypass validation on repair.
 
 - Replay identical matcher outputs under all policies. Check clean and uncertain answers, disagreement, `none` with and without candidates, invalid top evidence with a surviving alternative and exhausted repair. With judging off assert no verdicts, promotions or nearest article. Even `always` skips an empty list.
 - Stub matcher outputs for every verification route and reason, including exact threshold equality, `none` with and without alternatives, a differing runner-up only, contradictory votes and a `none` vote against an article. Check that withheld information never appears in the judge request.

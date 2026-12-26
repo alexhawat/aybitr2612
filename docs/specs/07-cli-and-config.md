@@ -56,7 +56,7 @@ Both commands and the programmatic workflow option `judgePolicy` use the same th
 | `auto` (default) | Only when verified candidates remain and verification records a reason. |
 | `always` | Whenever verified candidates remain, including a clean high-confidence answer. |
 
-Without tier 3 the effective policy is `off`. Reject explicit `auto` or `always` on such a plan. With `off`, ignore judge-specific environment settings and skip judge initialization, credentials and calls. The matcher still needs a chat key. `JUDGE_MODEL` chooses the model when enabled. It never enables judging by itself.
+Without tier 3 the effective policy is `off`. Reject explicit `auto` or `always` on such a plan. With `off`, ignore judge-specific environment settings and skip judge initialization, credentials and calls. The matcher still needs an authenticated chat provider. `JUDGE_MODEL` chooses the model when enabled. It never enables judging by itself.
 
 For [the judge comparison](08-evaluation.md#judge-comparison), `--judge` selects the enabled arm. Reject `off` there and reject explicit tier, rule or classifier controls. Other comparisons retain the chosen policy on arms containing tier 3 and disable judging on the rest. Reject `--judge off` or `always` with `--tune` because only `auto` uses the confidence threshold to route candidates.
 
@@ -72,7 +72,12 @@ For [model comparisons](08-evaluation.md#model-comparison), require at least one
 
 Load `.env` without overwriting process variables. A flag wins over the corresponding environment setting. Treat blank keys as absent. `KB_URL` configures the optional endpoint in [02](02-load-and-parse.md). Evaluation always uses the pinned snapshot.
 
-Tier 3 needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table covers `auto` with and without `TYPESAFE_AI_API_KEY`. Automatic selection ignores the TypeSafe key.
+Choose tier 3 authentication independently with `OPENAI_AUTH` and `ANTHROPIC_AUTH`. Reject unknown nonblank values. Apply the same selection to inference, testing, audits, evaluation and threshold tuning.
+
+- `api` (default) uses Mastra with the corresponding `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
+- `subscription` uses the operator's own signed-in [Codex or Claude Code CLI](../../README.md#live-model-smoke-tests) locally. Verify ChatGPT or Claude.ai login before sending data. Never extract session tokens, proxy another user's account, forward API keys or silently switch billing modes. Require plan access to the selected model. Reject missing CLIs, unsupported settings and failed logins. Use this path only for personal local runs allowed by the [provider terms](https://code.claude.com/docs/en/legal-and-compliance). The resolver does not provide hosted subscription login.
+
+The table describes API-only defaults. For mixed or subscription runs use the same matcher and judge columns based on authenticated chat providers. Choose the classifier independently from available API keys, preferring OpenAI then Anthropic. Automatic selection ignores TypeSafe. With subscription access alone use `--tiers 1,3` or `--tiers 3`. An explicit tier 2 plan requires a usable classifier.
 
 | Chat keys | Classifier | Matcher | Judge |
 | --- | --- | --- | --- |
@@ -82,9 +87,9 @@ Tier 3 needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table covers `auto` wi
 | Neither | Skipped | Unavailable | Unavailable |
 
 - `--tier2 off` skips the classifier. A named provider needs its own key. TypeSafe requires explicit selection. Its key is sufficient when tier 3 is omitted. Reject missing credentials for an explicit selection. An unsupported decision model discovered at runtime follows the classifier error path in [04](04-classifier.md).
-- Resolve the matcher first. Unless overridden, choose the other chat provider for the judge when both keys exist, otherwise use the same provider.
+- Resolve the matcher first. Unless overridden, choose the other chat provider for the judge when both chat providers are available, otherwise use the same provider.
 - The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Candidate classifier IDs to verify are `gpt-6-luna` (OpenAI), `claude-haiku-4-5-20251001` (Anthropic) and `jev-1.16.0` (TypeSafe). Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. When judging is enabled, only chat judging is supported. Reject legacy `JUDGE_MODE` values other than `llm`.
-- For the implicit plan without a chat key and with valid auto or off settings, keep rule decisions. Every ticket requiring a model becomes `failed` with an action naming the two supported key variables. An audit that lacks a model reports an audit error.
+- For the implicit plan without an authenticated chat provider and with valid auto or off settings, keep rule decisions. Every ticket requiring a model becomes `failed` with an action explaining API and local login options. An audit that lacks a model reports an audit error.
 
 ## Request limits and data handling
 
@@ -104,18 +109,20 @@ Apply the [data handling policy](../ARCHITECTURE.md#data-handling) to both comma
 
 A completed batch writes its results even if every ticket failed. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
 
-## Live Claude checks
+## Live model checks
 
-Run `npm run smoke:claude` with an exported `ANTHROPIC_API_KEY`. This explicit, billable check stays outside the offline suite and evaluation totals. It exercises the [agent calls](05-matcher-verify-judge.md#structured-responses) directly with synthetic data so a disabled judge, an earlier decision or a pending registry entry cannot skip a case.
+Run the [provider-specific or combined commands](../../README.md#live-model-smoke-tests) explicitly. Preflight every selected provider before the first case. Exclude live checks from offline tests and evaluation totals. Use synthetic data with direct [structured calls](05-matcher-verify-judge.md#structured-responses) so earlier tiers and judge policy cannot skip cases.
 
-| Model | Matcher | Judge |
-| --- | --- | --- |
-| `anthropic/claude-sonnet-5-6` | TEST-1 with a literal ticket quote | Independently accept the matching root cause |
-| `anthropic/claude-opus-5-6` | TEST-1 with a literal ticket quote | Independently accept the matching root cause |
+| Provider | Model IDs | Roles | Effort |
+| --- | --- | --- | --- |
+| OpenAI | `openai/gpt-6-luna`, `openai/gpt-6.3-astra` | Each as matcher and judge | low |
+| Anthropic | `anthropic/claude-haiku-5-5`, `anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6` | Each as matcher and judge | low |
 
-Require the requested provider model ID in the response, normal completion and successful role-specific Zod validation. Check each pair once without retries or repair. A missing key fails before any request. Otherwise report each result independently, continue after failures and exit nonzero if any case fails. Record SDK version, model, role and live result before enabling that pair in the supported registry. Mocked routing alone cannot qualify a pair. Repeat after model, adapter or schema changes.
+Require normal completion, confirmation of the requested model ID and successful role-specific Zod validation. The matcher must select TEST-1 with a literal ticket quote of at least 12 characters. Independently require the judge to accept the matching root cause. Run each case once without application retries or repair. Continue after individual failures and exit nonzero on any failure. A missing served ID leaves a CLI result unverified and fails qualification. Record version, model, authentication mode, effort, role and live result before enabling that combination for model comparisons. Repeat after model, adapter or schema changes. Mock results cannot qualify a model.
 
 ## Required tests
+
+- Inspect the low effort field and native schema for all ten API requests and the corresponding local CLI arguments. Test mixed credentials, login failures, unexpected model IDs and absence of billing fallback.
 
 - Check model precedence for both commands and direct inference. Test one-provider and cross-provider pairs, identical roles, disabled roles, hidden environment overrides, invalid IDs, unsupported structured output and a missing key in the last matrix entry. Invalid plans make no calls.
 - Check the default and all judge policies for resolve, eval and programmatic inference. Test a mixed plan, omitted tier 3, incompatible comparison flags and a stale judge model override with judging off. Assert no judge initialization or calls with `off`.
