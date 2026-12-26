@@ -39,7 +39,7 @@
       "KB-021"
     ],
     "evidence": "Column 'gate_lane' not found in any table",
-    "notes": "The ODS insert still selects the old lane field after a rename. Update the source mapping.",
+    "notes": "The ODS insert still selects a field the source no longer has. Update the source mapping.",
     "design_note": "Test an explicit field rename during ingestion.",
     "group": "A"
   },
@@ -160,7 +160,7 @@
       "KB-019"
     ],
     "evidence": "Type=System.OutOfMemoryException,Message=Insufficient memory to continue the execution of the program.,Source=Oracle.ManagedDataAccess",
-    "notes": "The full Oracle read exceeds runtime memory with the CLOB included. Excluding that field is a direct test.",
+    "notes": "The full Oracle read exhausts memory on the copy worker. Partitioning the read or dropping large object columns addresses it.",
     "design_note": "Distinguish client memory exhaustion from a server resource code.",
     "group": "A"
   },
@@ -171,7 +171,7 @@
       "KB-021"
     ],
     "evidence": "Column 'iso_size_type' not found in any table",
-    "notes": "The insert uses the former source spelling. Align the ODS projection with the new export.",
+    "notes": "The insert uses a field name the source no longer provides. Align the ODS projection with the current export.",
     "design_note": "A partial SQL statement still identifies the failing layer.",
     "group": "A"
   },
@@ -204,7 +204,7 @@
       "KB-002"
     ],
     "evidence": "[Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded",
-    "notes": "The source Flight endpoint missed its deadline while reading metadata. A retry succeeded without configuration changes.",
+    "notes": "The source Flight endpoint missed its deadline while reading metadata.",
     "design_note": "Move the timeout from watermark retrieval to schema discovery.",
     "group": "B"
   },
@@ -226,7 +226,7 @@
       "KB-005"
     ],
     "evidence": "'dm.<ENTITY> DIM'. The duplicate key value is (<HASH>)",
-    "notes": "Two effective periods give the same mart dimension hash. Correct the overlapping mapping before reloading.",
+    "notes": "Duplicate hash key on a data mart dimension. Find the rows behind the hash and correct the deduplication or mapping.",
     "design_note": "Use the target schema and key type to interpret 2627.",
     "group": "B"
   },
@@ -237,7 +237,7 @@
       "KB-007"
     ],
     "evidence": "Could not find stored procedure 'dm.udp_default_full_load_<ENTITY>_DIM_table'",
-    "notes": "The renamed dimension lacks its generated full-load procedure. Check the deployment package.",
+    "notes": "The generated full-load procedure for the dimension is missing. Check the deployment package.",
     "design_note": "Recognize the absent procedure in a SqlClient exception.",
     "group": "B"
   },
@@ -248,7 +248,7 @@
       "KB-026"
     ],
     "evidence": "Every block is short in the warehouse, both 20 ft and 40 ft",
-    "notes": "The warehouse undercounts across blocks and sizes, especially for older visits moved recently. Check which timestamp drives incremental selection.",
+    "notes": "The warehouse undercounts across blocks and sizes. Check which timestamp drives incremental selection.",
     "design_note": "Check direction, scope and timing of a reconciliation discrepancy.",
     "group": "B"
   },
@@ -270,7 +270,7 @@
       "KB-012"
     ],
     "evidence": "Found 31x NULL values in column: <AREA_KEY>",
-    "notes": "New areas lack reference rows, so the join yields empty keys. Add the area mappings.",
+    "notes": "A key column is NULL for 31 rows in the Central upload validation. Unmapped reference data is the usual cause.",
     "design_note": "Distinguish a missing dimension key from an unsupported classification.",
     "group": "B"
   },
@@ -314,7 +314,7 @@
       "KB-001"
     ],
     "evidence": "Folder already exists at path: \"<DATA_LAKE>\".staging.TOS.<ENTITY>",
-    "notes": "The child identifies an existing staging folder after cancellation. Clear that entity’s leftover path before retrying.",
+    "notes": "The child identifies an existing staging folder. Clear that entity’s leftover path before retrying.",
     "design_note": "Look past the Switch wrapper to the create failure.",
     "group": "C"
   },
@@ -325,7 +325,7 @@
       "KB-004"
     ],
     "evidence": "A severe error occurred on the current command. The results, if any, should be discarded.,Source=.Net SqlClient Data Provider,SqlErrorNumber=0",
-    "notes": "SQL error 0 interrupted the source read, so the file write could not finish. The recorded failover supports a dropped connection.",
+    "notes": "SQL error 0 interrupted the source read, so the file write could not finish.",
     "design_note": "Trace the outer file error to its nested SQL cause.",
     "group": "C"
   },
@@ -413,7 +413,7 @@
       "KB-003"
     ],
     "evidence": "Error code 1104. A severe error occurred on the current command.",
-    "notes": "The inner storage code and full database explain why the command aborted. Free space before retrying.",
+    "notes": "The inner storage code 1104 explains why the command aborted. Free space before retrying.",
     "design_note": "A generic severe-command footer follows a specific capacity failure.",
     "group": "C"
   },
@@ -440,7 +440,7 @@
     "expected_status": "no_match",
     "expected_article_ids": [],
     "evidence": "waiting for '<TERMINAL>/control/<UUID>.approved'",
-    "notes": "The timeout is on a manual prerequisite. No source query or landing request started.",
+    "notes": "The timeout is on an approval file. No source query or landing request started.",
     "design_note": "Preserve the two-hour limit while changing what is waiting.",
     "group": "D"
   },
@@ -449,7 +449,7 @@
     "expected_status": "no_match",
     "expected_article_ids": [],
     "evidence": "warehouse shows 412 TEU more than TOS, all in block <BLOCK>",
-    "notes": "The localized overcount is consistent with the duplicate mapping described. The yard article addresses lost position updates across blocks.",
+    "notes": "An overcount confined to one block. The yard article addresses an undercount across all blocks.",
     "design_note": "Reverse the sign and narrow the scope of the yard discrepancy.",
     "group": "D"
   },
@@ -476,7 +476,7 @@
     "expected_status": "no_match",
     "expected_article_ids": [],
     "evidence": "row number 418: found more columns than expected column count: 12",
-    "notes": "An unquoted separator breaks the file reader on a single row. The KB has no delimited-file parsing fix.",
+    "notes": "One row has more columns than expected, so the file reader fails. The KB has no delimited-file parsing fix.",
     "design_note": "Test abstention on a malformed input record.",
     "group": "D"
   },
@@ -485,7 +485,7 @@
     "expected_status": "no_match",
     "expected_article_ids": [],
     "evidence": "Host key fingerprint mismatch. Expected fingerprint: <EXPECTED_HASH>. Actual fingerprint: <ACTUAL_HASH>",
-    "notes": "SFTP host verification failed after a key rotation. No article covers host identity verification.",
+    "notes": "SFTP host verification failed. No article covers host identity verification.",
     "design_note": "Test an unrelated transport failure with hash placeholders.",
     "group": "D"
   },
