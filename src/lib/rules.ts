@@ -9,9 +9,9 @@ export interface Rule {
   articleId: string;
   /** The article's last_updated when the rule was written. */
   articleLastUpdated: string;
-  /** Every pattern must match in innermostError. May be empty for guard-only rules. */
-  all: ReadonlyArray<string | RegExp>;
-  /** Extra condition on the parsed ticket. */
+  /** Every expression must match in innermostError. May be empty for guard-only rules. */
+  all: readonly RegExp[];
+  /** Conditions on the parsed ticket: step names, flags, duration. */
   guard?: (ticket: ParsedTicket) => boolean;
 }
 

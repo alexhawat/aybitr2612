@@ -74,10 +74,12 @@ Values such as `<ENTITY>`, `<HASH>` and `<SQL_SERVER>` are anonymisation placeho
 
 The key step. Messages begin with wrappers that say where the pipeline was, not what went wrong. Two wrapper forms are removed from the start of the message, repeatedly, in any order:
 
-| Form | Pattern | Added to `targetChain` |
+| Form | Regular expression | Added to `targetChain` |
 | --- | --- | --- |
-| Operation | `Operation on target <X> failed:` | X |
-| Inner activity | `Activity failed because an inner activity failed; Inner activity name: <X>, Error: ` | X |
+| Operation | `^Operation on target (.+?) failed:\s*` | Group 1 |
+| Inner activity | `^Activity failed because an inner activity failed; Inner activity name: (.+?), Error: ` | Group 1 |
+
+Both are anchored at the start of what remains, so a wrapper phrase quoted inside a real error is left alone.
 
 Then:
 

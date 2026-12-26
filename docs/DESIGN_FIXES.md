@@ -53,7 +53,7 @@ Applies to: step 3, the rule table.
 - **R15 (`PK_dm_` to KB-005).** Fires on any data mart key violation. KB-005 is specifically about a duplicate hash key. Add a guard that the duplicate value is a single hash (the sample tickets show the placeholder `<HASH>`), or let tier 3 decide.
 - **R14 (`Inner activity name: Switch` with no further error).** "No further error" is a negative condition. Define it exactly (for example: the innermost error is empty after stripping the wrapper prefixes) and test it.
 
-The other 14 rules stay. All 16 still need the check against the real tickets that the plan already lists.
+The other 14 rules stay, and every rule now needs at least two independent signals; the exact expressions are in [specs/03](specs/03-rules.md). All 16 still need the check against the real tickets that the plan already lists.
 
 ## One example label to revisit
 
