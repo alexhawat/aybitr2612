@@ -11,7 +11,8 @@ Apply the first matching row. A wrapper is identified by the parsed `flags.wrapp
 | Processing failed, including an inconclusive required judge check with no acceptance | `failed` | Give a specific recovery step, such as retrying the unavailable check |
 | Article selected for a pure wrapper | `needs_child_error` | Open the failed child run and run the resolver on its underlying error |
 | Any other article selected | `matched` | Omit except for the notes below |
-| No article selected after successful processing | `no_match` | For a pure wrapper, obtain the child error and resubmit. Otherwise escalate for engineering review and possible KB coverage |
+| Selected tiers exhausted without a decision and tier 3 omitted | `deferred` | Run with tier 3 enabled or request manual review |
+| Tier 3 successfully concluded that no article fits | `no_match` | For a pure wrapper, obtain the child error and resubmit. Otherwise escalate for engineering review and possible KB coverage |
 
 For a matched KB-010 or KB-016, copy the first resolution step into `action` to direct the reader to the compute output or child run. For a KB-017 timeout in `Wait for non-empty file`, use the step that checks whether the export was written (step 3 in the snapshot). Omit the note if the corresponding step no longer exists.
 
@@ -21,17 +22,19 @@ For a matched KB-010 or KB-016, copy the first resolution step into `action` to 
 - Rules give the primary rule ID and the raw evidence span defined in [03](03-rules.md). Classifier decisions omit evidence. On the matcher path use the **final selected** verified candidate's original ticket span and reasoning, including when a later candidate wins. Never emit blank evidence.
 - For a rule or classifier, use the article title as the summary. When available, append a dash and up to 200 characters from the first nonblank line of the inner error, falling back to the description. Use the matcher's factual summary when its answer stands. If the judge changes it, use the selected title for an acceptance. For a rejection, use “No candidate explained this ticket.”
 - Only a `no_match` with an explicit rejection gets `nearest`. Use the first rejected ID in verified order, its KB title and the judge's reason. For example, INC-84115 can cite KB-015 as rejected because the runtime itself was offline. A dropped quote or timed-out check cannot supply a rejection.
+- For `deferred`, summarize why the selected tiers stopped. Preserve rule hits and classifier hints in the trail only. Set `lowConfidence: false`. A failed final classifier call is a processing failure.
 - For `failed`, summarize the failed stage and store a sanitized cause in `error`. Omit `decidedBy` and any selected or nearest article. Preserve completed trail entries, including unsuccessful checks. Use `lowConfidence: false` unless [05](05-matcher-verify-judge.md) sets it. Set `kbFromSnapshot` from the run source on every row.
 
 ## Results file
 
-Write one result per input position in order, even for invalid elements or repeated IDs. The run records the UTC start time, input path, KB source and size, and configured model IDs (`null` for disabled or unavailable roles). Count every status, only nonfailed deciders, and every low-confidence flag. List duplicate IDs in first-seen order with all one-based positions. Use zero counts and empty lists for an empty batch.
+Write one result per input position in order, even for invalid elements or repeated IDs. The run records the effective `tiers` array per [07](07-cli-and-config.md#tier-selection), UTC start time, input path, KB source and size, and configured model IDs (`null` for disabled or unavailable roles). Count every status, only rows with a decider, and every low-confidence flag. List duplicate IDs in first-seen order with all one-based positions. Use zero counts and empty lists for an empty batch.
 
-Complete example for the input `[{}]` in snapshot mode without keys:
+Complete example for the input `[{}]` with `--tiers 1 --offline-kb`:
 
 ```json
 {
   "run": {
+    "tiers": [1],
     "startedAt": "2026-12-25T10:00:00Z",
     "ticketsFile": "invalid-row.json",
     "kbSource": "snapshot",
@@ -40,7 +43,7 @@ Complete example for the input `[{}]` in snapshot mode without keys:
   },
   "summary": {
     "total": 1,
-    "byStatus": { "matched": 0, "needs_child_error": 0, "no_match": 0, "failed": 1 },
+    "byStatus": { "matched": 0, "needs_child_error": 0, "no_match": 0, "deferred": 0, "failed": 1 },
     "byDecider": { "rule": 0, "classifier": 0, "matcher": 0, "matcher+judge": 0 },
     "lowConfidence": 0,
     "modelCalls": 0,
@@ -68,12 +71,17 @@ Write a separate `<out>.metrics.json` (append the suffix to the full output path
 - With `--audit`, compare each rule or classifier decision with an independent matcher answer on the same ticket and KB, without hints, prior answers or judge input. Reuse an existing response only for identical model, prompt, settings and input. Apply the same structure, evidence and repair checks as [05](05-matcher-verify-judge.md). Compare the resulting matcher answer (including `none`) before judging. An article answer that lost its own evidence is an audit error. Record `decidedBy`, `articleId`, `matcherAnswer` and `agrees` in the audit object. Replace the last two fields with `error` if no usable response. Exclude errors from disagreement rates. Tickets already decided through the matcher and failed rows need no comparison.
 - Run comparisons after primary processing. Audit never changes the primary results, counters or exit status because of a model error. Keep audit elapsed time and calls separate, counting a reused response only once.
 
+For inference and evaluation, measure primary wall time (`primaryElapsedMs`) from batch load through ordered result assembly, excluding audit and file writes. Measure per-ticket `primaryMs` from worker start to primary result, excluding queue wait. Report elapsed time per executed stage in `stageMs`, including rules. Omit skipped stages. Concurrent stage and ticket times are not additive measures of batch wall time.
+
+Use a versioned rate table supplied by the deployment for each provider and model, recording the effective version in the metrics file. For each billed model attempt use the provider-reported USD cost if available, otherwise calculate input and output tokens × their respective USD rates per million ÷ 1,000,000. Record the pricing source, model, effective date and any distinct cached-token rates. Count retries, repairs and judging. Missing usage or required rates makes the affected cost unknown (`null`). Report known subtotals separately. Zero model calls cost $0. Store `costUsd` per logical call, per row and per purpose, separating audit spend. These figures exclude local compute and KB hosting.
+
 Print one terminal row per position with ticket ID, status, article, decider, rule ID and applicable warnings or failure cause. Use a dash for absent fields. Follow with duplicate positions, counts by status and decider, usage and duration. Under audit, list disagreements and errors separately.
 
 ## Required tests
 
-- Validate the complete example and fixtures for the other three statuses. Assert exact KB steps, no fix on failure or abstention, and correct action for all three special articles.
+- Validate the complete example and fixtures for the other four statuses. Assert exact KB steps, no fix on failure or abstention, and correct action for all three special articles.
 - Check KB-009 wrappers INC-76510, INC-39260 and INC-92238, named failures INC-38140 and INC-26226, a wrapper with no fit, and INC-16328 with a real leaf error.
 - Switch from a rejected first article to a second one and check its title, reasoning and original quote including curly quotes, CRLF and repeated spaces. Cover missing evidence, guard-only rules, description-only summaries, late failures and abstentions with and without a rejection.
 - Force out-of-order completion, duplicates, an invalid row and an empty batch. Reconcile all totals and positions. Simulate a write failure with an existing valid output.
+- Verify that deferrals count toward total inputs but never toward deciders or failures. Check stage timings under concurrency, cached pricing, missing rates and retry costs.
 - Compare audit on and off with fixed primary responses. Check hint isolation, disagreement, missing key, timeout, reuse, retry accounting and unknown token counts.

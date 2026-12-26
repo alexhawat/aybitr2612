@@ -24,7 +24,7 @@ if result.status == "no_match": return result.articleId is absent
 return result.articleId in label.expected_article_ids
 ```
 
-Only `matched` and `needs_child_error` select an article. Ignore `nearest`. A wrong wrapper status with a correct ID loses exact credit but keeps article credit. A `failed` result is always incorrect. Report numerator and denominator for every rate, using N/A when the denominator is zero.
+Only `matched` and `needs_child_error` select an article. Ignore `nearest`. A wrong wrapper status with a correct ID loses exact credit but keeps article credit. A `deferred` or `failed` result earns no exact credit. Neither is a correct abstention. Report numerator and denominator for every rate, using N/A when the denominator is zero.
 
 | Metric | Numerator | Denominator |
 | --- | --- | --- |
@@ -33,6 +33,8 @@ Only `matched` and `needs_child_error` select an article. Ignore `nearest`. A wr
 | False-match rate | Selected an ID outside the acceptable list, including any selection on an unknown | All tickets |
 | Missed-match rate | Returned `no_match` on an article-bearing label | Labels expecting an article |
 | No-match recall | Correct `no_match` results | Labels expecting no match |
+| Decision coverage | Rows with a decider, including conclusive `no_match` | All tickets |
+| Deferral rate | `deferred` results | All tickets |
 | Failure rate | `failed` results | All tickets |
 | Decider share | Results credited to the decider | All tickets |
 | Decider accuracy | Exact matches credited to the decider | Results credited to that decider |
@@ -58,9 +60,17 @@ Use `npm run eval -- --compare <name>` on dev. Hold unrelated settings fixed, lo
 
 | Name | Controlled settings and comparison |
 | --- | --- |
-| `tiers` | Cross `--rules decide\|hint\|off` with `--tier2 auto\|off`. For off/off, also score the raw matcher answer before judge intervention |
+| `tiers` | Run the seven [tier plans](07-cli-and-config.md#tier-selection) with normal rule decisions and a fixed classifier provider. Also compare rule hints in `1,3` and `1,2,3` to the corresponding rule-free runs |
 | `providers` | Fix rules off. Compare available OpenAI and Anthropic classifiers with the same chat models. Include TypeSafe only on explicit `--tier2 typesafe` opt-in. Require at least two available classifiers |
 | `audit` | Use the configured workflow with independent comparisons from [06](06-render-and-output.md). Report disagreements over completed comparisons, errors separately, and check both answers against labels |
+
+### Tier comparison report
+
+`npm run eval -- --compare tiers` runs each plan independently on the same ordered dev inputs, pinned KB, prompts, model IDs, thresholds and concurrency. Select the classifier with `--tier2` or the environment. Require an enabled classifier and a chat provider. Disable audit and application-level response reuse across plans. Record execution order and provider cache usage. Keep each plan’s results and measurements separate.
+
+Print one row per plan and rule mode. Include input count, decisions, deferrals, failures, coverage, exact accuracy over all inputs and accuracy among decided rows. Show primary logical calls, attempts, token totals, total model USD, USD per input, primary batch seconds, throughput (inputs per primary second), mean and p50/p95 ticket milliseconds. Use [06](06-render-and-output.md#measurements-and-audit) timing and pricing conventions. Divide cost by all inputs, including deferrals and failures. Use nearest-rank percentiles. Unknown full costs remain unknown. Report how many tickets reached each tier and that tier’s cost and elapsed time per reached ticket.
+
+An all-deferred run has zero coverage and N/A accuracy among decisions. For plan `2`, separately score the classifier's top choice from the trail, including hints. Count a correct article or a `none` choice on an expected unknown over **all** inputs. Missing choices count as incorrect. This measures raw prediction quality even when every ticket defers. It does not authorize a fix. For plan `3`, report the equivalent raw matcher metric.
 
 For raw matcher comparisons score the first schema-valid answer before verification or judging, mapping `none` to no selection. Report acceptable-ID or correct-abstention counts over all tickets, counting missing answers as incorrect. Compare the raw answer to the final workflow selection using this same status-independent measure. Count processing failures as incorrect, even for unknown causes. Do not assign wrapper status to raw answers. Report full workflow scores alongside them. For audit comparisons use the evidence-checked answer defined in [06](06-render-and-output.md#measurements-and-audit) and report the same measure on completed pairs. Disagreement alone does not establish an error.
 
@@ -71,4 +81,5 @@ Defer two experiments until the single-key workflow runs. Compare one choice wit
 - Replay reviewed dev labels as predictions for 34/34 exact. All abstentions score 4/34 and all failures 0/34. Neither qualifies for tuning. Test a rejected nearest article, a second acceptable ID, a wrong wrapper status with the right ID, a wrong selection on an unknown, and empty metric slices.
 - Reject missing, unreviewed, duplicate, extra and unknown IDs as applicable. Join shuffled labels correctly. Never silently substitute dev for another set. Never send labels to models.
 - Check stage-specific lookup with mixed providers and two models on one provider. Check equal scores, a failed recheck, no feasible grid point, disabled stages, unchanged unrelated overrides and atomic write failure.
-- Use conflicting rule and model fixtures to prove that off/off receives no hints, raw and judged metrics can differ, and audit errors cannot change the primary score. Keep the [rule regression test](03-rules.md) in the offline unit suite.
+- Verify all seven plan rows, plus the two hint variants, on a fixed clock with stubbed prices. Check a rules-only run with 29 selections and five deferrals, an all-hint classifier with zero coverage and independently scored choices, and a tier-3-only run with zero upstream calls.
+- Use conflicting rule and model fixtures to prove that tier 3 alone receives no hints, raw and judged metrics can differ, and audit errors cannot change the primary score. Keep the [rule regression test](03-rules.md) in the offline unit suite.

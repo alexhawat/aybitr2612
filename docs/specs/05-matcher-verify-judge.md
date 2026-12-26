@@ -1,6 +1,6 @@
 # 05 Matcher, verify and judge (tier 3)
 
-Tickets left open by the earlier tiers enter the matcher. [01](01-data-contracts.md) defines the contracts, [06](06-render-and-output.md) renders the terminal status, and [07](07-cli-and-config.md) sets provider selection, timeouts and retry limits.
+When tier 3 is enabled, the matcher receives every ticket still open, including all valid tickets in a tier-3-only run. [01](01-data-contracts.md) defines the contracts, [06](06-render-and-output.md) renders the terminal status, and [07](07-cli-and-config.md) sets provider selection, timeouts and retry limits.
 
 ## Matcher
 

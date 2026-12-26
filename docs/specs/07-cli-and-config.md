@@ -8,6 +8,7 @@ See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup a
 
 | Scope | Flag | Default | Behavior |
 | --- | --- | --- | --- |
+| Both | `--tiers <list>` | See below | Ordered subset of `1,2,3` for inference or scoring |
 | Both | `--rules <mode>` | `decide` | `decide`, `hint` or `off` per [03](03-rules.md). `--no-rules` aliases `--rules off` |
 | Both | `--tier2 <provider>` | `DECISION_PROVIDER` or `auto` | `auto`, `off`, `openai`, `anthropic` or `typesafe` |
 | Both | `--concurrency <n>` | `4` | Positive safe integer in decimal, maximum tickets in flight |
@@ -20,11 +21,31 @@ See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup a
 
 Reject unknown or repeated flags, both spellings of the rules option together, missing values, invalid enums, extra arguments and output paths that overwrite inputs. Reject `--tune` with `--compare`, either with a non-dev set, and explicit overrides for a dimension controlled by the experiment in [08](08-evaluation.md) except its documented TypeSafe opt-in. Validate configuration and requested datasets before making network calls.
 
+## Tier selection
+
+Use the same plan for `resolve`, individual `eval` runs and programmatic inference. Pass `tiers` as an ordered array of tier numbers in the workflow configuration. A direct single-ticket invocation uses the same validation and defaults as a batch. Parsing, KB loading and rendering are shared infrastructure.
+
+| `--tiers` | First stage and fallback order |
+| --- | --- |
+| `1` | Rules only |
+| `2` | Classifier only |
+| `3` | Matcher, verification and conditional judging |
+| `1,2` | Rules → classifier |
+| `1,3` | Rules → tier 3 |
+| `2,3` | Classifier → tier 3 |
+| `1,2,3` | Rules → classifier → tier 3 |
+
+Stop at the first decision. An omitted tier contributes no calls, hints, vetoes or credential requirements. Tier 3 always includes its verification policy. For a plan ending before tier 3, use [06](06-render-and-output.md) to distinguish a deliberate deferral from a processing failure.
+
+- Without a list, start with all three tiers and remove tier 1 for `--rules off` or `--no-rules`, and tier 2 for `--tier2 off` or an effective provider setting of `off`.
+- With a list, require one of the seven exact forms above. Reject explicit switches that contradict membership. For example, reject `--tiers 2 --tier2 off` and `--tiers 3 --rules hint`. An explicit `--tier2` value other than `off` requires tier 2. Explicit inclusion of tier 2 overrides an environment default of `off` with `auto`. Ignore environment settings for omitted roles.
+- Reject rules in hint mode without a later tier, audit unless both tier 3 and an earlier decision-capable tier are present, and an explicit list with `--tune` or `--compare`. Experiments own their plans. An explicit tier list requires usable credentials for the selected models before processing. An explicit rules-only plan needs no model key.
+
 ## Environment and provider selection
 
 Load `.env` without overwriting process variables. A flag wins over the corresponding environment setting. Treat blank keys as absent. `KB_URL` configures the optional endpoint in [02](02-load-and-parse.md). Evaluation always uses the pinned snapshot.
 
-Full resolution needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table covers `auto` with and without `TYPESAFE_AI_API_KEY`. That key alone never enables a model.
+Tier 3 needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table covers `auto` with and without `TYPESAFE_AI_API_KEY`. Automatic selection ignores the TypeSafe key.
 
 | Chat keys | Classifier | Matcher | Judge |
 | --- | --- | --- | --- |
@@ -33,10 +54,10 @@ Full resolution needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table covers 
 | Anthropic only | Anthropic, hints only | Anthropic | Anthropic |
 | Neither | Skipped | Unavailable | Unavailable |
 
-- `--tier2 off` skips the classifier. A named provider needs its own key. TypeSafe requires explicit selection and a chat key for fallback. Reject missing credentials for an explicit selection. An unsupported decision model discovered at runtime follows the classifier error path in [04](04-classifier.md).
+- `--tier2 off` skips the classifier. A named provider needs its own key. TypeSafe requires explicit selection. Its key is sufficient when tier 3 is omitted. Reject missing credentials for an explicit selection. An unsupported decision model discovered at runtime follows the classifier error path in [04](04-classifier.md).
 - `MATCHER_MODEL` and `JUDGE_MODEL` accept `provider/model` for an available OpenAI or Anthropic chat provider. Reject malformed, unknown or incompatible overrides. Resolve the matcher first. Unless overridden, choose the other chat provider for the judge when both keys exist, otherwise use the same provider.
 - The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Candidate classifier IDs to verify are `gpt-6-luna` (OpenAI), `claude-haiku-4-5-20251001` (Anthropic) and `jev-1.16.0` (TypeSafe). Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. Only chat judging is supported. Reject `JUDGE_MODE` values other than `llm`.
-- Without a chat key and with valid auto or off settings, keep rule decisions. Every ticket requiring a model becomes `failed` with an action naming the two supported key variables. An audit that lacks a model reports an audit error.
+- For the implicit plan without a chat key and with valid auto or off settings, keep rule decisions. Every ticket requiring a model becomes `failed` with an action naming the two supported key variables. An audit that lacks a model reports an audit error.
 
 ## Request limits and data handling
 
@@ -50,13 +71,15 @@ Apply the [data handling policy](../ARCHITECTURE.md#data-handling) to both comma
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Completed, including partial ticket failures or an empty resolve batch |
+| 0 | Completed, including deferrals, partial ticket failures or an empty resolve batch |
 | 1 | Unexpected error, write failure, all tickets in a nonempty run failed, or no qualifying tuning result |
 | 2 | Invalid invocation, configuration, file-level input, requested evaluation set or unusable KB |
 
 A completed batch writes its results even if every ticket failed. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
 
 ## Required tests
+
+- Exercise all seven plans on both commands and the single-ticket workflow. Assert exact stage order, short-circuiting, absence of skipped model calls, no inherited votes, and identical decisions for the same mocked responses. Reject empty, repeated, descending, unknown and conflicting tier selections. Test TypeSafe alone in explicit classifier-only mode and no credentials in rules-only mode.
 
 - Exercise all eight combinations of keys, including TypeSafe alone, auto with all keys, explicit TypeSafe, off, missing explicit keys, unavailable decision models and incompatible chat overrides. Check matcher override changes the default judge. Test flag, process and file precedence.
 - Reject zero, negative, fractional or nonnumeric concurrency, unknown or conflicting flags, unavailable sets and tuning on held-out data before any calls.

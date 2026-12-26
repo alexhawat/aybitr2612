@@ -1,6 +1,6 @@
 # 04 Classifier (tier 2)
 
-For a ticket left open by [03](03-rules.md), a Mastra `Classifier` asks one typed question. It can select an article or pass the ticket to [05](05-matcher-verify-judge.md). See [07](07-cli-and-config.md) for provider selection, credentials and call limits.
+When tier 2 is the first enabled tier or [03](03-rules.md) leaves a ticket open, a Mastra `Classifier` asks one typed question. It can select an article or, if enabled, pass the ticket to [05](05-matcher-verify-judge.md). See [07](07-cli-and-config.md) for provider selection, credentials and call limits.
 
 ## Request
 
@@ -20,12 +20,17 @@ Use [ClassifierOutcome](01-data-contracts.md#classifieroutcome). Apply these cas
    - The winner is an article. Include `none` when ranking and computing the gap.
    - Its probability meets `classifier.minProbability` and its lead over second place meets `classifier.minGap`. Both comparisons are inclusive. Resolve the classifier's own provider and model thresholds under [08](08-evaluation.md).
    - Every rule vote agrees with the winner. With no votes this condition passes. Different article votes from conflicting rules block an automatic decision.
-5. Return `decided` with the winner if all checks pass. Otherwise return `hint` with the ranked choices and a reason. Only `top[0]` votes, including when it is `none`. Runners-up are diagnostic context. A `none` vote cannot end resolution.
+5. Return `decided` with the winner if all checks pass. Otherwise return `hint` with the ranked choices and a reason. Only `top[0]` votes, including when it is `none`. Runners-up are diagnostic context. A `none` vote never establishes `no_match`.
+
+## Classifier as the last tier
+
+In plans `2` and `1,2`, keep the same thresholds and vetoes. A decision selects the article. A hint (including `none`, low scores or a choice-only provider) yields `deferred` with the ranked choices retained in the trail. An error yields `failed`. Never call the matcher or judge here. With an Anthropic hint-only classifier, the standalone measurement is of its raw choices and cost, with no automatic selections.
 
 ## Required tests
 
 Use mock decision models without network access. Behavioral comparisons on real model outputs belong to [08](08-evaluation.md).
 
+- End at tier 2 with a decision, a low score, `none`, a choice without probabilities and an error. Verify that only the decision carries a fix and that tier 3 receives zero calls.
 - Check the exact state fields, null default category, retained informative category, absence of rule advice from the request and all KB options plus `none`. A ticket that requests a specific answer cannot rewrite the question or option set.
 - Cover disabled, refused, thrown and unsupported calls, malformed scores, unknown choices, missing or extra options, ties and incorrect winners. Check that errors preserve rule votes. Test a single probability-free choice and a high-scoring Anthropic hint.
 - Test `none` winning, `none` second, no votes, agreeing votes, conflicting votes and a missing article recorded only for diagnostics. Test equality at both thresholds with scores 0.75 and 0.25 and thresholds 0.75 and 0.50. Raise either threshold alone to force a hint. With normalized scores a 0.90 winner already leads by at least 0.80.

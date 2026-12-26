@@ -25,6 +25,21 @@ These steps apply once the end-to-end resolver lands. Default chat model IDs are
 
 **Data handling.** Model calls send ticket content and article information to configured providers. Use inputs approved for that purpose. `--offline-kb` selects the local article snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
 
+## Planned tier controls
+
+Both commands accept [the same tier list](docs/specs/07-cli-and-config.md#tier-selection). The first decision stops processing. If the chosen tiers run out without deciding, a successful partial search returns `deferred`. Only tier 3 can conclude `no_match`.
+
+```sh
+npm run resolve -- data/tickets.json --tiers 2
+npm run resolve -- data/tickets.json --tiers 3
+npm run resolve -- data/tickets.json --tiers 1,3
+npm run resolve -- data/tickets.json --tiers 1,2,3
+npm run eval -- --tiers 2,3
+npm run eval -- --compare tiers
+```
+
+The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) measures model cost, elapsed time, decision coverage and accuracy on the same inputs. Each plan runs separately and can incur provider charges.
+
 ## Reading guide
 
 - [Assignment](assignment/senior-ai-engineer-assignment.md) and [worked examples](docs/PROJECT_OVERVIEW.md)

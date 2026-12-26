@@ -24,9 +24,9 @@ The assignment asks for Anthropic or OpenAI. Automatic selection uses those prov
 
 One choice among the article IDs and `none` gives a single ranking. Independent yes/no questions would require a policy for multiple positive answers. [Spec 08](specs/08-evaluation.md) separates experiments from the final measurement.
 
-## D6. Reserve abstention for the final tier
+## D6. Reserve a conclusive no-match for tier 3
 
-A classifier supplies a choice with limited explanation. A proposed `none` should get a second reading before the engineer is told the KB has no answer.
+A classifier supplies a choice with limited explanation. When an operator disables tier 3, a deferral makes the cost of incomplete coverage visible. A proposed `none` should get a second reading before the engineer is told the KB has no answer.
 
 ## D7. Preserve alternatives
 

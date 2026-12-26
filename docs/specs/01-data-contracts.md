@@ -91,8 +91,10 @@ Every result has a nonblank `ticketId`, `status`, nonblank `summary`, `flags` an
 | `matched` | `decidedBy`, article fields, optional `action` for an operational note |
 | `needs_child_error` | `decidedBy`, article fields and required `action` |
 | `no_match` | `decidedBy`, required `action`, optional `nearest` |
+| `deferred` | Required `action` explaining how to continue, no decider or selected article |
 | `failed` | Required `error` and `action` |
 
+- `deferred` is a runtime status only. Keep the primary trail and omit `error`, `nearest` and article fields. Only a selected plan ending before tier 3 can defer.
 - `decidedBy` is `rule`, `classifier`, `matcher` or `matcher+judge`. It must agree with the trail. A `no_match` comes only from the last two.
 - Article fields are the selected `articleId`, `articleTitle` and `resolutionSteps` from the same loaded article. Rule selections also require `ruleId` and `evidence`. Matcher selections, including judge changes, require the final candidate’s `evidence` and `reasoning`. Evidence must be a nonblank substring of `rawText`. Classifier selections omit both.
 - `action` and `error` are nonblank strings when present. `nearest` is `{ articleId, articleTitle, rejectedBecause }` from the first explicit rejection, with no steps.
@@ -110,4 +112,5 @@ Every result has a nonblank `ticketId`, `status`, nonblank `summary`, `flags` an
 - Reject blank inputs, empty or duplicate article sets, reserved IDs, blank steps, impossible dates and trailing date junk.
 - Reject decisions with the wrong primary hit or classifier vote, unknown matcher IDs, an article answer without its first candidate, and direct article rendering without verified evidence.
 - Test actual acceptance, explicit rejection, unavailability and contradictory judge fields. Reject duplicate verdicts for one candidate and verdicts after acceptance.
+- Validate deferred rows with a classifier hint or no rule hit. Reject a deferral carrying a fix, decider or nearest article.
 - Validate a coherent KB-009 wrapper result. Reject mismatched article, title, steps or trail, and any abstention carrying selected article fields. Verify that late failures retain the trail.

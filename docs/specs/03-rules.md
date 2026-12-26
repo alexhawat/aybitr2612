@@ -1,6 +1,6 @@
 # 03 Rules (tier 1)
 
-A rule may select a current article without a model call. Require at least two independent signals from the error, step chain or ticket fields. A category can veto a decision but never supplies a signal. A miss continues to [04](04-classifier.md). Only [05](05-matcher-verify-judge.md) can conclude that no article fits.
+A rule may select a current article without a model call. Require at least two independent signals from the error, step chain or ticket fields. A category can veto a decision but never supplies a signal. A miss or hint continues to the next enabled tier or defers under [06](06-render-and-output.md). Only [05](05-matcher-verify-judge.md) can conclude that no article fits.
 
 ## Evaluation
 
