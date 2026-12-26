@@ -77,7 +77,7 @@ Every expression in a row must match in `innermostError`.
 | R18 | KB-015 | `(?:network-related(?: or instance-specific)?\|instance-specific) error occurred` |
 | R19 | KB-004 | `A severe error occurred on the current command` and `(?:Sql error number: \|SqlErrorNumber=)0(?!\d)` |
 | R20 | KB-006 | `Failure happened on 'Sink' side` and `(?:Sql error number: \|SqlErrorNumber=)2627(?!\d)` and `Violation of PRIMARY KEY constraint '(?!PK_dm_\|PK_adm_)` and `The duplicate key value is \((?!(?:<HASH>\|[0-9A-Fa-f]{16,})\))[^)]+\)` |
-| R21 | KB-017 | `^Activity timed out$`, or `The service is unavailable`; each with its own step, see the guard |
+| R21 | KB-017 | `\bactivity tim(?:ed\|es) out\b` (case-insensitive), or `The service is unavailable` |
 | R22 | KB-019 | `OutOfMemoryException` and `Oracle` |
 | R23 | KB-021 | `Column '[^']+' not found in any table` |
 | R24 | KB-023 | `conflicting put-operation from commit` and `reference\s*conflict` (case-insensitive) |
@@ -97,7 +97,7 @@ Every expression in a row must match in `innermostError`.
 | R16 | Message present, `innermostError` empty, `wrapperOnly` false, duration from 596160 to 613440 seconds, last step is `Copy data to Raw layer`, and a step matches `\bFull\b` |
 | R18 | The error contains `Failure happened on 'Source' side`, or a step matches `fetch\|Copy data to Raw layer\|copy_data_to_lake` (case-insensitive) |
 | R20 | Has step `Copy data from Data Lake to DWH` |
-| R21 | Has step `Upload entity to Central`, and either the error is `Activity timed out` with last step `Wait for non-empty file`, or the error has `The service is unavailable` with last step `Send file and Announce` |
+| R21 | Last step is `Send file and Announce` or `Wait for non-empty file`, and has step `Upload entity to Central` |
 | R23 | Has step `Update ODS table` |
 
 ### What the two signals are, rule by rule
@@ -124,7 +124,7 @@ Every expression in a row must match in `innermostError`.
 | R18 | A network-related or instance-specific error, on the source side of a fetch | KB-015 is the terminal's on-premises source being unreachable. The same driver message against the target database is a different case |
 | R19 | "A severe error occurred", SQL error number 0 | KB-004 is the generic dropped connection with no inner code. A severe error with a real error number is something else |
 | R20 | Sink side, error 2627, a key that is not `dm` or `adm`, a readable duplicate value, in the lake-to-warehouse copy | Three primary-key cases look alike: KB-005 (hash key in `dm`), KB-006 (this one), and the `adm.Watermark` case with no article |
-| R21 | Timed out waiting for the file, or the announce call unavailable; each in its own Central upload step | "Activity timed out" alone could come from any activity |
+| R21 | A timeout or "service is unavailable", in one of the two Central landing steps | "Activity timed out" alone could come from any activity; the two step names are the ones KB-017 lists |
 | R22 | Out-of-memory exception, Oracle driver | An out-of-memory error elsewhere, such as the transform cluster, belongs to KB-010 |
 | R23 | Column not found in any table, in the `Update ODS table` step | KB-021 is the ODS insert after a source schema change |
 | R24 | "conflicting put-operation from commit", a reference conflict | The commit phrase is specific; the exception name confirms the catalog |
@@ -164,6 +164,8 @@ What the ticket cannot tell is the root cause. KB-017's own third step says: if 
 | The export file was empty or never written | The service is up and the file is missing or empty | KB-017, step 3, which redirects to the source side |
 
 Nothing in the ticket text separates the two, so no rule or model can. The result therefore matches KB-017 and carries a note that step 3 decides between the causes. The rule is kept narrow so that "Activity timed out" in any other step never matches.
+
+The rule follows KB-017's symptoms: the failing step is `Send file and Announce` or `Wait for non-empty file`, and the error is a timeout ("Activity timed out", or "times out") or the announce call's "The service is unavailable". Either error counts in either step.
 
 ### Tickets no rule decides
 
@@ -234,7 +236,7 @@ Step names such as `create_table` and `Upload entity to Central` come from the s
 - R04 fires on INC-80239, on a `DB2` fixture with the "failed to load ... DLL" sentence and no code, and does not fire on `SQL1109N` without `DB2` or `IBM`.
 - R19 fires on both shapes (`Sql error number: 0` and `SqlErrorNumber=0`), and does not fire on a severe error with error number 40197.
 - R20 fires on INC-57931, and does not fire on INC-85642 (`PK_adm_`), INC-92657 (`PK_dm_`) or a hash value.
-- R21 fires on INC-65642 and on the announce variant, and does not fire on "Activity timed out" in another step.
+- R21 fires on INC-65642, on a timeout in `Send file and Announce`, on "times out" wording, and on "The service is unavailable" in either step. It does not fire on "Activity timed out" in any other step.
 - R22, R23 and R24 each fire on a fixture built from their article, and stay silent with one signal removed.
 - R15 fires on `(<HASH>)` and on a hexadecimal value, and does not fire on INC-85642's two-part readable key.
 - Two rules pointing at different articles yield `hint` with reason `conflict`.
