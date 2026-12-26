@@ -23,6 +23,7 @@ Rules are data in `src/lib/rules.ts`.
 | `articleId` | string | |
 | `articleLastUpdated` | string | The article's `last_updated` when the rule was written |
 | `all` | regular expression[] | Every expression must match in `innermostError`. May be empty |
+| `categoryAreas` | string[], optional | Category areas the article is compatible with; see "Ticket category" below |
 | `guard` | function, optional | Conditions on the parsed ticket: step names, flags, duration |
 
 - Expressions are case-sensitive unless the table says otherwise.
@@ -40,10 +41,35 @@ Rules are data in `src/lib/rules.ts`.
 | None | | `none` |
 | One, or several pointing at the same article | Passes | `decided` |
 | One, or several pointing at the same article | Fails | `hint`, reason `article_changed` or `article_missing` |
+| One, with a category veto (see below) | | `hint`, reason `category_mismatch` |
 | Several pointing at different articles | | `hint`, reason `conflict` |
 
 - Rules never produce "no known article". An unknown error always goes on.
 - `--no-rules` turns every `decided` into a `hint`, reason `rules_disabled`.
+
+## Ticket category
+
+Some tickets carry a category written by the ticket system's own categoriser; see [02](02-load-and-parse.md). Seven of the ten sample categories are the default best guess and say nothing. Three are informative.
+
+The category is used as a **veto**, never as one of a rule's two signals:
+
+- A rule may declare `categoryAreas`, the areas its article is compatible with.
+- If the ticket's category is informative (`defaultCategory` is false) and its area is not in the rule's list, the rule does not decide. It gives a hint with reason `category_mismatch`.
+- A default or missing category never blocks a rule.
+- A rule that declares no areas ignores the category.
+
+Rules that declare areas:
+
+| Rule | Article | Compatible areas | Basis |
+| --- | --- | --- | --- |
+| R18 | KB-015 | `Source system` | INC-84115 shows the conflicting case: `Integration runtime > Unavailable` |
+| R06 | KB-002 | `Source system` | INC-66838 carries `Source system > Unavailable (rule: source_unavailable)` |
+| R07 | KB-022 | `Source system` | By analogy: a source system article; no sample category |
+| R22 | KB-019 | `Source system` | By analogy; no sample category |
+| R23 | KB-021 | `Source system` | By analogy; no sample category |
+| R04 | KB-020 | `Integration runtime`, `Source system` | By analogy: the article's own category is "Integration runtime / drivers"; no sample category |
+
+The other rules declare no areas. The samples show only four category values, so the names the ticket system uses for database, deployment, orchestration or Central failures are unknown. Guessing them would silently block correct matches.
 
 ## Rule table
 
@@ -95,7 +121,7 @@ Every expression in a row must match in `innermostError`.
 | R13 | Last step matches `^Fail - Central MW .*Load$` |
 | R14 | `wrapperOnly` is true, last step is `Switch`, and a step matches `^ForEach\b` |
 | R16 | Message present, `innermostError` empty, `wrapperOnly` false, duration from 596160 to 613440 seconds, last step is `Copy data to Raw layer`, and a step matches `\bFull\b` |
-| R18 | The error contains `Failure happened on 'Source' side`, or a step matches `fetch\|Copy data to Raw layer\|copy_data_to_lake` (case-insensitive) |
+| R18 | The error contains `Failure happened on 'Source' side`, or a step matches `fetch\|Copy data to Raw layer\|copy_data_to_lake` (case-insensitive). Category veto: an informative category must be in the `Source system` area, so `Integration runtime > Unavailable` blocks the rule |
 | R20 | Has step `Copy data from Data Lake to DWH` |
 | R21 | Last step is `Send file and Announce` or `Wait for non-empty file`, and has step `Upload entity to Central` |
 | R23 | Has step `Update ODS table` |
@@ -151,6 +177,44 @@ Two rules cover failures whose signal is the absence of an error message.
 No sample ticket is labelled KB-015. R18's guard (source side, or a fetch step) is an assumption about how such a ticket looks and must be confirmed on a real one.
 
 If R17 and R18 both fire on one ticket, they name different articles, so neither decides and the ticket goes on with both as hints.
+
+### R18 and INC-84115: why an offline runtime is not KB-015
+
+INC-84115 is the near-miss for KB-015, and the expected result is `no_match`.
+
+What the ticket says:
+
+- Error: `UserErrorSelfHostedIntegrationRuntimeOffline`, "The self-hosted integration runtime '<IR_NAME>' is offline. Make sure the integration runtime is online and registered."
+- Step: `Copy data to Raw layer`, in the full fetch of raw source data, on TEST.
+- Duration: 41 seconds. It failed before any data moved.
+- Category: `Integration runtime > Unavailable (rule: ir_offline)`.
+
+Why KB-015 is close:
+
+- It is the only article whose steps tell the engineer to check the runtime: its first step is "Confirm the self-hosted integration runtime is online."
+- The failing step is a fetch from the source, as in KB-015.
+
+Why it is not a match:
+
+| | KB-015 | INC-84115 |
+| --- | --- | --- |
+| Error text | "A network-related or instance-specific error occurred" | "The self-hosted integration runtime is offline" |
+| What is down | The network path from the runtime to the terminal: VPN, firewall, source restart | The runtime itself, on our side |
+| Who fixes it | The terminal's IT; "not fixable from our side" | Us: start or re-register the runtime |
+| Ticket category | Would be a `Source system` area | `Integration runtime > Unavailable` |
+
+In KB-015 the runtime check is a precondition, not the subject. An engineer following KB-015 for this ticket would pass step 1 with the answer and then be sent to test the source host and contact the terminal's IT, for a problem on our own machine. One useful step and two misleading ones is a wrong resolution.
+
+How the design handles it:
+
+- **R18 does not fire**, for two independent reasons: the error text does not match, and the category veto blocks it. The veto matters for a ticket that has both an offline-runtime category and a network-related error in its text.
+- **The matcher** should answer `none` and list KB-015 as its closest candidate.
+- **The judge** should reject KB-015 on root cause.
+- **The result** is `no_match` with KB-015 as the nearest article and the reason it was rejected; see [06](06-render-and-output.md).
+
+This is a judgment call, not a certainty. A reviewer could argue for KB-015 because of its first step. The ticket system giving this failure its own category, with no article in that category, supports `no_match` and makes it a candidate for a new article.
+
+The other two articles that mention the runtime are further away: KB-020 (a driver fails to load, `SQL1109N`) and KB-019 (out-of-memory on a long Oracle copy).
 
 ### R21 and INC-65642: what the match does and does not say
 
@@ -232,6 +296,9 @@ Step names such as `create_table` and `Upload entity to Central` come from the s
 - R14 does not fire when a child error is present (INC-16328).
 - R17 fires on INC-16328 and on a fixture with `is not currently available`, and does not fire on "Cannot connect to SQL Database" alone.
 - R18 fires on each of the three wordings with a fetch step, and does not fire without the source-side signal.
+- R18 gives a hint with reason `category_mismatch` when a matching ticket carries `Integration runtime > Unavailable`, and decides when the category is `Source system > Unavailable`, the default, or absent.
+- R18 does not fire on INC-84115.
+- R06 decides INC-66838 (`Source system` category) and INC-86387 (no category).
 - A fixture that triggers both R17 and R18 yields `hint` with reason `conflict`.
 - R04 fires on INC-80239, on a `DB2` fixture with the "failed to load ... DLL" sentence and no code, and does not fire on `SQL1109N` without `DB2` or `IBM`.
 - R19 fires on both shapes (`Sql error number: 0` and `SqlErrorNumber=0`), and does not fire on a severe error with error number 40197.

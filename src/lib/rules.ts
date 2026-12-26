@@ -11,6 +11,11 @@ export interface Rule {
   articleLastUpdated: string;
   /** Every expression must match in innermostError. May be empty for guard-only rules. */
   all: readonly RegExp[];
+  /**
+   * Category areas the article is compatible with. When the ticket carries an
+   * informative category in another area, the rule gives a hint instead.
+   */
+  categoryAreas?: readonly string[];
   /** Conditions on the parsed ticket: step names, flags, duration. */
   guard?: (ticket: ParsedTicket) => boolean;
 }

@@ -40,7 +40,9 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `jobName` | string or null | |
 | `start`, `end` | string or null | ISO timestamps when present |
 | `durationSeconds` | number or null | |
-| `category` | string or null | Weak hint only |
+| `category` | string or null | The category line as written |
+| `categoryArea` | string or null | The part before ` > `, for example `Source system` |
+| `categoryRule` | string or null | The ticket system's own rule name, for example `ir_offline` |
 | `description` | string or null | Free-text description when the ticket has one |
 | `targetChain` | string[] | Step names from the wrapper prefixes, outermost first |
 | `innermostError` | string | Message text after the wrappers are removed; may be empty |
@@ -49,6 +51,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `flags.wrapperOnly` | boolean | The message is only a wrapper with no underlying error |
 | `flags.truncated` | boolean | The message appears cut off |
 | `flags.hasDescription` | boolean | |
+| `flags.defaultCategory` | boolean | The category is absent or the default best guess |
 
 ## RuleOutcome
 
@@ -58,7 +61,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `articleId` | string | Present when `decided` |
 | `ruleId` | string | Present when `decided` |
 | `evidence` | string | The matched text, present when `decided` |
-| `hints` | `{ ruleId, articleId, reason }[]` | Present when `hint`; `reason` is `article_changed`, `article_missing`, `conflict` or `rules_disabled` |
+| `hints` | `{ ruleId, articleId, reason }[]` | Present when `hint`; `reason` is `article_changed`, `article_missing`, `conflict`, `category_mismatch` or `rules_disabled` |
 
 ## ClassifierOutcome
 
@@ -111,6 +114,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `evidence` | string | When available | Literal text from the ticket |
 | `reasoning` | string | Matcher decisions | |
 | `action` | string | `no_match`, `needs_child_error`, `failed` | What the engineer should do next |
+| `nearest` | `{ articleId, articleTitle, rejectedBecause }` | `no_match`, when there is one | The closest article and why it was rejected |
 | `flags.lowConfidence` | boolean | Always | Matcher and judge disagreed, or the judge was unavailable |
 | `flags.kbFromSnapshot` | boolean | Always | Articles came from the snapshot |
 | `trail` | object | Always | `RuleOutcome`, `ClassifierOutcome`, `VerifyOutcome`, `JudgeOutcome` as far as the ticket got |

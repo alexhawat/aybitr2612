@@ -49,7 +49,7 @@ What varies across the 34 tickets:
 | Run link | 34 | |
 | `Job name`, `Type`, `Environment`, `Status` | 34 | `Job name` can be empty |
 | `Start`, `End`, `Duration` | 29 | `Duration` is in seconds |
-| `Category` | 10 | Mostly `Other > Other (rule: default, best guess)` |
+| `Category` | 10 | Seven are the default `Other > Other (rule: default, best guess)`; three are informative |
 | `Message:` | 33 | One ticket has no message at all |
 | `Description:` | 2 | Free text; after the message, or in place of it |
 
@@ -62,7 +62,29 @@ Values such as `<ENTITY>`, `<HASH>` and `<SQL_SERVER>` are anonymisation placeho
 - `id`: from the first line, `Ticket <id>`. If absent, use an `id` field on the raw object if there is one, else `ticket-<n>` by position.
 - `title`: the second line.
 - Labelled lines are read by label. Every field is optional; a missing, empty or unreadable value becomes null and is never an error.
-- `category` is kept as a weak hint only.
+- `category` is kept as written and split into parts; see below.
+
+### Category
+
+The category line is written by the ticket system's own categoriser. Its shape is `<Area> > <Kind> (rule: <name>)`, or a bare area.
+
+| Value in the samples | Tickets | Informative |
+| --- | --- | --- |
+| `Other > Other (rule: default, best guess)` | 7 | No |
+| `Source system > Unavailable (rule: source_unavailable)` | INC-66838 | Yes |
+| `Integration runtime > Unavailable (rule: ir_offline)` | INC-84115 | Yes |
+| `Data quality` | INC-61993 | Yes |
+
+Parsed into:
+
+- `categoryArea`: the text before ` > `, or the whole value when there is no ` > `.
+- `categoryRule`: the name in `(rule: ...)`, without any trailing `, best guess`.
+- `flags.defaultCategory`: true when the line is absent, or the rule is `default`, or the area is `Other`.
+
+How it is used:
+
+- **Rules:** as a veto on rules that declare category areas, never as one of a rule's two signals; see [03](03-rules.md).
+- **Classifier and matcher:** passed in as part of the ticket, with a note when it is the default.
 
 ### Message and description
 
@@ -112,7 +134,9 @@ Fixtures are real tickets from `data/tickets.json`.
 - INC-76510: `wrapperOnly` is true and the last chain entry is `Switch`.
 - INC-16328: the inner-activity wrapper is removed; the last chain entry is `Truncate Staging Table` and the connection error remains.
 - INC-41544: the description is separated from the message.
-- INC-61993: no message, empty job name, no timings; `hasDescription` is true.
+- INC-61993: no message, empty job name, no timings; `hasDescription` is true; `categoryArea` is `Data quality`.
+- INC-84115: `categoryArea` is `Integration runtime`, `categoryRule` is `ir_offline`, `defaultCategory` is false.
+- INC-19494: `categoryRule` is `default` and `defaultCategory` is true. A ticket with no category line also has `defaultCategory` true.
 - INC-64810: no wrapper; the whole message is `innermostError`.
 - INC-19494: the trailing attachment sentence is removed.
 - INC-57931 and INC-21265: `truncated` is true.
