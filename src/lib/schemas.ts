@@ -118,7 +118,7 @@ export type RuleOutcome = z.infer<typeof RuleOutcomeSchema>;
 // Tier 2: classifier
 // ---------------------------------------------------------------------------
 
-export const DecisionProviderSchema = z.enum(['openai', 'typesafe', 'anthropic']);
+export const DecisionProviderSchema = z.enum(['openai', 'typesafe']);
 export type DecisionProvider = z.infer<typeof DecisionProviderSchema>;
 
 export const ClassifierOptionSchema = z.object({
@@ -158,40 +158,46 @@ export type ClassifierOutcome = z.infer<typeof ClassifierOutcomeSchema>;
 export const NO_ARTICLE = 'none' as const;
 
 /** A candidate before its article ID is constrained to the fetched set. */
-export const CandidateSchema = z.object({
-  articleId: z.string().min(1),
-  /** Copied character for character from the ticket. */
-  evidence: z.string().min(1),
-  reasoning: z.string().min(1),
+const candidateShape = z.strictObject({
+  articleId: z.string(),
+  evidence: z.string(),
+  reasoning: z.string(),
+});
+export const CandidateSchema = candidateShape.extend({
+  articleId: nonblank,
+  evidence: nonblank,
+  reasoning: nonblank,
 });
 export type Candidate = z.infer<typeof CandidateSchema>;
 
-/**
- * The matcher's output schema, built at run time so the model can only name
- * articles that exist. When the answer is an article it must be the first
- * candidate.
- */
-export function makeMatcherOutputSchema(articleIds: readonly string[]) {
-  if (articleIds.length === 0) {
-    throw new Error('makeMatcherOutputSchema needs at least one article ID');
-  }
-  const articleId = z.enum(articleIds as [string, ...string[]]);
-  const answer = z.enum([NO_ARTICLE, ...articleIds]);
-  return z
-    .object({
-      answer,
-      /** Self-reported. A routing signal only. */
-      confidence: z.number().min(0).max(1),
-      /** Best first. Expected even when the answer is "none". */
-      candidates: z.array(CandidateSchema.extend({ articleId })).max(3),
-      /** One sentence on what failed, in plain words. */
-      summary: z.string().min(1),
-    })
-    .refine((o) => o.answer === NO_ARTICLE || o.candidates[0]?.articleId === o.answer, {
-      message: 'When the answer is an article it must be the first candidate',
-      path: ['candidates'],
-    });
+// Keep provider schemas portable. Enforce length, range and cross-field checks locally.
+export function makeMatcherRequestSchema(articleIds: readonly string[]) {
+  if (!articleIds.length) throw new Error('Matcher needs at least one article ID');
+  return z.strictObject({
+    answer: z.enum([NO_ARTICLE, ...articleIds]),
+    confidence: z.number(),
+    candidates: z.array(candidateShape.extend({ articleId: z.enum(articleIds) })),
+    summary: z.string(),
+  });
 }
+
+export function makeMatcherOutputSchema(articleIds: readonly string[]) {
+  const request = makeMatcherRequestSchema(articleIds);
+  return request.extend({
+    confidence: z.number().min(0).max(1),
+    candidates: z.array(CandidateSchema.extend({
+      articleId: request.shape.candidates.element.shape.articleId,
+    })).max(3),
+    summary: nonblank,
+  }).refine((o) => o.answer === NO_ARTICLE || o.candidates[0]?.articleId === o.answer, {
+    message: 'When the answer is an article it must be the first candidate',
+    path: ['candidates'],
+  });
+}
+
+export const JudgeRequestSchema = z.strictObject({ explains: z.boolean(), reason: z.string() });
+export const JudgeResponseSchema = JudgeRequestSchema.extend({ reason: nonblank });
+
 export type MatcherOutput = {
   answer: string;
   confidence: number;
