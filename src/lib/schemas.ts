@@ -16,16 +16,18 @@ export const RawTicketSchema = z.looseObject({
 });
 export type RawTicket = z.infer<typeof RawTicketSchema>;
 
+const nonblank = z.string().regex(/\S/);
+
 export const ArticleSchema = z.looseObject({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  category: z.string().min(1),
-  last_updated: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
-  symptoms: z.string(),
+  id: nonblank.refine((id) => id === id.trim() && id !== 'none'),
+  title: nonblank,
+  category: nonblank,
+  last_updated: z.iso.date(),
+  symptoms: nonblank,
   /** Descriptive labels, not literal error text. May be empty. */
   error_signatures: z.array(z.string()),
-  root_cause: z.string(),
-  resolution_steps: z.array(z.string()).min(1),
+  root_cause: nonblank,
+  resolution_steps: z.array(nonblank).min(1),
   tags: z.array(z.string()),
 });
 export type Article = z.infer<typeof ArticleSchema>;
