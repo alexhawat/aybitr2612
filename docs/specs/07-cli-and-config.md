@@ -11,15 +11,16 @@ See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup a
 | Both | `--tiers <list>` | See below | Ordered subset of `1,2,3` for inference or scoring |
 | Both | `--rules <mode>` | `decide` | `decide`, `hint` or `off` per [03](03-rules.md). `--no-rules` aliases `--rules off` |
 | Both | `--tier2 <provider>` | `DECISION_PROVIDER` or `auto` | `auto`, `off`, `openai`, `anthropic` or `typesafe` |
+| Both | `--judge <policy>` | `auto` with tier 3 | `off`, `auto` or `always` per [judge selection](#judge-selection) |
 | Both | `--concurrency <n>` | `4` | Positive safe integer in decimal, maximum tickets in flight |
 | Resolve | `--out <path>` | `out/results.json` | Results and associated measurements per [06](06-render-and-output.md) |
 | Resolve | `--audit` | Off | Independently compare early decisions with the matcher |
 | Resolve | `--offline-kb` | Off | Use the snapshot directly. Model requests remain enabled |
 | Eval | `--set <name>` | `dev` | `dev`, `challenge`, `heldout` or `all` |
 | Eval | `--tune` | Off | Select thresholds on dev only |
-| Eval | `--compare <name>` | None | `tiers`, `providers` or `audit` on dev only |
+| Eval | `--compare <name>` | None | `tiers`, `providers`, `judge` or `audit` on dev only |
 
-Reject unknown or repeated flags, both spellings of the rules option together, missing values, invalid enums, extra arguments and output paths that overwrite inputs. Reject `--tune` with `--compare`, either with a non-dev set, and explicit overrides for a dimension controlled by the experiment in [08](08-evaluation.md) except its documented TypeSafe opt-in. Validate configuration and requested datasets before making network calls.
+Reject unknown or repeated flags, both spellings of the rules option together, missing values, invalid enums, extra arguments and output paths that overwrite inputs. Reject `--tune` with `--compare`, either with a non-dev set, and explicit overrides for a dimension controlled by the experiment in [08](08-evaluation.md) except the documented TypeSafe opt-in and judge comparison policy. Validate configuration and requested datasets before making network calls.
 
 ## Tier selection
 
@@ -29,7 +30,7 @@ Use the same plan for `resolve`, individual `eval` runs and programmatic inferen
 | --- | --- |
 | `1` | Rules only |
 | `2` | Classifier only |
-| `3` | Matcher, verification and conditional judging |
+| `3` | Matcher, verification and optional judging |
 | `1,2` | Rules → classifier |
 | `1,3` | Rules → tier 3 |
 | `2,3` | Classifier → tier 3 |
@@ -40,6 +41,20 @@ Stop at the first decision. An omitted tier contributes no calls, hints, vetoes 
 - Without a list, start with all three tiers and remove tier 1 for `--rules off` or `--no-rules`, and tier 2 for `--tier2 off` or an effective provider setting of `off`.
 - With a list, require one of the seven exact forms above. Reject explicit switches that contradict membership. For example, reject `--tiers 2 --tier2 off` and `--tiers 3 --rules hint`. An explicit `--tier2` value other than `off` requires tier 2. Explicit inclusion of tier 2 overrides an environment default of `off` with `auto`. Ignore environment settings for omitted roles.
 - Reject rules in hint mode without a later tier, audit unless both tier 3 and an earlier decision-capable tier are present, and an explicit list with `--tune` or `--compare`. Experiments own their plans. An explicit tier list requires usable credentials for the selected models before processing. An explicit rules-only plan needs no model key.
+
+## Judge selection
+
+Both commands and the programmatic workflow option `judgePolicy` use the same three values. Apply the policy whenever a ticket reaches tier 3, including in mixed plans. The matcher and deterministic verification always run on that path.
+
+| Policy | When to call the judge |
+| --- | --- |
+| `off` | Never. Use the [matcher-only decision](05-matcher-verify-judge.md#verification). |
+| `auto` (default) | Only when verified candidates remain and verification records a reason. |
+| `always` | Whenever verified candidates remain, including a clean high-confidence answer. |
+
+Without tier 3 the effective policy is `off`. Reject explicit `auto` or `always` on such a plan. With `off`, ignore judge-specific environment settings and skip judge initialization, credentials and calls. The matcher still needs a chat key. `JUDGE_MODEL` chooses the model when enabled. It never enables judging by itself.
+
+For [the judge comparison](08-evaluation.md#judge-comparison), `--judge` selects the enabled arm. Reject `off` there and reject explicit tier, rule or classifier controls. Other comparisons retain the chosen policy on arms containing tier 3 and disable judging on the rest. Reject `--judge off` or `always` with `--tune` because only `auto` uses the confidence threshold to route candidates.
 
 ## Environment and provider selection
 
@@ -56,7 +71,7 @@ Tier 3 needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table covers `auto` wi
 
 - `--tier2 off` skips the classifier. A named provider needs its own key. TypeSafe requires explicit selection. Its key is sufficient when tier 3 is omitted. Reject missing credentials for an explicit selection. An unsupported decision model discovered at runtime follows the classifier error path in [04](04-classifier.md).
 - `MATCHER_MODEL` and `JUDGE_MODEL` accept `provider/model` for an available OpenAI or Anthropic chat provider. Reject malformed, unknown or incompatible overrides. Resolve the matcher first. Unless overridden, choose the other chat provider for the judge when both keys exist, otherwise use the same provider.
-- The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Candidate classifier IDs to verify are `gpt-6-luna` (OpenAI), `claude-haiku-4-5-20251001` (Anthropic) and `jev-1.16.0` (TypeSafe). Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. Only chat judging is supported. Reject `JUDGE_MODE` values other than `llm`.
+- The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Candidate classifier IDs to verify are `gpt-6-luna` (OpenAI), `claude-haiku-4-5-20251001` (Anthropic) and `jev-1.16.0` (TypeSafe). Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. When judging is enabled, only chat judging is supported. Reject legacy `JUDGE_MODE` values other than `llm`.
 - For the implicit plan without a chat key and with valid auto or off settings, keep rule decisions. Every ticket requiring a model becomes `failed` with an action naming the two supported key variables. An audit that lacks a model reports an audit error.
 
 ## Request limits and data handling
@@ -79,6 +94,7 @@ A completed batch writes its results even if every ticket failed. For multiple s
 
 ## Required tests
 
+- Check the default and all judge policies for resolve, eval and programmatic inference. Test a mixed plan, omitted tier 3, incompatible comparison flags and a stale judge model override with judging off. Assert no judge initialization or calls with `off`.
 - Exercise all seven plans on both commands and the single-ticket workflow. Assert exact stage order, short-circuiting, absence of skipped model calls, no inherited votes, and identical decisions for the same mocked responses. Reject empty, repeated, descending, unknown and conflicting tier selections. Test TypeSafe alone in explicit classifier-only mode and no credentials in rules-only mode.
 
 - Exercise all eight combinations of keys, including TypeSafe alone, auto with all keys, explicit TypeSafe, off, missing explicit keys, unavailable decision models and incompatible chat overrides. Check matcher override changes the default judge. Test flag, process and file precedence.

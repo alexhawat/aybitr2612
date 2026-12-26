@@ -12,7 +12,7 @@ Register both workflows on the same Mastra instance in `src/mastra/index.ts`.
 2. **resolve-ticket** receives a valid row, its position and the run's immutable KB and configuration. It accumulates a trail as it moves through the enabled tiers. The first decision ends the primary search. A required check that cannot be completed follows the failure policy in [05](specs/05-matcher-verify-judge.md).
 3. **resolve-tickets** collects successful and failed rows by position. Optional audit work uses a separate record and cannot change the primary decision. Publish results and measurements as defined in [06](specs/06-render-and-output.md).
 
-The diagram shows the normal path with all tiers available. The CLI and programmatic callers use the [same tier plan](specs/07-cli-and-config.md#tier-selection). If the plan omits tier 3 and the enabled tiers finish successfully without deciding, emit `deferred`. Do not invoke disabled tiers as fallback. A failed operation can end an individual ticket before a match is reached. The workflow never executes a proposed fix.
+The diagram shows the normal path with all tiers available. The CLI and programmatic callers use the [same tier plan](specs/07-cli-and-config.md#tier-selection). If the plan omits tier 3 and the enabled tiers finish successfully without deciding, emit `deferred`. Do not invoke disabled tiers as fallback. A failed operation can end an individual ticket before a match is reached. Within tier 3, [judge selection](specs/07-cli-and-config.md#judge-selection) controls the second agent independently of code verification. The workflow never executes a proposed fix.
 
 ## Implementation map
 

@@ -72,11 +72,13 @@ An article answer requires that article as the first candidate. A `none` answer 
 
 [05](05-matcher-verify-judge.md) owns the routing table and evidence check.
 
-- `route` is `render`, `judge`, `retry` or `failed`.
+- `route` is `render`, `judge`, `retry` or `failed`. Validate it against the effective `judgePolicy`, survivors and reasons together. A nonempty reasons list alone does not mandate judging.
 - `reasons` is an array of applicable codes from `none`, `low_confidence`, `hint_disagreement`, `evidence_rejected`, `no_verified_candidates`.
 - `candidates` keeps verified candidates in rank order with unique IDs and evidence restored to the original ticket span. Rendering an article requires its verified candidate. Only an explicit `none` with no proposed candidates can render directly with an empty list.
 
 ## JudgeOutcome
+
+Omit `trail.judge` unless a check was attempted. A disabled or bypassed judge has no verdict and does not count as unavailable.
 
 - `verdicts` is an ordered, nonempty prefix of the verified list, one `{ articleId, outcome, reason }` per attempted candidate. The outcome is `accepted`, `rejected` or `unavailable`. Supply a nonblank explanation or sanitized failure reason.
 - `accepted` is the accepted ID or null. Stop at the first acceptance. Without acceptance every verified candidate has a verdict.

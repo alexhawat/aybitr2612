@@ -31,12 +31,16 @@ Both commands accept [the same tier list](docs/specs/07-cli-and-config.md#tier-s
 
 ```sh
 npm run resolve -- data/tickets.json --tiers 2
-npm run resolve -- data/tickets.json --tiers 3
+npm run resolve -- data/tickets.json --tiers 3 --judge off
+npm run resolve -- data/tickets.json --tiers 3 --judge auto
 npm run resolve -- data/tickets.json --tiers 1,3
 npm run resolve -- data/tickets.json --tiers 1,2,3
 npm run eval -- --tiers 2,3
 npm run eval -- --compare tiers
+npm run eval -- --compare judge
 ```
+
+The [judge comparison](docs/specs/08-evaluation.md#judge-comparison) compares matcher-only inference with the default conditional judge. Add `--judge always` to compare against checking every verified candidate list. Evidence validation remains active in all modes.
 
 The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) measures model cost, elapsed time, decision coverage and accuracy on the same inputs. Each plan runs separately and can incur provider charges.
 

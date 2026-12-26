@@ -60,6 +60,7 @@ Use `npm run eval -- --compare <name>` on dev. Hold unrelated settings fixed, lo
 
 | Name | Controlled settings and comparison |
 | --- | --- |
+| `judge` | Compare tier 3 alone with judging off and enabled, as defined [below](#judge-comparison) |
 | `tiers` | Run the seven [tier plans](07-cli-and-config.md#tier-selection) with normal rule decisions and a fixed classifier provider. Also compare rule hints in `1,3` and `1,2,3` to the corresponding rule-free runs |
 | `providers` | Fix rules off. Compare available OpenAI and Anthropic classifiers with the same chat models. Include TypeSafe only on explicit `--tier2 typesafe` opt-in. Require at least two available classifiers |
 | `audit` | Use the configured workflow with independent comparisons from [06](06-render-and-output.md). Report disagreements over completed comparisons, errors separately, and check both answers against labels |
@@ -76,8 +77,17 @@ For raw matcher comparisons score the first schema-valid answer before verificat
 
 Defer two experiments until the single-key workflow runs. Compare one choice with one boolean question per article only after defining how to handle multiple positive answers. A decision-model judge needs a supported provider, calibrated threshold and rejection-reason policy. Neither experiment is a current CLI option.
 
+### Judge comparison
+
+Run `npm run eval -- --compare judge` to compare `--tiers 3 --judge off` with `--tiers 3 --judge auto`. To measure checking every eligible answer, use `npm run eval -- --compare judge --judge always` instead. Neither arm uses rules, classifier hints or audit. Both use the same matcher, evidence validation, repair budget and status renderer. Score final results with the exact scorer, including failures. Raw matcher choice accuracy alone cannot measure this difference.
+
+1. **Measure end to end.** Use two independent runs with the same dev inputs, order, KB, matcher settings, thresholds, pricing and concurrency. Use the timing and pricing fields from the [tier report](#tier-comparison-report). Disable cross-run response reuse. Only chat credentials are required. Record both policies, execution order and cache usage. Report the number of tickets judged, judge calls, retries, tokens, USD and judge-stage time separately. An enabled policy with zero checks must be visible.
+2. **Report the difference.** Show both values and enabled minus off for exact accuracy in percentage points, false-match rate, failures, total USD, USD per input, primary batch seconds, mean and p50/p95 ticket milliseconds. Use N/A for a difference with an unknown operand. Compare actual wall clocks under concurrency. Summing judge durations does not measure added batch time.
+3. **Isolate the decision effect.** On the enabled run, also replay the off policy in code on each identical pre-judge verification result, without new model calls. Include failures before judging in both scores. Report paired exact accuracy, counts and IDs of corrections and regressions, and changes between wrong answers. Separate this diagnostic from the independent live timings and costs. Live runs can differ because of matcher variability.
+
 ## Required tests
 
+- With a fixed clock and prices, exercise judge comparisons for both enabled policies. Include a correction, regression, unchanged result, timeout and a batch with no eligible candidates. Verify signed deltas, unknown costs, identical matcher inputs, no earlier tiers and no additional requests for the paired replay.
 - Replay reviewed dev labels as predictions for 34/34 exact. All abstentions score 4/34 and all failures 0/34. Neither qualifies for tuning. Test a rejected nearest article, a second acceptable ID, a wrong wrapper status with the right ID, a wrong selection on an unknown, and empty metric slices.
 - Reject missing, unreviewed, duplicate, extra and unknown IDs as applicable. Join shuffled labels correctly. Never silently substitute dev for another set. Never send labels to models.
 - Check stage-specific lookup with mixed providers and two models on one provider. Check equal scores, a failed recheck, no feasible grid point, disabled stages, unchanged unrelated overrides and atomic write failure.

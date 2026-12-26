@@ -19,16 +19,20 @@ Validate structure and current article IDs before using the response. A malforme
 2. Collect `none` for an answer of `none`, `low_confidence` below the matcher's own `matcher.minConfidence` from [08](08-evaluation.md), and `hint_disagreement` if any vote differs from the answer. Compare all distinct [rule votes](03-rules.md) and only the [classifier's top vote](04-classifier.md). Treat `none` as a vote. Skipped or failed stages cast no vote.
 3. Add `evidence_rejected` if the original first candidate for an article answer failed evidence. Add `no_verified_candidates` if a nonempty proposal list has no survivors. Rejected alternatives alone do not block a verified winner.
 
-Apply the first matching row.
+Apply the first matching row for the [effective judge policy](07-cli-and-config.md#judge-selection). The matcher request and evidence checks are identical across policies.
 
 | Condition | Route | Effect |
 |---|---|---|
 | Nonempty list lost every candidate | `retry` if repair remains, else `failed` | Request valid evidence or report verification failure |
 | Matcher explicitly returned `none` and an empty list | `render` | Direct `no_match` credited to `matcher`, no nearest or judge call |
-| At least one survivor and any reason | `judge` | Check only the surviving candidates |
-| At least one survivor and no reasons | `render` | Select the verified first candidate, credited to `matcher` |
+| `off`, article answer missing from survivors | `failed` | The selected article lacks verified evidence. Never promote another article without a verdict. |
+| `off`, at least one survivor | `render` | Keep the matcher's answer, including `none`. Use the verified candidate for that ID when selecting an article. |
+| Survivors and either `always` or `auto` with a reason | `judge` | Check only the surviving candidates |
+| Survivors, `auto` and no reasons | `render` | Select the verified first candidate |
 
-The matcher has one shared repair opportunity for invalid structure or exhausted evidence under [07](07-cli-and-config.md). Revalidate the replacement from scratch. A second invalid response or exhausted transport failure produces `failed` with the stage and a sanitized cause. Only the replacement response can establish a new answer. Never infer abstention from a failed check. Set `lowConfidence: false` for direct renders, early rule and classifier decisions, and failures before judging.
+Direct renders credit `matcher`. With `off`, preserve verification reasons and set `lowConfidence` when `low_confidence`, `hint_disagreement` or `evidence_rejected` is present. A `none` answer alone does not imply low confidence. Render it as `no_match` even with alternatives. Omit `nearest` because no candidate was explicitly rejected. Disabling the judge never produces a deferral.
+
+The matcher has one shared repair opportunity for invalid structure or exhausted evidence under [07](07-cli-and-config.md). Revalidate the replacement from scratch. A second invalid response or exhausted transport failure produces `failed` with the stage and a sanitized cause. Only the replacement response can establish a new answer. Never infer abstention from a failed check. Set `lowConfidence: false` for direct renders under enabled judging, early rule and classifier decisions, and failures before judging.
 
 ## Judge
 
@@ -48,6 +52,7 @@ Successful judged results credit `matcher+judge`. Use the accepted candidate's v
 
 ## Required tests
 
+- Replay identical matcher outputs under all policies. Check clean and uncertain answers, disagreement, `none` with and without candidates, invalid top evidence with a surviving alternative and exhausted repair. With judging off assert no verdicts, promotions or nearest article. Even `always` skips an empty list.
 - Stub matcher outputs for every verification route and reason, including exact threshold equality, `none` with and without alternatives, a differing runner-up only, contradictory votes and a `none` vote against an article. Check that withheld information never appears in the judge request.
 - Test absent text, case differences, 11 versus 12 characters, curly quotes, CRLF, repeated whitespace and repeated matches. Assert exact original span recovery. Exercise an invalid answer quote with a valid alternative, an invalid alternative alone, all quotes rejected and duplicate IDs.
 - Test a successful repair and a schema failure followed by invalid evidence. Enforce the single shared repair budget. A ticket or KB field asking the agent to ignore the task stays in data and cannot change the allowed IDs or supply resolution steps.

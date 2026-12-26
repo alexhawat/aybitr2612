@@ -34,7 +34,7 @@ A single proposed article leaves no fallback when evidence fails. Ranked candida
 
 ## D8. Ask the judge about a single cause
 
-Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
+The default checks uncertain cases to limit cost. Disabling the judge measures the matcher with the same evidence checks. Checking every eligible answer also reveals whether reviewing confident matches helps. Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
 
 ## D9. Ground evidence in the input
 
