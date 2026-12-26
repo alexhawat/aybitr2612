@@ -1,101 +1,92 @@
 # 06 Render and output
 
-## Render (code)
+Render is deterministic. Use the primary trail and the KB version loaded for this run. [01](01-data-contracts.md) defines the fields and [05](05-matcher-verify-judge.md) decides the final candidate, decider and confidence for the model path.
 
-Builds the `TicketResult` from the trail. No model is used.
+## Status and next action
 
-- `resolutionSteps` are copied from the chosen article unchanged. No model ever writes a fix.
-- `articleTitle` is copied from the article.
-- `summary` comes from the matcher when it ran. For rule and classifier decisions it is the article title followed by the first 200 characters of `innermostError`.
-- `evidence` is the rule's matched text or the matcher's verified quote. Classifier decisions have none.
+Apply the first matching row. A wrapper is identified by the parsed `flags.wrapperOnly`.
 
-## Statuses
-
-| Status | When | `action` |
+| Condition | Status | `action` |
 | --- | --- | --- |
-| `matched` | An article was chosen | None |
-| `needs_child_error` | An article was chosen and the ticket is a pure wrapper (see below) | "Open the child run and read the real error, then run the resolver on that error." |
-| `no_match` | Matcher and judge found no fit | "Escalate to an engineer; candidate for a new knowledge base article." |
-| `failed` | The ticket could not be processed | Names the cause, for example a missing API key |
+| Processing failed, including an inconclusive required judge check with no acceptance | `failed` | Give a specific recovery step, such as retrying the unavailable check |
+| Article selected for a pure wrapper | `needs_child_error` | Open the failed child run and run the resolver on its underlying error |
+| Any other article selected | `matched` | Omit except for the notes below |
+| Selected tiers exhausted without a decision and tier 3 omitted | `deferred` | Run with tier 3 enabled or request manual review |
+| Tier 3 successfully concluded that no article fits | `no_match` | For a pure wrapper, obtain the child error and resubmit. Otherwise escalate for engineering review and possible KB coverage |
 
-- Status names follow `eval/golden.json`. `failed` is the one addition, for tickets that could not be processed.
-- `needs_child_error` is decided by the ticket: an article was matched and `flags.wrapperOnly` is true, meaning the message is nothing but "an inner activity failed". The result still carries the article and its steps, plus a note that the diagnosis is incomplete until the child run is read.
-- In the golden set that is the three KB-009 tickets (INC-76510, INC-39260, INC-92238).
-- KB-016 (INC-38140) and KB-010 (INC-26226) are `matched`. Their tickets carry a real message that names what failed and what to open next. Each result gets a note taken from the article: open the child pipeline run, or read the job run output.
-- A pure wrapper ticket that matches no article is `no_match`, with the same note.
-- A KB-017 match on a "Wait for non-empty file" timeout carries a note that the article's third step decides between a Central outage and an empty export; see [03](03-rules.md).
+For a matched KB-010 or KB-016, copy the first resolution step into `action` to direct the reader to the compute output or child run. For a KB-017 timeout in `Wait for non-empty file`, use the step that checks whether the export was written (step 3 in the snapshot). Omit the note if the corresponding step no longer exists.
 
-## The nearest article on a `no_match`
+## Field provenance
 
-A `no_match` result still helps the engineer when it names the closest article and why it does not apply. `nearest` is filled from the first candidate the judge rejected, with the judge's reason.
+- Both article statuses carry the selected article's ID, title and complete ordered `resolution_steps` array unchanged as `resolutionSteps`. Only these statuses get a fix.
+- Rules give the primary rule ID and the raw evidence span defined in [03](03-rules.md). Classifier decisions omit evidence. On the matcher path use the **final selected** verified candidate's original ticket span and reasoning, including when a later candidate wins. Never emit blank evidence.
+- For a rule or classifier, use the article title as the summary. When available, append a dash and up to 200 characters from the first nonblank line of the inner error, falling back to the description. Use the matcher's factual summary when its answer stands. If the judge changes it, use the selected title for an acceptance. For a rejection, use “No candidate explained this ticket.”
+- Only a `no_match` with an explicit rejection gets `nearest`. Use the first rejected ID in verified order, its KB title and the judge's reason. For example, INC-84115 can cite KB-015 as rejected because the runtime itself was offline. A dropped quote or timed-out check cannot supply a rejection.
+- For `deferred`, summarize why the selected tiers stopped. Preserve rule hits and classifier hints in the trail only. Set `lowConfidence: false`. A failed final classifier call is a processing failure.
+- For `failed`, summarize the failed stage and store a sanitized cause in `error`. Omit `decidedBy` and any selected or nearest article. Preserve completed trail entries, including unsuccessful checks. Use `lowConfidence: false` unless [05](05-matcher-verify-judge.md) sets it. Set `kbFromSnapshot` from the run source on every row.
 
-Example, INC-84115:
+## Results file
 
-```json
-{
-  "ticketId": "INC-84115",
-  "status": "no_match",
-  "summary": "The self-hosted integration runtime is offline.",
-  "nearest": {
-    "articleId": "KB-015",
-    "articleTitle": "Cannot reach the on-premises source database (network-related error)",
-    "rejectedBecause": "KB-015 is a lost network path from the runtime to the terminal. Here the runtime itself is offline, which is fixable on our side."
-  },
-  "action": "Escalate to an engineer; candidate for a new knowledge base article."
-}
-```
+Write one result per input position in order, even for invalid elements or repeated IDs. The run records the effective `judgePolicy` and `tiers` array per [07](07-cli-and-config.md#tier-selection), UTC start time, input path, KB source and size, and provider-qualified model IDs in `run.models` (`null` for disabled or unavailable roles). Count every status, only rows with a decider, and every low-confidence flag. List duplicate IDs in first-seen order with all one-based positions. Use zero counts and empty lists for an empty batch.
 
-The nearest article's resolution steps are not copied into the result, so a rejected article is never presented as the fix.
-
-## Output file
-
-Written to `out/results.json`, or the path given with `--out`.
+Complete example for the input `[{}]` with `--tiers 1 --offline-kb`:
 
 ```json
 {
   "run": {
+    "tiers": [1],
+    "judgePolicy": "off",
     "startedAt": "2026-12-25T10:00:00Z",
-    "ticketsFile": "data/tickets.json",
-    "kbSource": "endpoint",
+    "ticketsFile": "invalid-row.json",
+    "kbSource": "snapshot",
     "kbArticleCount": 27,
-    "models": { "classifier": "openai/gpt-6-luna", "matcher": "...", "judge": "..." }
+    "models": { "classifier": null, "matcher": null, "judge": null }
   },
   "summary": {
-    "total": 34,
-    "byStatus": { "matched": 0, "needs_child_error": 0, "no_match": 0, "failed": 0 },
+    "total": 1,
+    "byStatus": { "matched": 0, "needs_child_error": 0, "no_match": 0, "deferred": 0, "failed": 1 },
     "byDecider": { "rule": 0, "classifier": 0, "matcher": 0, "matcher+judge": 0 },
     "lowConfidence": 0,
-    "modelCalls": 0
+    "modelCalls": 0,
+    "duplicateIds": []
   },
-  "results": []
+  "results": [{
+    "ticketId": "ticket-1",
+    "status": "failed",
+    "summary": "The input row failed validation.",
+    "error": "Missing ticket_info",
+    "action": "Supply a nonblank ticket_info string and retry.",
+    "flags": { "lowConfidence": false, "kbFromSnapshot": true },
+    "trail": {}
+  }]
 }
 ```
 
-- Results are in the same order as the input tickets.
-- The file is written once, at the end. A crash mid-run writes nothing partial.
+With `judgePolicy: "off"`, set `run.models.judge` to null. No judge calls, costs or timing entries may appear. For an enabled judge record the configured model even if no ticket reaches it.
 
-## Terminal summary
+Validate the full output, including counts, before replacing the destination. Create missing parent directories. Write a temporary file in the same directory, close it and rename it over the destination. Clean up the temporary file on error. Keep any existing valid results if validation, writing or renaming fails.
 
-One row per ticket, then totals.
+## Measurements and audit
 
-| Column | Content |
-| --- | --- |
-| Ticket | ID |
-| Status | As above |
-| Article | ID, or a dash |
-| Decided by | Tier, with the rule ID for rules |
-| Note | `low confidence`, `snapshot KB`, or the failure cause |
+Write a separate `<out>.metrics.json` (append the suffix to the full output path) using the same replacement procedure. Pair files by `startedAt` and input path. Report a write failure even if the primary file was already committed. Never combine measurements with a different run.
 
-Totals: tickets per status, tickets per tier, model calls, duration.
+- Record `startedAt`, `ticketsFile`, `elapsedMs` (wall time), `auditMs` and `rows`. Each row has `position`, `ticketId`, `primaryMs`, `calls` and optional `audit`. Each logical call records `purpose` (primary or audit), `stage`, `provider`, `modelId`, `elapsedMs` including retries, `attempts`, `inputTokens` and `outputTokens` summed across attempts. Use null for unknown token totals. Report totals separately by purpose. `summary.modelCalls` counts primary logical calls including repairs and failed calls. Transport retries increase attempts only.
+- With `--audit`, compare each rule or classifier decision with an independent matcher answer on the same ticket and KB, without hints, prior answers or judge input. Reuse an existing response only for identical model, prompt, settings and input. Apply the same structure, evidence and repair checks as [05](05-matcher-verify-judge.md). Compare the resulting matcher answer (including `none`) before judging. An article answer that lost its own evidence is an audit error. Record `decidedBy`, `articleId`, `matcherAnswer` and `agrees` in the audit object. Replace the last two fields with `error` if no usable response. Exclude errors from disagreement rates. Tickets already decided through the matcher and failed rows need no comparison.
+- Run comparisons after primary processing. Audit never changes the primary results, counters or exit status because of a model error. Keep audit elapsed time and calls separate, counting a reused response only once.
 
-## Audit report
+For inference and evaluation, measure primary wall time (`primaryElapsedMs`) from batch load through ordered result assembly, excluding audit and file writes. Measure per-ticket `primaryMs` from worker start to primary result, excluding queue wait. Report elapsed time per executed stage in `stageMs`, including rules. Omit skipped stages. Concurrent stage and ticket times are not additive measures of batch wall time.
 
-With `--audit`, an extra section lists every ticket where the matcher disagrees with a rule or classifier decision: ticket, deciding tier, its article, and the matcher's answer. The normal results are unchanged.
+For tier 3 record authentication mode, requested effort (`low`), requested model and confirmed model ID (null if unavailable). Include CLI startup time. Subscription calls consume plan allowance. Record their `costUsd` as null unless actual incremental charges are known. Never use API list prices as subscription spend. Keep API and subscription subtotals separate and mark incomplete totals unknown.
+
+Use a versioned rate table supplied by the deployment for each provider and model, recording the effective version in the metrics file. For each billed API attempt use the provider-reported USD cost if available, otherwise calculate input and output tokens × their respective USD rates per million ÷ 1,000,000. Record the pricing source, model, effective date and any distinct cached-token rates. Count retries, repairs and judging. Missing usage or required rates makes the affected cost unknown (`null`). Report known subtotals separately. Zero model calls cost $0. Store `costUsd` per logical call, per row and per purpose, separating audit spend. These figures exclude local compute and KB hosting.
+
+Print one terminal row per position with ticket ID, status, article, decider, rule ID and applicable warnings or failure cause. Use a dash for absent fields. Follow with duplicate positions, counts by status and decider, usage and duration. Under audit, list disagreements and errors separately.
 
 ## Required tests
 
-- A matched result carries the article's steps exactly.
-- A matched ticket with `wrapperOnly` yields `needs_child_error` (the KB-009 tickets); INC-38140 (KB-016) and INC-26226 (KB-010) yield `matched`.
-- Result order equals input order under concurrency.
-- Summary counts equal the counts in `results`.
-- A `no_match` result with a rejected candidate carries `nearest` and no resolution steps.
+- Validate the complete example and fixtures for the other four statuses. Assert exact KB steps, no fix on failure or abstention, and correct action for all three special articles.
+- Check KB-009 wrappers INC-76510, INC-39260 and INC-92238, named failures INC-38140 and INC-26226, a wrapper with no fit, and INC-16328 with a real leaf error.
+- Switch from a rejected first article to a second one and check its title, reasoning and original quote including curly quotes, CRLF and repeated spaces. Cover missing evidence, guard-only rules, description-only summaries, late failures and abstentions with and without a rejection.
+- Force out-of-order completion, duplicates, an invalid row and an empty batch. Reconcile all totals and positions. Simulate a write failure with an existing valid output.
+- Verify that deferrals count toward total inputs but never toward deciders or failures. Check stage timings under concurrency, cached pricing, missing rates and retry costs.
+- Compare audit on and off with fixed primary responses. Check hint isolation, disagreement, missing key, timeout, reuse, retry accounting and unknown token counts.

@@ -1,88 +1,65 @@
 # Decision log
 
-Each decision with the alternatives considered and the reason. This feeds the "decisions made" part of the final design document.
+These entries record why the design evolved. The [specifications](specs/README.md) own the current rules and acceptance tests.
 
-## D1. A fixed workflow, not a free agent
+## D1. Fixed workflow
 
-- **Decision.** Every ticket follows the same ordered steps in a Mastra workflow.
-- **Alternative.** One agent with tools that decides when to search the knowledge base.
-- **Why.** The path is known in advance. A workflow is cheaper, repeatable and testable step by step. Models are used only where code cannot decide.
+A ticket follows a predictable order of checks. Mastra workflows let us test each branch and bound model use. An agent choosing its own tools would introduce extra routing decisions without a clear benefit here.
 
-## D2. All articles in the prompt, no retrieval
+## D2. Give the matcher the complete catalogue
 
-- **Decision.** The matcher sees every article. No embeddings, no vector store.
-- **Alternative.** Retrieve the top few articles by similarity first.
-- **Why.** 27 articles are about 25 KB. Retrieval would only add a way to miss the right article. It becomes worth adding at a few hundred articles; the matcher's interface would not change.
+The 27-article snapshot fits comfortably in a prompt with the current ticket examples. Retrieval can exclude the right article before matching starts. Reconsider retrieval if context limits, measured latency or cost require it.
 
-## D3. Hand-written rules as tier 1
+## D3. Use guarded rules for recognisable failures
 
-- **Decision.** Sixteen exact-pattern rules decide the certain cases with no model call.
-- **Alternative.** Match on the articles' own `error_signatures`; or use no rules.
-- **Why.** The signatures are descriptive labels, not error text, so they cannot be matched mechanically. Rules give deterministic, free answers for failures already seen.
-- **Risk.** Rules are fitted to the sample tickets. Mitigations: narrow patterns, guards, the single-rule requirement, the article version check, a build-failing safety test and `--audit`.
+Article signatures often describe an error in different words from the driver. Match diagnostic text plus independent context, then check article versions and vetoes. [Spec 03](specs/03-rules.md) defines how several rules can support the same article. A false positive bypasses later checks, so ambiguous cases should continue.
 
-## D4. Tier 2 runs on any decision-model provider
+Two synthetic cases changed the rules. INC-37025 exposed a Central announcement returning the same 502 as a source API. INC-88871 showed that a validation message can report zero NULLs before describing invalid codes. Both belong in regression tests. An offline runtime in INC-84115 also illustrates why a useful preliminary check in KB-015 does not establish a network outage.
 
-- **Decision.** The classifier is on by default and runs on OpenAI, TypeSafe or Anthropic, chosen from the available key.
-- **Alternative.** Jev only, off by default (the original plan).
-- **Why.** The brief asks for Anthropic or OpenAI models so reviewers can run the project. Both expose decision models, so the tier no longer needs a TypeSafe key.
-- **Consequence.** Thresholds are per provider. Anthropic returns no choice probabilities, so there it gives hints only.
+## D4. Support a single reviewer key
 
-## D5. One choice question for tier 2, with the per-article form as an experiment
+A single OpenAI or Anthropic account can run the chat path. Tier 2 uses native decision probabilities from OpenAI or Jev. [Provider selection](specs/07-cli-and-config.md#tier-2-credentials) keeps decision API charges separate from chat subscriptions and requires explicit opt-in for Jev.
 
-- **Decision.** Ask "which article explains this failure" as one choice over the article IDs plus `none`.
-- **Alternative.** One yes/no question per article in the same call.
-- **Why.** The single choice is simpler and has one threshold pair. The per-article form may handle "no article" and look-alike articles better, but that is unmeasured. It is a named comparison in the evaluation and is adopted only on evidence.
+## D5. Start with one choice
 
-## D6. The classifier never decides "none"
+One choice among the article IDs and `none` gives a single ranking. Independent yes/no questions would require a policy for multiple positive answers. [Spec 08](specs/08-evaluation.md) separates experiments from the final measurement.
 
-- **Decision.** A `none` or low-confidence answer passes to the matcher.
-- **Alternative.** Let a confident `none` end the ticket.
-- **Why.** A decision model gives no reasoning. "No known article" is an escalation to a person and deserves an explanation and a second look.
+## D6. Reserve a conclusive no-match for tier 3
 
-## D7. The matcher returns ranked candidates, and the judge checks each
+A classifier supplies a choice with limited explanation. When an operator disables tier 3, a deferral makes the cost of incomplete coverage visible. A proposed `none` should get a second reading before the engineer is told the KB has no answer.
 
-- **Decision.** Up to three candidates with evidence, even when the answer is `none`. The judge checks them in order.
-- **Alternative.** One answer; the judge confirms or the ticket escalates (the original plan).
-- **Why.** In the original plan a `none` reached the judge with no article to judge, and a rejected match had no second option.
+## D7. Preserve alternatives
 
-## D8. The judge verifies, it does not choose
+A single proposed article leaves no fallback when evidence fails. Ranked candidates let the verifier remove unsupported claims and give the judge a bounded set to check, including plausible alternatives to `none`.
 
-- **Decision.** The judge answers one yes/no question about one article and does not see the matcher's reasoning.
-- **Alternative.** A second matcher whose answer is compared with the first.
-- **Why.** A narrow question is easier to answer well and gives an independent view. Running it only on uncertain tickets keeps cost low.
+## D8. Ask the judge about a single cause
 
-## D9. Evidence must be a quote from the ticket
+The default checks uncertain cases to limit cost. Disabling the judge measures the matcher with the same evidence checks. Checking every eligible answer also reveals whether reviewing confident matches helps. Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
 
-- **Decision.** Code checks that the matcher's evidence appears in the ticket text, after normalising whitespace and quotes.
-- **Alternative.** Trust the model's reasoning.
-- **Why.** It is a cheap, deterministic check against invented detail. Normalisation avoids rejecting valid quotes over formatting. A minimum length stops a single common word from passing.
+## D9. Ground evidence in the input
 
-## D10. Resolution steps are copied, never generated
+Whitespace and quotation marks can change in a model response. Compare normalised text and map matches back to the original span for review. A quote establishes that text exists. It cannot prove the proposed cause on its own.
 
-- **Decision.** The result's steps come from the article unchanged.
-- **Alternative.** Let the model adapt the steps to the ticket.
-- **Why.** The knowledge base is the source of truth. A generated fix could be wrong in a way nobody reviews.
+## D10. Copy resolution steps
 
-## D11. `needs_child_error` is decided by the ticket, not the article
+Generating a tailored fix risks adding actions outside the approved article. Returning the article's steps unchanged makes the proposal auditable.
 
-- **Decision.** A matched ticket gets `needs_child_error` when its message is a pure wrapper: nothing but "an inner activity failed", with no error of its own (`wrapperOnly`). In the samples that is the three KB-009 tickets.
-- **Alternatives.** Use the article's `wrapper-error` tag (would include KB-010 and KB-016); use the tag plus an `Orchestration` category (would include KB-016); keep a fixed list of article IDs.
-- **Why.** The label review settled it: INC-38140 (KB-016) and INC-26226 (KB-010) are `matched`, and only the KB-009 tickets are `needs_child_error`. The difference is in the ticket. KB-016 and KB-010 tickets carry a real message that names what failed and what to open next, and their articles give a concrete action. A KB-009 ticket says nothing beyond "something inside failed", so the diagnosis cannot start without the child run. No article field separates KB-009 from KB-016, so an article-based test could not reproduce the labels.
+## D11. Use ticket evidence to detect a pure wrapper
 
-## D12. One bad ticket does not stop the batch
+Several articles share wrapper tags. The review changed INC-38140 to `matched` because the message identifies the failed middleware run. INC-26226 also identifies a specific failed job. A generic inner-activity failure still needs child evidence. [Worked examples](PROJECT_OVERVIEW.md) explain the distinction.
 
-- **Decision.** A ticket that cannot be parsed or processed gets a `failed` result.
-- **Alternative.** Fail the whole run loudly.
-- **Why.** Reviewers may test with tickets in a slightly different shape. A bad input file as a whole still stops the run.
+## D12. Isolate row failures
 
-## D13. Thresholds tuned on the samples, reported on held-out tickets
+A malformed row should not lose results for other tickets. Input position preserves ordering even if identifiers are missing or repeated. Batch-level validation still protects against an unusable file or KB.
 
-- **Decision.** Tune on the 34 sample tickets; report on a separate synthetic set covering every article plus near-misses.
-- **Alternative.** Tune and report on the same 34.
-- **Why.** The rules and thresholds are both fitted to the samples, so accuracy on them is optimistic.
+## D13. Separate development from final reporting
 
-## D14. No automatic fixes, no deployment
+Rules were built against the original examples and revised after seeing Set 2. Neither provides an independent estimate of generalisation. Freeze the workflow before scoring a fresh reviewed holdout. Report the limits of synthetic data alongside the results.
 
-- **Decision.** The tool proposes; a person acts. It runs locally from the command line.
-- **Why.** The brief asks for runnable code and a proposal, not a hosted service. Production triggering is one paragraph in the design document.
+## D14. Keep a person responsible for execution
+
+The assignment calls for a runnable proposal tool. Automatic execution would require approvals, access controls and recovery procedures outside the brief.
+
+## D15. Keep the subscription path outside the resolver
+
+A personal Codex or Claude Code login lets the matcher and judge prompts be tried locally without API credit. That path shells out to a command-line tool, so it does not use Mastra, and the brief asks for a Mastra project that reviewers run with their own key. The code therefore lives in `src/local/`, registers itself through a seam, and loads only from a local entry point. No resolver module imports it, and results obtained through it are not the reported numbers. See [07](specs/07-cli-and-config.md#environment-and-provider-selection).
