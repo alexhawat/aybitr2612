@@ -4,7 +4,8 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 
 | Plan | Scope | Spec | Depends on | Can run alongside | Status |
 |------|-------|------|------------|-------------------|--------|
-| [0001](0001-foundation-wave-plan.md) | Foundation: contracts, configuration, shared utilities | `docs/specs/01-data-contracts.md` | — | — | TODO |
+| [0000](0000-quality-gates-wave-plan.md) | Quality gates: lint and size limits, CI, the test branch, mergeCraft review | `docs/ARCHITECTURE.md` | — | — | TODO |
+| [0001](0001-foundation-wave-plan.md) | Foundation: contracts, configuration, shared utilities | `docs/specs/01-data-contracts.md` | 0000 | — | TODO |
 | [0010](0010-load-and-parse-wave-plan.md) | Load and parse: ticket file, IDs, deterministic parser | `docs/specs/02-load-and-parse.md` | 0001 | 0050 | TODO |
 | [0020](0020-rules-wave-plan.md) | Tier 1: rule engine and rule table | `docs/specs/03-rules.md` | 0001, 0010 | 0030, 0040, 0050 | TODO |
 | [0030](0030-classifier-wave-plan.md) | Tier 2: decision-model classifier | `docs/specs/04-classifier.md` | 0001, 0010 | 0020, 0040, 0050 | TODO |
@@ -18,6 +19,8 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 ## Order
 
 ```
+0000 quality gates (lint limits, CI, test branch, mergeCraft)
+  v
 0001 foundation
   ├─ 0010 load and parse ──┬─ 0020 rules ───────────────┐
   │                        ├─ 0030 classifier ──────────┤
@@ -37,10 +40,26 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 - From 0060 on the plans are serial.
 - The tool first resolves tickets end to end at the end of 0060.
 
+## Branch flow
+
+```
+work branch (wave/NNNN-name)  --pull request, squash-->  test  --pull request, merge commit-->  main
+```
+
+| Pull request into | CI workflow | Required checks | Reviewer |
+|------|------|------|------|
+| `test` | `ci-test.yml` (fast) | `CI gate`, `mergeCraft review` | mergeCraft |
+| `main` (from `test` only) | `ci-main.yml` (stricter) | `Release gate`, `source-branch` | none; already reviewed on `test` |
+
+Plan 0000 sets this up. Until it has run, there is no `test` branch and pull requests still go to `main`.
+
 ## Live gates
 
 | Gate | Needed by | Owner | What it is |
 |------|-----------|-------|------------|
+| `repo-admin` | 0000 | operator | Admin rights to create rulesets and add a secret |
+| `mergecraft-setup` | 0000 | operator | The `ANTHROPIC_API_KEY` repository secret and the mergeCraft workflow from `alexhawat/my-ci` |
+| `github-plan` | 0000 | operator | A GitHub plan that enforces rulesets on a private repository |
 | `chat-key` | 0060 (WV), 0080; optional in 0040 | operator | One Anthropic or OpenAI API key |
 | `decision-key` | optional in 0030, 0060, 0080 | operator | An OpenAI Decisions or TypeSafe key for tier 2 |
 | `label-review` | 0080 | operator | Review of the 50 set-2 label proposals |

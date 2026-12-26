@@ -8,10 +8,10 @@ parallel_with: [0010, 0020, 0030, 0040]
 
 # Render and output: statuses, results file, measurements — wave plan
 
-**Status:** Draft. Awaiting 0001 on `main`.
+**Status:** Draft. Awaiting 0001 on `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0050-render-and-output` · one worktree, one PR
+**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0050-render-and-output` · one worktree, one PR into `test`
 **Source:** spec 06 (all), spec 01 §TicketResult, §Files
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W3.R`) · `wave-verifier` (WV)
 **Live gates:** none
@@ -48,9 +48,9 @@ Turn a finished trail into a result, and a batch of results into a file.
 
 ## Global conventions
 
-1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+1. **Project commands.** `npm run ci` (lint, format check, typecheck, tests with coverage; offline, no credentials), as set up by plan 0000. Green is "ci" in this plan.
 2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
-3. **Commit per wave, push in Final.**
+3. **Commit per wave, push in Final.** The pull request targets `test`. Only `test` is promoted to `main` (plan 0000).
 4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
 5. **No behaviour-changing deletion without a replacement test.**
 6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
@@ -98,7 +98,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** Read spec 06 §Results file and §Measurements and audit in full; record the field lists for D8. **W0.3** List spec 06 §Required tests as test names.
+- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Read spec 06 §Results file and §Measurements and audit in full; record the field lists for D8. **W0.3** List spec 06 §Required tests as test names.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -176,9 +176,9 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Render and output`. **F.6** Close out.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Render and output` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
-**Acceptance:** ci green; PR open.
+**Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 

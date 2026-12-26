@@ -8,10 +8,10 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** Draft. Awaiting 0070 on `main` and the live gates.
+**Status:** Draft. Awaiting 0070 on `test` and the live gates.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR
+**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
 **Source:** spec 08 §Datasets and independence, §Dev-only selection, §Comparisons; spec 07 §Live model checks, §Tier 3 defaults; BUILD_PLAN stages 9 and 10
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1) · `wave-verifier` (WV)
 **Live gates:** `label-review` (owner: operator, required: review the 50 set-2 proposals) · `holdout-author` (owner: operator, required: an independent writer and reviewer for the holdout) · `chat-key` (owner: operator, required: an Anthropic or OpenAI key) · `decision-key` (owner: operator, optional: OpenAI Decisions or TypeSafe)
@@ -55,9 +55,9 @@ This plan is mostly operation, not code.
 
 ## Global conventions
 
-1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+1. **Project commands.** `npm run ci` (lint, format check, typecheck, tests with coverage; offline, no credentials), as set up by plan 0000. Green is "ci" in this plan.
 2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
-3. **Commit per wave, push in Final.**
+3. **Commit per wave, push in Final.** The pull request targets `test`. Only `test` is promoted to `main` (plan 0000).
 4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
 5. **No behaviour-changing deletion without a replacement test.**
 6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
@@ -113,7 +113,7 @@ Serial. W2 and W3 wait on their gates and can proceed in either order; W4 to W6 
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** Confirm which gates are open and record the owner and date for each. **W0.3** Record the providers and keys available, without recording any key.
+- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm which gates are open and record the owner and date for each. **W0.3** Record the providers and keys available, without recording any key.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -213,9 +213,9 @@ Serial. W2 and W3 wait on their gates and can proceed in either order; W4 to W6 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze`. **F.6** Close out.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
-**Acceptance:** ci green; PR open.
+**Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
