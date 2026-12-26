@@ -93,7 +93,7 @@ Every expression in a row must match in `innermostError`.
 | R08 | KB-018 | `Query source database timeout after '7200' seconds` |
 | R09 | KB-011 | `Input text cannot be formatted to date` |
 | R10 | KB-025 | `^InternalServerError executing request$` |
-| R11 | KB-012 | `Found \d+x NULL values in column: ` |
+| R11 | KB-012 | `Found [1-9]\d*x NULL values in column: ` |
 | R12 | KB-010 | `Transform job execution failed with error state: Terminated` and `Workload failed, see run output for details` |
 | R13 | KB-016 | `see the Central MW child pipeline run for details` |
 | R14 | KB-009 | None; see below |
@@ -112,7 +112,8 @@ Every expression in a row must match in `innermostError`.
 
 | Rule | Guard on the parsed ticket |
 | --- | --- |
-| R01 to R04, R06, R07, R12, R15, R17, R19, R22, R24 | None; the error text carries two signals |
+| R01 to R04, R06, R12, R15, R17, R19, R22, R24 | None; the error text carries two signals |
+| R07 | A step matches `fetch\|reference`, and no step matches `central\|announce\|landing\|upload` (both case-insensitive) |
 | R05 | Has step `create_table` |
 | R08 | Has step `Upload entity to Central` |
 | R09 | Has step `create_table` |
@@ -136,11 +137,11 @@ Every expression in a row must match in `innermostError`.
 | R04 | `DB2` or `IBM`, and either `SQL1109N` or "database manager failed to load ... DLL" | Either the code or the sentence identifies the failure; the vendor name confirms the driver |
 | R05 | Folder exists under `.staging.`, in the `create_table` step | KB-001 is a leftover staging folder hit by CREATE TABLE. A folder collision elsewhere is a different problem |
 | R06 | Flight SQL connector, Deadline Exceeded | A deadline error from another connector is not this source timeout |
-| R07 | Endpoint invocation, 502 BadGateway | A bare `502` could appear in any text |
+| R07 | Endpoint invocation with 502 BadGateway, in a source fetch and not in a Central upload | A 502 also comes back from Central's announce call, which is KB-017. The error text is the same; only the place differs |
 | R08 | 7200 second source timeout, during an upload to Central | KB-018 is the Central full upload. The same timeout on another copy has another cause |
 | R09 | Date format error, in the `create_table` step | KB-011 is the staging view's strict date parse |
 | R10 | The whole error is this one sentence, and there is no step chain | KB-025 applies only when there is no activity-level error at all |
-| R11 | NULL counts per column, in the Central upload's validation step | KB-012 is Central upload validation, not any NULL report |
+| R11 | A NULL count of one or more, in the Central upload's validation step | KB-012 is Central upload validation, not any NULL report. A report of "0x NULL values" means there are none |
 | R12 | Transform job terminated, "see run output" | Both phrases together identify the wrapper message KB-010 describes |
 | R13 | Pointer to the child run, from the `Fail - Central MW ... Load` step | KB-016 is this deliberate fail-at-the-end activity |
 | R14 | Pure wrapper, innermost step `Switch`, inside a `ForEach` | See below |
@@ -215,6 +216,19 @@ How the design handles it:
 This is a judgment call, not a certainty. A reviewer could argue for KB-015 because of its first step. The ticket system giving this failure its own category, with no article in that category, supports `no_match` and makes it a candidate for a new article.
 
 The other two articles that mention the runtime are further away: KB-020 (a driver fails to load, `SQL1109N`) and KB-019 (out-of-memory on a long Oracle copy).
+
+### R07 and R11: two fixes found by the second ticket set
+
+The second ticket set was written without sight of these rules. Running the rules on it gave one wrong decision and exposed one latent weakness. Both are fixed here.
+
+| Rule | Ticket | What happened | Fix |
+| --- | --- | --- | --- |
+| R07 (KB-022) | INC-37025 | A 502 Bad Gateway from Central's announce call (`Send file and Announce`), which is KB-017. R07 fired on the 502 text alone and decided KB-022 | R07 now needs a `fetch` or `reference` step, and no Central, announce, landing or upload step |
+| R11 (KB-012) | INC-88871 | The message says "Found 0x NULL values" and then reports invalid values, which is KB-013. R11's expression accepted a count of zero; it did not fire only because the step names differed | The count must be one or more |
+
+After the fix INC-37025 matches no rule and goes to the models. R21 (KB-017) does not catch it either, because its step names differ from the sample's; that is the safe direction.
+
+These two tickets drove a rule change, so they no longer count as independent tests of R07 and R11.
 
 ### R21 and INC-65642: what the match does and does not say
 
@@ -298,6 +312,8 @@ Step names such as `create_table` and `Upload entity to Central` come from the s
 - R18 fires on each of the three wordings with a fetch step, and does not fire without the source-side signal.
 - R18 gives a hint with reason `category_mismatch` when a matching ticket carries `Integration runtime > Unavailable`, and decides when the category is `Source system > Unavailable`, the default, or absent.
 - R18 does not fire on INC-84115.
+- R07 fires on INC-61750, and does not fire on a 502 from a step chain that contains `Send file and Announce` or any Central upload step.
+- R11 fires on "Found 9349x NULL values" and does not fire on "Found 0x NULL values".
 - R06 decides INC-66838 (`Source system` category) and INC-86387 (no category).
 - A fixture that triggers both R17 and R18 yields `hint` with reason `conflict`.
 - R04 fires on INC-80239, on a `DB2` fixture with the "failed to load ... DLL" sentence and no code, and does not fire on `SQL1109N` without `DB2` or `IBM`.
