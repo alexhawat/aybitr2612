@@ -23,6 +23,7 @@ Builds the `TicketResult` from the trail. No model is used.
 - An article is an orchestration wrapper when its category starts with `Orchestration` and it has the `wrapper-error` tag. In the current snapshot that is KB-009 and KB-016, which matches the expected labels.
 - KB-010 also has the `wrapper-error` tag but is a transform failure with its own resolution branches, and the labels treat it as `matched`. Its result gets a note that the job run output must be read.
 - The test is on article data, so a new orchestration wrapper article needs no code change.
+- A KB-017 match on a "Wait for non-empty file" timeout carries a note that the article's third step decides between a Central outage and an empty export; see [03](03-rules.md).
 
 ## Output file
 

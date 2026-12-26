@@ -68,6 +68,20 @@ Otherwise the outcome is `hint`, carrying the top three options.
 - On Anthropic the outcome is always `hint`, with null probabilities.
 - A failed, refused or invalid call yields `error`; the ticket goes to the matcher with no hints. The SDK's default of two retries applies.
 
+## User reports: KB-026 as the test case
+
+Some tickets are user reports with no error message. INC-61993 (KB-026) is the sample: the yard volume in the data warehouse is lower than the terminal reports. No rule covers it, because the signal is the meaning of free text; see [03](03-rules.md).
+
+The classifier state includes the title and description for this reason. What it must get right is the direction and scope, not the words:
+
+| Report says | Expected |
+| --- | --- |
+| Volume or occupancy (TEU) lower than the terminal's, across yard blocks | KB-026 |
+| Volume higher than the terminal's | Not KB-026 |
+| Wrong in one yard block or one container size only | Not KB-026 |
+
+These three cases are in the held-out set. In the per-article form below, KB-026's question can ask the direction outright.
+
 ## Experiment: one yes/no question per article
 
 Not part of the design until measured. See [08](08-evaluation.md).
