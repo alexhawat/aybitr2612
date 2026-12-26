@@ -73,7 +73,7 @@ The other rules declare no areas. The samples show only four category values, so
 
 ## Rule table
 
-Checked by script against the 34 tickets and `eval/expected.json`: 29 tickets are decided by exactly one rule, all with the expected article; 5 match no rule; none match two. The 5 are the four tickets labelled `no_match` and INC-61993 (KB-026), which is left to the models on purpose.
+Checked by script against the 34 tickets and `eval/golden.json`: 29 tickets are decided by exactly one rule, all with the expected article; 5 match no rule; none match two. The 5 are the four tickets labelled `no_match` and INC-61993 (KB-026), which is left to the models on purpose.
 
 Four rules (R18, R22, R23, R24) match no sample ticket. They are written from the article text and are checked only for not firing on the 34 tickets.
 
@@ -308,4 +308,4 @@ Step names such as `create_table` and `Upload entity to Central` come from the s
 - R15 fires on `(<HASH>)` and on a hexadecimal value, and does not fire on INC-85642's two-part readable key.
 - Two rules pointing at different articles yield `hint` with reason `conflict`.
 - A changed `last_updated` yields `hint` with reason `article_changed`.
-- Against `eval/expected.json`: no rule decides a ticket whose expected article differs or whose status is `no_match`, and exactly 29 tickets are decided. This test fails the build.
+- Against `eval/golden.json`: no rule decides a ticket whose expected article differs or whose status is `no_match`, and exactly 29 tickets are decided. This test fails the build.

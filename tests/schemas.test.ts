@@ -64,11 +64,23 @@ describe('repository data', () => {
     expect(tickets).toHaveLength(34);
   });
 
-  it('accepts all 34 expected labels', () => {
-    const labels = ExpectedLabelsSchema.parse(readJson('eval/expected.json'));
+  it('accepts the golden set: 34 reviewed labels', () => {
+    const labels = ExpectedLabelsSchema.parse(readJson('eval/golden.json'));
     expect(labels).toHaveLength(34);
     const count = (status: string) => labels.filter((l) => l.expected_status === status).length;
-    expect([count('matched'), count('needs_child_error'), count('no_match')]).toEqual([26, 4, 4]);
+    expect([count('matched'), count('needs_child_error'), count('no_match')]).toEqual([27, 3, 4]);
+    expect(labels.every((l) => l.reviewed_by && l.reviewed_at)).toBe(true);
+  });
+
+  it('has one golden label per sample ticket, in the same order', () => {
+    const labels = ExpectedLabelsSchema.parse(readJson('eval/golden.json'));
+    const tickets = RawTicketSchema.array().parse(readJson('data/tickets.json'));
+    const ids = tickets.map((t) => /^Ticket (\S+)/.exec(t.ticket_info)?.[1]);
+    expect(labels.map((l) => l.ticket_id)).toEqual(ids);
+  });
+
+  it('still accepts the unreviewed proposal', () => {
+    expect(ExpectedLabelsSchema.parse(readJson('eval/expected.json'))).toHaveLength(34);
   });
 
   it('accepts the thresholds file', () => {

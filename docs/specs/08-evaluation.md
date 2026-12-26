@@ -6,28 +6,43 @@ How the workflow is scored, and how its thresholds are set without fooling ourse
 
 | Set | File | Size | Used for |
 | --- | --- | --- | --- |
-| Dev | `eval/expected.json` | The 34 sample tickets | Writing rules, tuning thresholds |
+| Dev (golden set) | `eval/golden.json` | The 34 sample tickets, labels reviewed | Writing rules, tuning thresholds |
 | Held-out | `eval/synthetic.json` | About 64 tickets | Reporting only |
 
-### Labels
+### Labels: the golden set
 
-`eval/expected.json` has one entry per ticket; `eval/expected.md` is the same as a table.
+`eval/golden.json` has one reviewed label per ticket; `eval/golden.md` is the same as a table. It is the only file the tool is scored against.
 
 ```json
 {
-  "ticket_id": "INC-29772",
+  "ticket_id": "INC-38140",
   "expected_status": "matched",
-  "expected_article_ids": ["KB-011"],
-  "confidence": "high",
+  "expected_article_ids": ["KB-016"],
   "evidence": "...",
-  "notes": "..."
+  "notes": "...",
+  "reviewed_by": "Alex",
+  "reviewed_at": "2026-12-26T17:10:30.324535Z",
+  "changed_in_review": true,
+  "proposed_status": "needs_child_error",
+  "proposed_article_ids": ["KB-016"]
 }
 ```
 
-- `expected_status` is `matched`, `needs_child_error` or `no_match`. The current set has 26, 4 and 4.
+- `expected_status` is `matched`, `needs_child_error` or `no_match`. The golden set has 27, 3 and 4.
 - `expected_article_ids` is a list. It is empty for `no_match`. A result is correct when its article is in the list.
 - `notes` holds the rationale, which matters most for `no_match` and look-alike tickets.
-- The labels are proposed and not yet confirmed by a person. The `hitl/` files define the review; confirmed labels carry `reviewed_by` and `reviewed_at`. The evaluation reports whether it ran on reviewed labels.
+- `reviewed_by` and `reviewed_at` come from the review. `evidence` is carried over from the proposal.
+
+How it was made:
+
+| File | Role |
+| --- | --- |
+| `eval/expected.json` | The labels as first proposed, before review. Kept for reference; not used for scoring |
+| `hitl/aybi-hitl-workflow.json`, `hitl/aybi-hitl-source.json` | The review workflow and its items |
+| `hitl/aybi-ground-truth-review.raw.jsonl` | The raw review: one answer per ticket, all 34 answered, none flagged |
+| `eval/golden.json` | The review answers in label format |
+
+The review confirmed 33 of the 34 proposed labels. One changed: INC-38140 (KB-016) went from `needs_child_error` to `matched`.
 
 ### Held-out set
 
@@ -35,7 +50,7 @@ Written by hand in the sample ticket format, and never used for tuning or for wr
 
 - Two reworded tickets for each of the 27 articles, with different entity names, environments and wrapper chains from the samples.
 - About ten near-miss tickets with no article: errors that share words with an article but have a different root cause.
-- Each synthetic ticket has a label in the same format as `eval/expected.json`.
+- Each synthetic ticket has a label in the same format as `eval/golden.json`.
 
 ## Metrics
 

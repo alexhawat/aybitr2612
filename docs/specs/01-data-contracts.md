@@ -28,7 +28,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | `error_signatures` | string[] | Descriptive labels, not literal error text; may be empty |
 | `root_cause` | string | |
 | `resolution_steps` | string[] | Copied into results unchanged |
-| `tags` | string[] | `wrapper-error`, with an `Orchestration` category, drives the `needs_child_error` status |
+| `tags` | string[] | Kept as written; not used to decide a status |
 
 ## ParsedTicket
 
@@ -105,7 +105,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | Field | Type | Present | Notes |
 | --- | --- | --- | --- |
 | `ticketId` | string | Always | |
-| `status` | `matched`, `needs_child_error`, `no_match` or `failed` | Always | The first three are the names used in `eval/expected.json`; see [06](06-render-and-output.md) |
+| `status` | `matched`, `needs_child_error`, `no_match` or `failed` | Always | The first three are the names used in `eval/golden.json`; see [06](06-render-and-output.md) |
 | `summary` | string | Always | What failed, in one sentence |
 | `articleId`, `articleTitle` | string | Matched statuses | |
 | `resolutionSteps` | string[] | Matched statuses | Copied from the article |
@@ -125,7 +125,7 @@ Confirmed against `data/kb-articles.json` (27 articles, all with the same fields
 | Contract | Schema | Notes |
 | --- | --- | --- |
 | Results file | `RunOutputSchema` | Layout in [06](06-render-and-output.md) |
-| `eval/expected.json` | `ExpectedLabelsSchema` | `expected_article_ids` is empty exactly when the status is `no_match` |
+| `eval/golden.json` | `ExpectedLabelsSchema` | `expected_article_ids` is empty exactly when the status is `no_match` |
 | `eval/thresholds.json` | `ThresholdsFileSchema` | A default set, with optional overrides per provider |
 
 The matcher's schema is built at run time by `makeMatcherOutputSchema(articleIds)`, so the model can only name fetched articles.
