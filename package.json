@@ -13,7 +13,8 @@
     "dev": "mastra dev",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "kb:serve": "tsx src/cli/kb-server.ts"
+    "kb:serve": "tsx src/cli/kb-server.ts",
+    "smoke:claude": "tsx scripts/smoke-claude.ts"
   },
   "dependencies": {
     "@mastra/core": "^1.91.0",

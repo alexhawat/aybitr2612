@@ -55,6 +55,10 @@ All fields are present. [02](02-load-and-parse.md) defines extraction and fallba
 
 `provider` is `openai`, `anthropic` or `typesafe`. `modelId` and `reason` are nonblank strings when present. `top` contains one to three distinct `{ articleId, probability }` options in rank order. IDs come from the loaded set plus `none`. Probabilities lie in [0, 1]. A choice-only response supplies one hint with null probability. See [04](04-classifier.md) for validation and voting.
 
+## Judge response
+
+The agent returns exactly `{ explains: boolean, reason: string }` with a nonblank reason. [05](05-matcher-verify-judge.md#structured-responses) validates it before the workflow creates a verdict. The workflow supplies article identity and handles unavailable checks.
+
 ## MatcherOutput
 
 Build the schema from the loaded article IDs at run time.

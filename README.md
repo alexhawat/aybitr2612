@@ -29,6 +29,10 @@ The first GET returns 27 articles. POST returns 201 and the next GET includes [K
 
 Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Once inference is wired, use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
 
+## Live Claude smoke tests
+
+With `ANTHROPIC_API_KEY` exported in the shell, run `npm run smoke:claude`. This makes four billable requests using synthetic data, one each for Sonnet 5.6 and Opus 5.6 as matcher and judge. The [checks](docs/specs/07-cli-and-config.md#live-claude-checks) exercise the agents directly and report each pair separately. The default `npm test` mocks the provider.
+
 ## Reviewer quick start
 
 These steps apply once the end-to-end resolver lands. Default chat model IDs are pending one-key smoke tests. Start in a fresh clone.

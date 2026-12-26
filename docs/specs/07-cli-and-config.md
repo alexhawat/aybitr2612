@@ -104,6 +104,17 @@ Apply the [data handling policy](../ARCHITECTURE.md#data-handling) to both comma
 
 A completed batch writes its results even if every ticket failed. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
 
+## Live Claude checks
+
+Run `npm run smoke:claude` with an exported `ANTHROPIC_API_KEY`. This explicit, billable check stays outside the offline suite and evaluation totals. It exercises the [agent calls](05-matcher-verify-judge.md#structured-responses) directly with synthetic data so a disabled judge, an earlier decision or a pending registry entry cannot skip a case.
+
+| Model | Matcher | Judge |
+| --- | --- | --- |
+| `anthropic/claude-sonnet-5-6` | TEST-1 with a literal ticket quote | Independently accept the matching root cause |
+| `anthropic/claude-opus-5-6` | TEST-1 with a literal ticket quote | Independently accept the matching root cause |
+
+Require the requested provider model ID in the response, normal completion and successful role-specific Zod validation. Check each pair once without retries or repair. A missing key fails before any request. Otherwise report each result independently, continue after failures and exit nonzero if any case fails. Record SDK version, model, role and live result before enabling that pair in the supported registry. Mocked routing alone cannot qualify a pair. Repeat after model, adapter or schema changes.
+
 ## Required tests
 
 - Check model precedence for both commands and direct inference. Test one-provider and cross-provider pairs, identical roles, disabled roles, hidden environment overrides, invalid IDs, unsupported structured output and a missing key in the last matrix entry. Invalid plans make no calls.

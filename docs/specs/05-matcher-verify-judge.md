@@ -2,6 +2,19 @@
 
 When tier 3 is enabled, the matcher receives every ticket still open, including all valid tickets in a tier-3-only run. [01](01-data-contracts.md) defines the contracts, [06](06-render-and-output.md) renders the terminal status, and [07](07-cli-and-config.md) sets provider selection, timeouts and retry limits.
 
+## Structured responses
+
+For inference, evaluation, repairs and audits, use the [shared Mastra agent call](../../src/mastra/agents/structured.ts) for every matcher or judge attempt. Pass `structuredOutput: { schema, jsonPromptInjection: false, errorStrategy: 'strict' }` explicitly to `Agent.generate`. Request native JSON schema output even when automatic capability detection misses a model. Never fall back to prompt-only JSON, a second formatting model, text extraction or a default answer.
+
+Use [Zod schemas](../../src/lib/schemas.ts) at both boundaries. The provider schema specifies required fields, types and allowed IDs. After a normal completion, parse `result.object` with the full local validator before reading any field. Reject unknown keys, missing fields, wrong types and blank required strings without coercion.
+
+| Role | Provider schema | Local validation |
+| --- | --- | --- |
+| Matcher | `makeMatcherRequestSchema(ids)` | `makeMatcherOutputSchema(ids).parse` checks the same loaded IDs, confidence bounds, candidate limit and answer order before evidence verification. |
+| Judge | `JudgeRequestSchema` | `JudgeResponseSchema.parse` checks the boolean and nonblank reason before attaching the candidate ID locally. |
+
+A schema failure consumes the matcher's shared repair opportunity when available. An invalid judge response is unavailable for that candidate. Apply [07](07-cli-and-config.md#request-limits-and-data-handling) to transport failures. Never count a refusal, truncated output or validation failure as a negative verdict.
+
 ## Matcher
 
 Resolve the two chat roles independently under [07](07-cli-and-config.md#chat-model-selection). Use the same selected model for all retries and repairs of a role. Keep matcher and judge requests separate even when they share a model ID.
@@ -53,6 +66,8 @@ Record one verdict per attempted candidate. Map true to `accepted`, false to `re
 Successful judged results credit `matcher+judge`. Use the accepted candidate's verified span and reasoning. Only an explicit rejection on a successful `no_match` may supply `nearest`. A failure retains the trail without crediting a decider.
 
 ## Required tests
+
+- Inspect the outbound native schema for both roles and run the [live Claude checks](07-cli-and-config.md#live-claude-checks) before enabling a model for a role. Test malformed output, unexpected keys, numeric strings, string booleans and whitespace-only reasons. Assert invalid output cannot bypass validation on repair.
 
 - Replay identical matcher outputs under all policies. Check clean and uncertain answers, disagreement, `none` with and without candidates, invalid top evidence with a surviving alternative and exhausted repair. With judging off assert no verdicts, promotions or nearest article. Even `always` skips an empty list.
 - Stub matcher outputs for every verification route and reason, including exact threshold equality, `none` with and without alternatives, a differing runner-up only, contradictory votes and a `none` vote against an article. Check that withheld information never appears in the judge request.
