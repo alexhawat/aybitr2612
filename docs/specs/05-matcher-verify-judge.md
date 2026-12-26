@@ -8,7 +8,7 @@ A Mastra agent on an Anthropic or OpenAI chat model, called with structured outp
 
 ### Input
 
-- The parsed ticket, including `rawText`.
+- The parsed ticket, including `rawText` and the category, marked as the default best guess when it is one.
 - All fetched articles: ID, title, category, symptoms, root cause. Resolution steps are left out; the matcher does not need them.
 - Hints from tiers 1 and 2, labelled as hints that may be wrong.
 
@@ -26,6 +26,7 @@ With this few articles everything fits in one prompt, so there is no retrieval s
 - Still list the closest candidates when answering `none`, so they can be checked.
 - A wrapper message with no underlying error matches the wrapper article, not a guess at the hidden cause.
 - Do not write resolution steps.
+- An informative ticket category is evidence about the failing component. The default category is not evidence.
 
 ### Model settings
 

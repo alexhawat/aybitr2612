@@ -30,11 +30,13 @@ const parsedTicket = {
   end: null,
   durationSeconds: 9211,
   category: null,
+  categoryArea: null,
+  categoryRule: null,
   description: null,
   targetChain: ['Raw Vault Load Frequent', 'create_table'],
   innermostError: 'FUNCTION ERROR: Input text cannot be formatted to date',
   rawText: 'Ticket INC-1\n...',
-  flags: { emptyError: false, wrapperOnly: false, truncated: false, hasDescription: false },
+  flags: { emptyError: false, wrapperOnly: false, truncated: false, hasDescription: false, defaultCategory: true },
 };
 
 const matched = {
@@ -232,6 +234,14 @@ describe('TicketResult', () => {
     const result = { ...matched, status: 'needs_child_error', articleId: 'KB-009' };
     expect(TicketResultSchema.safeParse(result).success).toBe(false);
     expect(TicketResultSchema.safeParse({ ...result, action: 'Open the child run.' }).success).toBe(true);
+  });
+
+  it('accepts a no_match result with the nearest rejected article', () => {
+    const result = {
+      ticketId: 'INC-84115', status: 'no_match', summary: 'The self-hosted integration runtime is offline.', decidedBy: 'matcher+judge', action: 'Escalate to an engineer.', flags, trail: {},
+      nearest: { articleId: 'KB-015', articleTitle: 'Cannot reach the on-premises source database', rejectedBecause: 'The runtime itself is down, not the network path to the source.' },
+    };
+    expect(TicketResultSchema.safeParse(result).success).toBe(true);
   });
 
   it('accepts a no_match result', () => {

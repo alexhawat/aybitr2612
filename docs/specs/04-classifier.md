@@ -24,7 +24,7 @@ One `classifier.decide({ state, questions })` per ticket, inside a normal workfl
 
 ### State
 
-The parsed ticket fields a reader would use, and nothing else. `description` matters: INC-61993 has no error message and is matched on its description alone.
+The parsed ticket fields a reader would use, and nothing else. `description` matters: INC-61993 has no error message and is matched on its description alone. `category` is sent only when it is informative; the default best guess is sent as null so it cannot mislead.
 
 ```json
 {
@@ -35,6 +35,7 @@ The parsed ticket fields a reader would use, and nothing else. `description` mat
   "targetChain": ["..."],
   "innermostError": "...",
   "description": null,
+  "category": null,
   "emptyError": false,
   "wrapperOnly": false,
   "truncated": false

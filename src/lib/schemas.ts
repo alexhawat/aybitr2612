@@ -50,6 +50,8 @@ export const TicketFlagsSchema = z.object({
   /** The message appears cut off. A weak hint only. */
   truncated: z.boolean(),
   hasDescription: z.boolean(),
+  /** The category is absent or the ticket system's default best guess. */
+  defaultCategory: z.boolean(),
 });
 export type TicketFlags = z.infer<typeof TicketFlagsSchema>;
 
@@ -61,8 +63,12 @@ export const ParsedTicketSchema = z.object({
   start: z.string().nullable(),
   end: z.string().nullable(),
   durationSeconds: z.number().nonnegative().nullable(),
-  /** Weak hint only. */
+  /** The category line as written. Never one of a rule's two signals. */
   category: z.string().nullable(),
+  /** The part before " > ", for example "Source system". */
+  categoryArea: z.string().nullable(),
+  /** The ticket system's own rule name, for example "ir_offline". */
+  categoryRule: z.string().nullable(),
   description: z.string().nullable(),
   /** Step names from the wrapper prefixes, outermost first. */
   targetChain: z.array(z.string()),
@@ -82,6 +88,7 @@ export const RuleHintReasonSchema = z.enum([
   'article_changed',
   'article_missing',
   'conflict',
+  'category_mismatch',
   'rules_disabled',
 ]);
 
@@ -301,6 +308,8 @@ export const TicketResultSchema = z.discriminatedUnion('status', [
     status: z.literal('no_match'),
     decidedBy: DeciderSchema,
     action: z.string(),
+    /** The closest article and why it was rejected, when there is one. */
+    nearest: z.object({ articleId: z.string(), articleTitle: z.string(), rejectedBecause: z.string() }).optional(),
   }),
   z.object({
     ...resultBase,

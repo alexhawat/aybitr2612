@@ -25,6 +25,28 @@ Builds the `TicketResult` from the trail. No model is used.
 - The test is on article data, so a new orchestration wrapper article needs no code change.
 - A KB-017 match on a "Wait for non-empty file" timeout carries a note that the article's third step decides between a Central outage and an empty export; see [03](03-rules.md).
 
+## The nearest article on a `no_match`
+
+A `no_match` result still helps the engineer when it names the closest article and why it does not apply. `nearest` is filled from the first candidate the judge rejected, with the judge's reason.
+
+Example, INC-84115:
+
+```json
+{
+  "ticketId": "INC-84115",
+  "status": "no_match",
+  "summary": "The self-hosted integration runtime is offline.",
+  "nearest": {
+    "articleId": "KB-015",
+    "articleTitle": "Cannot reach the on-premises source database (network-related error)",
+    "rejectedBecause": "KB-015 is a lost network path from the runtime to the terminal. Here the runtime itself is offline, which is fixable on our side."
+  },
+  "action": "Escalate to an engineer; candidate for a new knowledge base article."
+}
+```
+
+The nearest article's resolution steps are not copied into the result, so a rejected article is never presented as the fix.
+
 ## Output file
 
 Written to `out/results.json`, or the path given with `--out`.
@@ -76,3 +98,4 @@ With `--audit`, an extra section lists every ticket where the matcher disagrees 
 - KB-009 and KB-016 yield `needs_child_error`; KB-010 yields `matched`.
 - Result order equals input order under concurrency.
 - Summary counts equal the counts in `results`.
+- A `no_match` result with a rejected candidate carries `nearest` and no resolution steps.
