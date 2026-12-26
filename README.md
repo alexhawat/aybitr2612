@@ -51,16 +51,16 @@ Use [model overrides](docs/specs/07-cli-and-config.md#chat-model-selection) to p
 ```sh
 npm run resolve -- data/tickets.json --tiers 3 --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
 npm run eval -- --tiers 3 --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
-npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,openai/gpt-6.3-astra,anthropic/claude-sonnet-5-5
-npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5
+npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,openai/gpt-6.3-astra,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
+npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need both keys. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks.
+These examples need both keys. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. The pinned Mastra type declarations do not list Sonnet 5.6 or Opus 5.6. Verify both IDs with the provider adapter before enabling them in the supported model registry.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |
 | Low-cost matcher or judge | GPT-6 Luna | Claude Haiku 5.5 | Establish cost and latency for reading the catalogue or checking a single cause. |
-| Stronger matcher or judge | GPT-6.3 Astra | Claude Sonnet 5.5 | Measure whether close calls and false matches improve enough to justify the extra cost. |
+| Stronger matcher or judge | GPT-6.3 Astra | Claude Sonnet 5.6 and Opus 5.6 | Measure whether close calls and false matches improve enough to justify the extra cost. |
 
 Screen matchers with judging off. Pin the best candidate and compare inexpensive judges first. Test stronger judges on the same dev set if costly false matches remain. Confirm the preferred pair with conditional judging and the intended tier plan before freezing the final configuration.
 

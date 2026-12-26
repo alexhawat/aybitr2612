@@ -96,15 +96,15 @@ Run `npm run eval -- --compare models` with the [model flags](07-cli-and-config.
 | Which judge helps a fixed matcher? | `--matcher-model` with `--judge-models` | Use `--judge always` for maximum eligible coverage or `auto` for expected operating cost. |
 | Which combination should we deploy? | Both lists, judging enabled | Run every matcher × judge pair, including same-provider pairs. |
 
-For example, this compares four combinations with the same conditional judge policy.
+For example, this compares six combinations (three matchers × two judges) with the same conditional judge policy.
 
 ```sh
 npm run eval -- --compare models --judge auto \
-  --matcher-models openai/gpt-6.3-astra,anthropic/claude-sonnet-5-5 \
+  --matcher-models openai/gpt-6.3-astra,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6 \
   --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5
 ```
 
-Resolve each omitted active list to one model using [07](07-cli-and-config.md). Hold the judge fixed when varying only matchers. If no judge was specified, resolve it once against the first matcher and retain it across the experiment. Keep list order, matcher outermost. Before the first request, print the expanded pairs, policy, ticket count and maximum logical calls. Two matchers and two judges mean four runs, with no automatic extra baseline. Run matcher-only separately for an unjudged baseline.
+Resolve each omitted active list to one model using [07](07-cli-and-config.md). Hold the judge fixed when varying only matchers. If no judge was specified, resolve it once against the first matcher and retain it across the experiment. Keep list order, matcher outermost. Before the first request, print the expanded pairs, policy, ticket count and maximum logical calls. Each pair runs once, with no automatic extra baseline. Run matcher-only separately for an unjudged baseline.
 
 **Controls.** Run each configuration independently on identical inputs. Keep prompt versions, schemas, repair budget, concurrency, timeout, pricing version and judge policy fixed. Use the same default matcher confidence threshold for every arm of this comparison, bypassing tuned overrides. Log effective generation settings, including reasoning effort, model revisions when available, cache usage and run order. Record any unavoidable provider differences. Disable application-level reuse across live runs. Record each run separately and never update thresholds. A normal single-model evaluation still uses its own configured thresholds.
 
