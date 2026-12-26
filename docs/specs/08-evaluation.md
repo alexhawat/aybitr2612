@@ -1,105 +1,74 @@
 # 08 Evaluation
 
-How the workflow is scored, and how its thresholds are set without fooling ourselves.
+Score the registered Mastra workflow with `runEvals` and a deterministic code scorer. Keep labels and reviewer notes out of the workflow input. Only a separate qualitative review may assess prose.
 
-## Data sets
+## Datasets and independence
 
-| Set | File | Size | Used for |
+| Set | Ticket file | Scoring labels | Use |
 | --- | --- | --- | --- |
-| Dev (golden set) | `eval/golden.json` | The 34 sample tickets, labels reviewed | Writing rules, tuning thresholds |
-| Held-out | `eval/synthetic.json` | About 64 tickets | Reporting only |
+| `dev` (default) | `data/tickets.json` | [eval/golden.json](../../eval/golden.json) | 34 reviewed examples for development, comparisons and tuning |
+| `challenge` | `data/tickets-set2.json` | `eval/golden-set2.json` after review | 50 regression cases. Some already influenced rules |
+| `heldout` | `data/tickets-heldout.json` | `eval/golden-heldout.json` | Fresh, independently reviewed final test, pending creation |
 
-### Labels: the golden set
+The [original review](../../hitl/aybi-ground-truth-review.raw.jsonl) is the provenance for dev. [Set 2 proposals](../../eval/golden-set2-proposed.json) are for review only. Never substitute them for approved labels. Require `reviewed_by` and `reviewed_at` on each scored label. If either file or approval is missing, name the affected set and stop before scoring. `all` requires all three sets. Always report each separately.
 
-`eval/golden.json` has one reviewed label per ticket; `eval/golden.md` is the same as a table. It is the only file the tool is scored against.
+For the fresh holdout, target two independently written cases per article plus about ten unknown causes, including near-misses. Vary wording, entities, steps and environments. Check for overlap with development and challenge cases, review the labels independently, then freeze the input, labels and KB snapshot by content hash before running the final design. Do not select rules, prompts, models or thresholds using holdout results. If those results inform a change, retire that set to regression use and obtain a new final test.
 
-```json
-{
-  "ticket_id": "INC-38140",
-  "expected_status": "matched",
-  "expected_article_ids": ["KB-016"],
-  "evidence": "...",
-  "notes": "...",
-  "reviewed_by": "Alex",
-  "reviewed_at": "2026-12-26T17:10:30.324535Z",
-  "changed_in_review": true,
-  "proposed_status": "needs_child_error",
-  "proposed_article_ids": ["KB-016"]
-}
+Validate the [01](01-data-contracts.md) contracts and require nonempty evaluation sets, unique ticket IDs and a one-to-one join of inputs, labels and results by ticket ID. Reject extra, missing or duplicate rows and unknown article IDs. Preserve input order for reporting. Each label has a nonblank `ticket_id`, an `expected_status` of `matched`, `needs_child_error` or `no_match`, and an `expected_article_ids` list of unique loaded IDs. The list is empty exactly for `no_match`. Keep `evidence`, `notes` and review history for people. Never score proposal fields.
+
+## Scoring
+
+```text
+if result.status != label.expected_status: return false
+if result.status == "no_match": return result.articleId is absent
+return result.articleId in label.expected_article_ids
 ```
 
-- `expected_status` is `matched`, `needs_child_error` or `no_match`. The golden set has 27, 3 and 4.
-- `expected_article_ids` is a list. It is empty for `no_match`. A result is correct when its article is in the list.
-- `notes` holds the rationale, which matters most for `no_match` and look-alike tickets.
-- `reviewed_by` and `reviewed_at` come from the review. `evidence` is carried over from the proposal.
+Only `matched` and `needs_child_error` select an article. Ignore `nearest`. A wrong wrapper status with a correct ID loses exact credit but keeps article credit. A `failed` result is always incorrect. Report numerator and denominator for every rate, using N/A when the denominator is zero.
 
-How it was made:
-
-| File | Role |
-| --- | --- |
-| `eval/expected.json` | The labels as first proposed, before review. Kept for reference; not used for scoring |
-| `hitl/aybi-hitl-workflow.json`, `hitl/aybi-hitl-source.json` | The review workflow and its items |
-| `hitl/aybi-ground-truth-review.raw.jsonl` | The raw review: one answer per ticket, all 34 answered, none flagged |
-| `eval/golden.json` | The review answers in label format |
-
-The review confirmed 33 of the 34 proposed labels. One changed: INC-38140 (KB-016) went from `needs_child_error` to `matched`.
-
-### Held-out set
-
-Written by hand in the sample ticket format, and never used for tuning or for writing rules.
-
-- Two reworded tickets for each of the 27 articles, with different entity names, environments and wrapper chains from the samples.
-- About ten near-miss tickets with no article: errors that share words with an article but have a different root cause.
-- Each synthetic ticket has a label in the same format as `eval/golden.json`.
-
-## Metrics
-
-| Metric | Definition | Why |
+| Metric | Numerator | Denominator |
 | --- | --- | --- |
-| Exact match | Status equals `expected_status` and the article is in `expected_article_ids` | Headline number |
-| Article match | The article is right, whatever the status | Separates matching from the wrapper judgment |
-| False-match rate | Share of tickets given a wrong article | The costly error |
-| "No match" recall | Share of `no_match` tickets reported as `no_match` | Judgment on unknown failures |
-| Missed-match rate | Share of article tickets reported as `no_match` | The cheaper error |
-| Share per tier | Tickets decided by rule, classifier, matcher, matcher and judge | Shows what each tier contributes |
-| Per-tier accuracy | Exact match among tickets each tier decided | Finds the weak tier |
-| Cost and latency | Model calls, tokens and seconds per ticket | Trade-off discussion |
+| Exact match | Correct by the scorer above | All tickets |
+| Article accuracy | Selected an acceptable ID | Labels expecting an article |
+| False-match rate | Selected an ID outside the acceptable list, including any selection on an unknown | All tickets |
+| Missed-match rate | Returned `no_match` on an article-bearing label | Labels expecting an article |
+| No-match recall | Correct `no_match` results | Labels expecting no match |
+| Failure rate | `failed` results | All tickets |
+| Decider share | Results credited to the decider | All tickets |
+| Decider accuracy | Exact matches credited to the decider | Results credited to that decider |
 
-All metrics are reported for the dev set and the held-out set separately. The held-out numbers are the ones quoted in the design document.
+Record the source revision, file hashes for tickets, labels, KB and thresholds, prompt versions, resolved models, modes and concurrency with each report. Include [06](06-render-and-output.md) usage and latency per ticket. Put detailed comparison tables and per-error explanations in an evaluation appendix. The design document needs only headline results, limitations and tradeoffs. Label development results clearly when a final score is unavailable.
 
-## Threshold tuning
+## Thresholds
 
-Thresholds: `classifier.minProbability`, `classifier.minGap`, `matcher.minConfidence`. Stored per provider in `eval/thresholds.json`.
+Read [eval/thresholds.json](../../eval/thresholds.json). For each active stage independently, use the unique `overrides` entry matching `{stage, provider, modelId}`, otherwise `default[stage]`. Use the actual model ID within the named provider. The default must supply both classifier and matcher blocks. Each entry in the `overrides` array has `stage`, `provider`, `modelId` and `values`. Its `values` contains only that stage's complete threshold block, either `{minProbability, minGap}` for classifier or `{minConfidence}` for matcher. Require finite values in [0, 1]. Reject duplicate keys or invalid values. Treat the existing empty `providers` object as an empty `overrides` array. Remove the legacy field on the first successful write. Reject nonempty legacy maps that lack model identity.
 
-- `npm run eval -- --tune` sweeps each threshold on the dev set.
-- Selection rule: the lowest thresholds with zero false matches on the dev set, then one step stricter as a margin.
-- Thresholds are not transferable between providers.
-- The held-out set is never used for tuning.
+### Dev-only selection
 
-Until tuning has run, the defaults are strict: `minProbability` 0.90, `minGap` 0.50, `minConfidence` 0.80.
+`npm run eval -- --tune` fixes rules to `off` so all tickets reach the model path. With ordinary rules only one positive dev example reaches that path. Freeze the KB, prompts, providers and models for the sweep.
+
+1. Form the Cartesian product of `classifier.minProbability` in {0.70, 0.80, 0.90, 0.95}, `classifier.minGap` in {0.30, 0.50, 0.80} and `matcher.minConfidence` in {0.70, 0.80, 0.90}. Include the current configuration as a baseline. Hold the classifier block fixed when disabled or hint-only. Reuse recorded responses only for identical request inputs and settings within the sweep.
+2. Require zero false matches, zero failed rows and at least 90% article accuracy on dev (27 of 30 positives). These proposed gates apply only to threshold selection. Exclude configurations with unavailable model stages needed for tuning.
+3. Maximize exact matches, then minimize primary logical model calls that the configuration would require without cross-configuration reuse. Break remaining ties by higher minimum probability, higher gap, then higher matcher confidence. Apply no untested margin.
+4. Recheck the winner with normal rule decisions on dev under the same gates. The recheck is for workflow validation only. If no candidate qualifies or the recheck fails, leave the file unchanged and report why. Otherwise atomically update only the tuned stage/model overrides and retain all others.
 
 ## Comparisons
 
-Each is one command and one table in the design document.
+Use `npm run eval -- --compare <name>` on dev. Hold unrelated settings fixed, log each arm and keep comparison results out of the threshold file. Experiment settings take precedence over environment defaults. [07](07-cli-and-config.md) disallows conflicting explicit flags.
 
-| Name | Compares | Question answered |
-| --- | --- | --- |
-| `tiers` | Rules on and off, tier 2 on and off | What does each tier add in accuracy, cost and latency |
-| `providers` | OpenAI, TypeSafe and Anthropic as classifier | Does the provider matter |
-| `question` | One choice question against one yes/no question per article | Is the per-article form better; adopt only if so |
-| `judge` | LLM judge against decision-model judge | Can the judge be a cheaper yes/no call |
-| `audit` | Matcher against rule and classifier decisions | Do the early tiers ever disagree with the LLM |
+| Name | Controlled settings and comparison |
+| --- | --- |
+| `tiers` | Cross `--rules decide\|hint\|off` with `--tier2 auto\|off`. For off/off, also score the raw matcher answer before judge intervention |
+| `providers` | Fix rules off. Compare available OpenAI and Anthropic classifiers with the same chat models. Include TypeSafe only on explicit `--tier2 typesafe` opt-in. Require at least two available classifiers |
+| `audit` | Use the configured workflow with independent comparisons from [06](06-render-and-output.md). Report disagreements over completed comparisons, errors separately, and check both answers against labels |
 
-## Mechanics
+For raw matcher comparisons score the first schema-valid answer before verification or judging, mapping `none` to no selection. Report acceptable-ID or correct-abstention counts over all tickets, counting missing answers as incorrect. Compare the raw answer to the final workflow selection using this same status-independent measure. Count processing failures as incorrect, even for unknown causes. Do not assign wrapper status to raw answers. Report full workflow scores alongside them. For audit comparisons use the evidence-checked answer defined in [06](06-render-and-output.md#measurements-and-audit) and report the same measure on completed pairs. Disagreement alone does not establish an error.
 
-- Scoring uses Mastra's `runEvals` with the workflow taken from the `Mastra` instance and a code scorer for exact match.
-- An LLM scorer is used only for the quality of `summary` and `reasoning`, never for correctness.
-- The rule safety test in [03](03-rules.md) runs in `npm test`, not only in the evaluation.
+Defer two experiments until the single-key workflow runs. Compare one choice with one boolean question per article only after defining how to handle multiple positive answers. A decision-model judge needs a supported provider, calibrated threshold and rejection-reason policy. Neither experiment is a current CLI option.
 
-## Acceptance targets
+## Required tests
 
-Proposed, to be confirmed once real numbers exist:
-
-- No false match on the dev set.
-- False-match rate on the held-out set reported honestly, with each case explained.
-- Every result that is wrong on either set has a written cause in the design document.
+- Replay reviewed dev labels as predictions for 34/34 exact. All abstentions score 4/34 and all failures 0/34. Neither qualifies for tuning. Test a rejected nearest article, a second acceptable ID, a wrong wrapper status with the right ID, a wrong selection on an unknown, and empty metric slices.
+- Reject missing, unreviewed, duplicate, extra and unknown IDs as applicable. Join shuffled labels correctly. Never silently substitute dev for another set. Never send labels to models.
+- Check stage-specific lookup with mixed providers and two models on one provider. Check equal scores, a failed recheck, no feasible grid point, disabled stages, unchanged unrelated overrides and atomic write failure.
+- Use conflicting rule and model fixtures to prove that off/off receives no hints, raw and judged metrics can differ, and audit errors cannot change the primary score. Keep the [rule regression test](03-rules.md) in the offline unit suite.

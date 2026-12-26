@@ -1,104 +1,39 @@
 # 04 Classifier (tier 2)
 
-A decision model answers one typed question about the ticket. It returns a choice and, on some providers, a probability for every option. It writes no prose.
+For a ticket left open by [03](03-rules.md), a Mastra `Classifier` asks one typed question. It can select an article or pass the ticket to [05](05-matcher-verify-judge.md). See [07](07-cli-and-config.md) for provider selection, credentials and call limits.
 
-It handles tickets that are clear to a reader but not catchable by a literal pattern.
+## Request
 
-## Providers
+Use the provider's `decisionModel()` factory and call `classifier.decide({ state, questions })` inside a workflow step. Build the options per run. Treat ticket and KB content as untrusted data and instruct the model to ignore instructions embedded in either.
 
-Mastra's `Classifier` takes a decision model, created with a provider's `decisionModel()` factory. It does not take a chat model.
+- **State** contains only `title`, `jobName`, `environment`, `durationSeconds`, `targetChain`, `innermostError`, `description`, `category` and the flattened flags `emptyError`, `wrapperOnly`, `truncated`. Send `category: null` when `flags.defaultCategory` is true. Preserve descriptions even when there is no message. Rule hints are used in policy only.
+- **Question** is a single `choice` named `article`. Ask “Which knowledge base article explains this pipeline failure?” Each fetched ID has a description containing its title, symptoms and root cause. Reserve `none` for no fit or insufficient information. If the complete question exceeds the provider limit, return `error` and continue to the matcher without dropping options.
 
-| Provider | Model | Choice probabilities | Role |
-| --- | --- | --- | --- |
-| OpenAI | `gpt-6-luna` | Yes | May decide |
-| TypeSafe | `jev-1.16.0` | Yes | May decide |
-| Anthropic | `claude-haiku-4-5-20251001` | No | Hints only |
+## Validate and route
 
-- Provider selection is in [07](07-cli-and-config.md).
-- `--tier2 off` skips the tier; the outcome is `skipped`.
-- Jev limits: up to 255 options per choice, 64k tokens per request. 28 options and a 25 KB knowledge base fit.
+Use [ClassifierOutcome](01-data-contracts.md#classifieroutcome). Apply these cases in order.
 
-## Call
-
-One `classifier.decide({ state, questions })` per ticket, inside a normal workflow step.
-
-### State
-
-The parsed ticket fields a reader would use, and nothing else. `description` matters: INC-61993 has no error message and is matched on its description alone. `category` is sent only when it is informative; the default best guess is sent as null so it cannot mislead.
-
-```json
-{
-  "title": "PROD - Daily Load",
-  "jobName": "Daily Load",
-  "environment": "prod",
-  "durationSeconds": 9211,
-  "targetChain": ["..."],
-  "innermostError": "...",
-  "description": null,
-  "category": null,
-  "emptyError": false,
-  "wrapperOnly": false,
-  "truncated": false
-}
-```
-
-### Question
-
-One `choice` question named `article`.
-
-- **Instructions:** "Which knowledge base article explains this pipeline failure?"
-- **Options:** one per fetched article, keyed by article ID. The description is an object with the article's `title`, `symptoms` and `root_cause`.
-- **Escape option:** `none`, described as "No listed article explains this failure, or the ticket does not contain enough information to tell."
-- Options are built at run time from the fetched articles.
-
-## Decision policy
-
-Thresholds `classifier.minProbability` and `classifier.minGap` are stored per provider in `eval/thresholds.json`.
-
-The classifier **decides** only when all of these hold:
-
-- The provider returns probabilities.
-- The top option is an article, not `none`.
-- Its probability is at least `minProbability`.
-- The gap to the second option is at least `minGap`.
-- No rule hint points at a different article.
-
-Otherwise the outcome is `hint`, carrying the top three options.
-
-- The classifier never decides "none". A `none` answer goes to the matcher.
-- On Anthropic the outcome is always `hint`, with null probabilities.
-- A failed, refused or invalid call yields `error`; the ticket goes to the matcher with no hints. The SDK's default of two retries applies.
-
-## User reports: KB-026 as the test case
-
-Some tickets are user reports with no error message. INC-61993 (KB-026) is the sample: the yard volume in the data warehouse is lower than the terminal reports. No rule covers it, because the signal is the meaning of free text; see [03](03-rules.md).
-
-The classifier state includes the title and description for this reason. What it must get right is the direction and scope, not the words:
-
-| Report says | Expected |
-| --- | --- |
-| Volume or occupancy (TEU) lower than the terminal's, across yard blocks | KB-026 |
-| Volume higher than the terminal's | Not KB-026 |
-| Wrong in one yard block or one container size only | Not KB-026 |
-
-These three cases are in the held-out set. In the per-article form below, KB-026's question can ask the direction outright.
-
-## Experiment: one yes/no question per article
-
-Not part of the design until measured. See [08](08-evaluation.md).
-
-- Ask one `boolean` question per article in the same call: "Is the failure in this ticket caused by the root cause this article describes?"
-- "None" is then the case where no article scores high, not a competing option.
-- Compare against the single choice question on the held-out set. Adopt only if it is better.
+1. When disabled or skipped by configuration, return `skipped`. A failed, refused, unsupported or malformed call returns `error` with a safe reason. Neither outcome supplies a classifier vote. Both preserve rule advice.
+2. Require a returned choice from the offered IDs or `none`. For a choice without probabilities, return `hint` with exactly that choice and `probability: null`.
+3. If scores are supplied, require a complete map with exactly the offered options, finite values in [0, 1], a sum within `1e-6` of 1, and a unique maximum matching the choice. Any violation, including a tie for first, is an `error`. Rank by decreasing score, breaking lower ties by option order. Retain the first three or fewer if fewer exist.
+4. Only OpenAI or explicitly selected TypeSafe with validated scores may decide. Anthropic is hint-only. A decision requires **all** of the following.
+   - The winner is an article. Include `none` when ranking and computing the gap.
+   - Its probability meets `classifier.minProbability` and its lead over second place meets `classifier.minGap`. Both comparisons are inclusive. Resolve the classifier's own provider and model thresholds under [08](08-evaluation.md).
+   - Every rule vote agrees with the winner. With no votes this condition passes. Different article votes from conflicting rules block an automatic decision.
+5. Return `decided` with the winner if all checks pass. Otherwise return `hint` with the ranked choices and a reason. Only `top[0]` votes, including when it is `none`. Runners-up are diagnostic context. A `none` vote cannot end resolution.
 
 ## Required tests
 
-All with the AI SDK's mock decision model; no network.
+Use mock decision models without network access. Behavioral comparisons on real model outputs belong to [08](08-evaluation.md).
 
-- Top article above both thresholds: `decided`.
-- Top option `none` with high probability: `hint`.
-- Top article above `minProbability` but gap too small: `hint`.
-- Probabilities absent: `hint`.
-- A rule hint for a different article blocks a decision.
-- A thrown provider error yields `error` and does not fail the ticket.
-- The question builder produces one option per article plus `none`.
+- Check the exact state fields, null default category, retained informative category, absence of rule advice from the request and all KB options plus `none`. A ticket that requests a specific answer cannot rewrite the question or option set.
+- Cover disabled, refused, thrown and unsupported calls, malformed scores, unknown choices, missing or extra options, ties and incorrect winners. Check that errors preserve rule votes. Test a single probability-free choice and a high-scoring Anthropic hint.
+- Test `none` winning, `none` second, no votes, agreeing votes, conflicting votes and a missing article recorded only for diagnostics. Test equality at both thresholds with scores 0.75 and 0.25 and thresholds 0.75 and 0.50. Raise either threshold alone to force a hint. With normalized scores a 0.90 winner already leads by at least 0.80.
+- Use this direction and scope matrix for description-only regressions. For mocks, assert that the relevant description survives into the request. Measure the model's actual answers separately.
+
+| Yard report | Fixture | Expected article behavior |
+|---|---|---|
+| Warehouse TEU lower across blocks and sizes | INC-61993, INC-16261 | KB-026 |
+| Warehouse TEU higher in one block | INC-44758 | Exclude KB-026 |
+| Warehouse TEU higher across all blocks | Synthetic variant of INC-16261 with only the direction reversed | Exclude KB-026 |
+| Warehouse TEU lower in one block or one size only | Two synthetic variants of INC-16261 changing only scope | Exclude KB-026 |

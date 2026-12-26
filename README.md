@@ -1,43 +1,38 @@
-# aybi-ticket-resolver
-Failed pipeline ticket resolution (Mastra)
+# AYBI ticket resolver
 
-## Status
+A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-In progress. The data contracts (`src/lib/schemas.ts`) and the file structure exist; the other modules are typed stubs. The tool does not resolve tickets yet.
+**Current status.** The Zod contracts and schema tests are available. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
 
-```bash
-npm install
-```
+## Check the current checkout
 
-```bash
+Use Node.js 22.13 or later. From the repository root, run the following commands. The tests use local fixtures and require no model key.
+
+```sh
+npm ci
 npm test
-```
-
-```bash
 npm run typecheck
 ```
 
-## Documents
+## Reviewer quick start
 
-Read in this order:
+These steps apply once the end-to-end resolver lands. Default chat model IDs are pending one-key smoke tests. Start in a fresh clone.
 
-1. [Assignment](assignment/senior-ai-engineer-assignment.md): the brief, as received.
-2. [Project overview](docs/PROJECT_OVERVIEW.md): the problem, the design in prose, examples.
-3. [Workflow diagram](docs/workflow.svg): the three-tier flow as an SVG.
-4. [Fixes to the design](docs/DESIGN_FIXES.md): five changes to the overview, plus one experiment.
-5. [Architecture](docs/ARCHITECTURE.md): components, workflow structure, source layout, failure handling.
-6. [Specifications](docs/specs/README.md): step-level behaviour and required tests.
-7. [Decision log](docs/DECISIONS.md): each decision with alternatives and reasons.
-8. [Build plan](docs/BUILD_PLAN.md): build order and a done-check per stage.
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env` and set either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+3. Run `npm run resolve -- data/tickets.json`. Substitute your own JSON file of [ticket objects](docs/specs/02-load-and-parse.md) to test new inputs.
+4. Inspect the terminal summary and `out/results.json`. Check individual failures even when the command succeeds.
 
-## Data
+**Data handling.** Model calls send ticket content and article information to configured providers. Use inputs approved for that purpose. `--offline-kb` selects the local article snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
 
-- `data/tickets.json`: the 34 sample tickets.
-- `data/kb-articles.json`: snapshot of the 27 knowledge base articles.
-- `eval/golden.json` and `eval/golden.md`: the golden set. One reviewed label per ticket; this is what the tool is scored against.
-- `eval/expected.json` and `eval/expected.md`: the labels as first proposed, before review. Kept for reference.
-- `hitl/`: the review workflow, its source items, and the raw review answers (`aybi-ground-truth-review.raw.jsonl`).
+## Reading guide
 
-## Setup
+- [Assignment](assignment/senior-ai-engineer-assignment.md) and [worked examples](docs/PROJECT_OVERVIEW.md)
+- [Architecture](docs/ARCHITECTURE.md), [workflow diagram](docs/workflow.svg) and [decisions](docs/DECISIONS.md)
+- [Evaluation protocol and dataset roles](docs/specs/08-evaluation.md)
 
-Requires Node 22.13 or later. The intended reviewer setup is in [specs/07](docs/specs/07-cli-and-config.md); `.env.example` lists the settings.
+## Data provenance
+
+The [KB snapshot](data/kb-articles.json) contains 27 articles. The [34 original tickets](data/tickets.json) have [reviewed labels](eval/golden.json) and a [review table](eval/golden.md). The [initial proposals](eval/expected.json) and [human review records](hitl/) document how the labels were obtained.
+
+The [50 synthetic tickets](data/tickets-set2.json) have [proposed labels](eval/golden-set2-proposed.json) and a [review table](eval/golden-set2-proposed.md). They have already informed rule design and belong to regression testing. A fresh, independently reviewed holdout is still pending.

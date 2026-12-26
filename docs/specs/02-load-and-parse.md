@@ -1,145 +1,81 @@
 # 02 Load and parse
 
-Checked against the 34 tickets in `data/tickets.json`.
+Target behavior for the loader and parser. [01](01-data-contracts.md) defines the records. The current [KB loader](../../src/lib/kb.ts) and [parser](../../src/lib/parse.ts) are stubs.
 
 ## Load
 
 ### Tickets
 
-- Read the file path given on the command line.
-- The file must be a JSON array of objects with a `ticket_info` string. If the file is missing or not valid JSON, stop with a message and exit code 2.
-- Validate each element on its own. An invalid element produces a `failed` result and the batch continues.
-- Duplicate ticket IDs are processed once each and reported in the summary.
+Read the CLI path as a JSON array. An unreadable file, invalid JSON or a non-array root ends the run with exit code 2. An empty array yields zero results.
 
-### Articles
+Validate each element separately. Keep the **one-based input position** through processing and emit one result per position in input order. An invalid element, including a blank `ticket_info`, gets a `failed` result with ID `ticket-<position>`. Skip processing that element and continue.
 
-- Fetch from `KB_URL` with a 10 second timeout and two retries. The endpoint returns all articles as a JSON array, with no authentication.
-- If the fetch fails or the response fails validation, use `data/kb-articles.json` and set `kbFromSnapshot` on every result.
-- `--offline-kb` skips the fetch.
-- If the snapshot also fails validation, stop with exit code 2.
-- Articles are validated as a whole: a malformed knowledge base is not partly usable.
+Resolve IDs on valid elements in this order.
 
-## Ticket format
+1. The token in a first line matching `^Ticket\s+(\S+)$` after trimming the line.
+2. The trimmed optional raw `id`.
+3. `ticket-<position>`.
 
-A ticket is one text block. Example, shortened:
+Process every occurrence of a repeated ID, including collisions with fallback IDs. Report each repeated ID and **all** its positions in [summary.duplicateIds](06-render-and-output.md) in first-seen order. [Evaluation](08-evaluation.md) requires unique IDs for joining labels.
 
-```
-Ticket INC-29772
-PROD - Daily Load
+### Knowledge base
 
-https://pipeline.com/runs/RUN-2139
+Load one complete article set for the batch. Validate each source as a unit against [01](01-data-contracts.md).
 
-Job name: Daily Load
-Type: Data pipeline
-Environment: prod
-Status: Failed
-Start: 2026-10-04 19:30:01
-End: 2026-10-04 22:03:32
-Duration: 9211
-Message:
-Operation on target Raw Vault Load Frequent failed: Operation on target create_table failed: FUNCTION ERROR: Input text cannot be formatted to date ...
-```
+1. With `--offline-kb` or no configured `KB_URL`, go straight to the snapshot.
+2. Otherwise send an unauthenticated GET to `KB_URL`. Apply the [request limits and retry policy](07-cli-and-config.md#request-limits-and-data-handling). Use a valid 2xx JSON response as `source: "endpoint"`.
+3. On exhausted retries, other unsuccessful responses, malformed JSON or invalid articles, load [the snapshot](../../data/kb-articles.json) as `source: "snapshot"`. If the required snapshot is unreadable or invalid, stop with exit code 2.
 
-What varies across the 34 tickets:
-
-| Part | Present in | Notes |
-| --- | --- | --- |
-| `Ticket <id>` first line | 34 | The only place the ID appears |
-| Title, second line | 34 | For example `PROD - Daily Load` |
-| Run link | 34 | |
-| `Job name`, `Type`, `Environment`, `Status` | 34 | `Job name` can be empty |
-| `Start`, `End`, `Duration` | 29 | `Duration` is in seconds |
-| `Category` | 10 | Seven are the default `Other > Other (rule: default, best guess)`; three are informative |
-| `Message:` | 33 | One ticket has no message at all |
-| `Description:` | 2 | Free text; after the message, or in place of it |
-
-Values such as `<ENTITY>`, `<HASH>` and `<SQL_SERVER>` are anonymisation placeholders. They are treated as literal text.
+Set `flags.kbFromSnapshot` on every result, including failures, according to the source actually used. Do not mix articles across sources. Offline KB selection affects only article fetching.
 
 ## Parse
 
-### Header fields
+Parsing is deterministic and uses no model. It must return a record for any string, even an empty string passed directly to the parser. Keep `rawText` identical to `ticket_info`. On a working copy convert CRLF and lone CR to LF. Preserve placeholders such as `<HASH>` literally.
 
-- `id`: from the first line, `Ticket <id>`. If absent, use an `id` field on the raw object if there is one, else `ticket-<n>` by position.
-- `title`: the second line.
-- Labelled lines are read by label. Every field is optional; a missing, empty or unreadable value becomes null and is never an error.
-- `category` is kept as written and split into parts; see below.
+### Blocks and headers
+
+Recognize `Message:` and `Description:` on their own trimmed lines, case-sensitively. The first `Description:` ends the message and starts the description through end of input. Its presence sets `hasDescription` even if the body is empty. The first `Message:` before it starts the message. Trim block boundaries, keeping interior line breaks.
+
+Read headers only before either block. A structured ticket has a ticket header, a recognized labelled header, a run URL or a block marker. For a structured ticket without `Message:`, use an empty message. For unstructured text without any such marker, use the whole trimmed string as the message with null header fields and the resolved ID from the raw object or position.
+
+| Part | Present in [34 samples](../../data/tickets.json) | Extraction |
+| --- | ---: | --- |
+| `Ticket <id>`, title, run URL | 34 | The title is the line immediately after the ID line, or the first nonblank line if the ID line is missing. A blank, URL, label or marker in that slot yields null. Ignore the URL. |
+| `Job name`, `Type`, `Environment`, `Status` | 34 | Read job name and environment. Type and status are recognized but unused. |
+| `Start`, `End`, `Duration` | 29 | Validate local calendar times in `YYYY-MM-DD HH:mm:ss` and preserve them without assigning a timezone. Use the supplied nonnegative integer seconds, with no inference from the times. |
+| `Category` | 10 | Seven defaults and three informative categories. Extract as below. |
+| `Message:` | 33 | Strip only leading wrappers as below. |
+| `Description:` | 2 | Keep free text separately, including any label-like lines in it. |
+
+For a labelled header, take the first exact `Label:` at the start of a trimmed line and trim the value. Missing, empty or unreadable optional values become null.
 
 ### Category
 
-The category line is written by the ticket system's own categoriser. Its shape is `<Area> > <Kind> (rule: <name>)`, or a bare area.
+Keep the full value in `category`. For `Area > Kind (rule: name)`, extract `categoryArea` before ` > ` and `categoryRule` from the suffix, dropping a trailing `, best guess`. A bare area such as `Data quality` stays whole with a null rule. Set `defaultCategory` when the category is missing, the area is `Other` or the rule is `default`.
 
-| Value in the samples | Tickets | Informative |
-| --- | --- | --- |
-| `Other > Other (rule: default, best guess)` | 7 | No |
-| `Source system > Unavailable (rule: source_unavailable)` | INC-66838 | Yes |
-| `Integration runtime > Unavailable (rule: ir_offline)` | INC-84115 | Yes |
-| `Data quality` | INC-61993 | Yes |
-
-Parsed into:
-
-- `categoryArea`: the text before ` > `, or the whole value when there is no ` > `.
-- `categoryRule`: the name in `(rule: ...)`, without any trailing `, best guess`.
-- `flags.defaultCategory`: true when the line is absent, or the rule is `default`, or the area is `Other`.
-
-How it is used:
-
-- **Rules:** as a veto on rules that declare category areas, never as one of a rule's two signals; see [03](03-rules.md).
-- **Classifier and matcher:** passed in as part of the ticket, with a note when it is the default.
-
-### Message and description
-
-- `description` is the text after a `Description:` line, to the end.
-- The message is the text after the `Message:` line, up to the `Description:` line if there is one.
-- A ticket with no `Message:` line has an empty message.
+[Rules](03-rules.md) may use an informative area as a veto. For default categories the [classifier](04-classifier.md) receives null and the [matcher](05-matcher-verify-judge.md) retains the category with the default flag.
 
 ### Innermost error
 
-The key step. Messages begin with wrappers that say where the pipeline was, not what went wrong. Two wrapper forms are removed from the start of the message, repeatedly, in any order:
+Remove a trailing `Please see attachment for flow details.` and trim again. Repeatedly remove either prefix from the start of the remaining message, appending capture group 1 to `targetChain` in outermost-first order. Stop at the first nonmatch, leaving any later quoted wrapper untouched.
 
-| Form | Regular expression | Added to `targetChain` |
-| --- | --- | --- |
-| Operation | `^Operation on target (.+?) failed:\s*` | Group 1 |
-| Inner activity | `^Activity failed because an inner activity failed; Inner activity name: (.+?), Error: ` | Group 1 |
-
-Both are anchored at the start of what remains, so a wrapper phrase quoted inside a real error is left alone.
-
-Then:
-
-- If what remains is exactly `Activity failed because an inner activity failed`, the ticket is a pure wrapper: `innermostError` is empty and `flags.wrapperOnly` is true.
-- Otherwise `innermostError` is what remains, trimmed.
-- A trailing `Please see attachment for flow details.` is removed from `innermostError`.
-
-### Flags
-
-| Flag | True when |
+| Form | Pattern |
 | --- | --- |
-| `emptyError` | `innermostError` is empty |
-| `wrapperOnly` | As above |
-| `truncated` | The message contains a structured exception (`'Type=`) and does not end with a single quote. A weak hint only |
-| `hasDescription` | The ticket has a `Description:` block |
+| Operation | `^Operation on target (.+?) failed:\s*` |
+| Inner activity | `^Activity failed because an inner activity failed; Inner activity name: (.+?), Error:\s*` |
 
-### Rules for the parser
-
-- Parsing must never throw on any string input. Unexpected input yields nulls, an empty chain and the whole message as `innermostError`.
-- `rawText` is kept unchanged for the evidence check.
-- No model is used.
+- Trim the remainder. If it equals `Activity failed because an inner activity failed`, set `wrapperOnly` true and `innermostError` to the empty string. Otherwise set `wrapperOnly` false and keep the remainder as `innermostError`.
+- Set `emptyError` exactly when `innermostError` is empty. A chain ending at `failed:` can therefore have `emptyError` true and `wrapperOnly` false.
+- Set `truncated` if the cleaned message before wrapper removal contains `'Type=` and does not end in a single quote. This heuristic alone cannot decide a match.
 
 ## Required tests
 
-Fixtures are real tickets from `data/tickets.json`.
+Use local fixtures and stubbed HTTP responses.
 
-- All 34 tickets parse without error and each yields its ID.
-- INC-29772: seven chain entries; `innermostError` starts with `FUNCTION ERROR`.
-- INC-52445: message ends after the last wrapper; `emptyError` is true, `wrapperOnly` is false, `durationSeconds` is 601605.
-- INC-76510: `wrapperOnly` is true and the last chain entry is `Switch`.
-- INC-16328: the inner-activity wrapper is removed; the last chain entry is `Truncate Staging Table` and the connection error remains.
-- INC-41544: the description is separated from the message.
-- INC-61993: no message, empty job name, no timings; `hasDescription` is true; `categoryArea` is `Data quality`.
-- INC-84115: `categoryArea` is `Integration runtime`, `categoryRule` is `ir_offline`, `defaultCategory` is false.
-- INC-19494: `categoryRule` is `default` and `defaultCategory` is true. A ticket with no category line also has `defaultCategory` true.
-- INC-64810: no wrapper; the whole message is `innermostError`.
-- INC-19494: the trailing attachment sentence is removed.
-- INC-57931 and INC-21265: `truncated` is true.
-- An empty string and a string of random text do not throw.
-- Knowledge base fetch failure falls back to the snapshot and sets `kbFromSnapshot`.
-- One invalid ticket in a file of three yields one `failed` result and two normal ones.
+- Reject bad files and non-array roots. Test an empty array, invalid middle element, blank ticket, both ID sources, a missing ID line with a title, repeated IDs and a fallback collision. Verify order and duplicate positions.
+- Verify valid live data, timeout and retry count, a successful retry, malformed or invalid live data, invalid required snapshot, and zero GETs for offline or unset URL. Check snapshot flags on successes and failures.
+- Parse all 34 samples with the correct IDs. Check seven steps and the `FUNCTION ERROR` leaf on INC-29772, a bare platform message on INC-64810, and the separated description on INC-41544.
+- Check INC-52445 (601605 seconds, empty tail, no pure wrapper), INC-76510 (pure wrapper ending in `Switch`) and INC-16328 (inner step `Truncate Staging Table` with a SQL error).
+- Check INC-61993 (description only, null job and timings, bare category), INC-84115 (`Integration runtime`, `ir_offline`), INC-19494 (default rule and attachment suffix), and a missing category.
+- Flag INC-57931 and INC-21265 as truncated. Keep a closed exception followed by blank lines and a description unflagged. Repeat with CRLF and verify unchanged `rawText`.
+- Test empty and bare text directly, malformed timestamps, negative durations, a quoted wrapper inside an error and labels inside a description. In a SQL exception, the inline fragment `Error Message:` must not start a new message block.

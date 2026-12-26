@@ -1,21 +1,20 @@
-# Specifications
+# Resolver specifications
 
-Step-level specifications for the ticket resolver. Read [ARCHITECTURE.md](../ARCHITECTURE.md) first.
+These documents define target behaviour. The [build plan](../BUILD_PLAN.md) distinguishes working components from planned ones. Start with the [architecture](../ARCHITECTURE.md) for the workflow boundaries.
 
-| Spec | Covers |
+| Specification | Owns |
 | --- | --- |
-| [01 Data contracts](01-data-contracts.md) | Every object that crosses a step boundary |
-| [02 Load and parse](02-load-and-parse.md) | Reading inputs, fetching articles, parsing ticket text |
-| [03 Rules](03-rules.md) | Tier 1: rule format, the rule table, guards |
-| [04 Classifier](04-classifier.md) | Tier 2: question, providers, decision policy |
-| [05 Matcher, verify, judge](05-matcher-verify-judge.md) | Tier 3 |
-| [06 Render and output](06-render-and-output.md) | Result statuses, output file, terminal summary |
-| [07 Command line and configuration](07-cli-and-config.md) | Commands, flags, environment, exit codes |
-| [08 Evaluation](08-evaluation.md) | Labels, held-out set, metrics, threshold tuning |
+| [01 Data contracts](01-data-contracts.md) | Field names, shapes and invariants across steps |
+| [02 Load and parse](02-load-and-parse.md) | File validation, KB fallback, identifiers, text extraction and flags |
+| [03 Rules](03-rules.md) | Rule conditions, version checks, vetoes and conflicts |
+| [04 Classifier](04-classifier.md) | Question, provider capabilities, probabilities and hint policy |
+| [05 Matcher, verify, judge](05-matcher-verify-judge.md) | Candidate checks, routing, final choice and confidence |
+| [06 Render and output](06-render-and-output.md) | Status, presentation, counts, audit reporting and file writes |
+| [07 CLI and configuration](07-cli-and-config.md) | Commands, precedence, provider selection, request limits and exit codes |
+| [08 Evaluation](08-evaluation.md) | Datasets, scoring, threshold selection and experiments |
 
-## Conventions
+## Maintaining the specs
 
-- **Must** marks behaviour a test has to cover. Each spec ends with its required tests.
-- Ticket-dependent parts (specs 01, 02, 03 and 08) are checked against `data/tickets.json` and `eval/golden.json`.
-- Field names are the ones used in code. Schemas live in `src/lib/schemas.ts`.
-- Thresholds are named here and their values live in `eval/thresholds.json`.
+Each numbered spec ends with required tests. A listed test is an acceptance criterion until it exists and passes. Keep a policy in its owning spec and link to it from other steps. When changing a boundary, update the contract and both producer and consumer tests together. Keep operational defaults in the configuration files and label illustrative values as examples.
+
+The [decision log](../DECISIONS.md) explains trade-offs. Historical examples and experiments do not override the numbered specs.

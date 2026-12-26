@@ -1,43 +1,31 @@
 # Build plan
 
-The order to build in, with a check that says each stage is done. Each stage leaves the project runnable.
+The [numbered specs](specs/README.md) are acceptance criteria. Stage numbers also identify the work referenced in the current stubs.
 
-## Before any code
+## Current checkout
 
-| Item | State |
+- **Stage 0, scaffold.** TypeScript, Mastra registration point and offline schema tests exist. Local trace storage and workflow registration remain open.
+- **Stage 1, contracts.** Initial Zod schemas exist. Before wiring consumers, align them with [01](specs/01-data-contracts.md). Add stricter KB validation, complete rule hits, verification routes, per-candidate judge outcomes, result consistency checks, duplicate reporting, measurements and threshold overrides. Update the typed stubs together with their schemas. Replace the boolean rule switch with the three modes and remove the inactive decision-judge option.
+- **Stage 3, original labels.** [Original review](../eval/golden.md) complete. The [Set 2 proposals](../eval/golden-set2-proposed.md) still require independent human review.
+
+The two CLI entry points currently exit with code 1. The checks below describe future milestones.
+
+## Remaining milestones
+
+| Stage | Acceptance check |
 | --- | --- |
-| Sample tickets in `data/tickets.json` | Done |
-| Brief in `assignment/` | Done |
-| Knowledge base endpoint in `.env.example` | Done |
-| Specs 01, 02, 03 and 08 checked against the tickets and labels | Done |
-| Labels confirmed by a person through the `hitl/` review | Done: `eval/golden.json` |
+| 2. Load and parse | Run [02](specs/02-load-and-parse.md) against all original tickets, malformed rows and stubbed KB responses. Verify positions and raw text survive. |
+| 4. Matcher path | Register the two workflows. Run the [quick start](../README.md#reviewer-quick-start) with each chat provider separately, pin working model IDs and verify a second input path. Exercise result writing and usage accounting. |
+| 5. Scoring | Pass the [scorer fixtures](specs/08-evaluation.md) without a provider. Record a development baseline with explicit disabled stages, including processing failures. |
+| 6. Judge | Implement every [verification and judge outcome](specs/05-matcher-verify-judge.md). Replace the temporary stage 4 path below. Rerun the development baseline and explain changed decisions. |
+| 7. Rules | Implement [03](specs/03-rules.md), including the exact dev membership test, independent negatives, mode isolation, version checks and conflicts. Verify no-key operation. |
+| 8. Classifier | Run the [mock classifier tests](specs/04-classifier.md), provider selection matrix and one live smoke test per available provider. Check fallback on an unsupported decision model. |
+| 9. Data preparation | Review Set 2 and preserve the original proposals. Prepare a separate reviewed holdout with restricted access during development. Verify ID joins and record dataset versions. |
+| 10. Comparison and freeze | Compare configurations and tune on dev. Run regression checks, freeze the selected configuration and only then score the holdout. Keep detailed tables and failure analyses in an evaluation appendix. |
+| 11. Submission | Verify the README from a fresh clone. Write a short `DESIGN.md` covering the end-to-end solution, measured trade-offs, alternatives and limitations as requested in the [brief](../assignment/senior-ai-engineer-assignment.md). |
 
-## Stages
+## Temporary stage 4 behaviour
 
-| Stage | Build | Done when |
-| --- | --- | --- |
-| 0. Scaffold (done, except storage) | `package.json`, TypeScript, test runner, Mastra instance, local storage | `npm test` runs; `npm run dev` opens Studio |
-| 1. Contracts (done) | Zod schemas from spec 01 | Schema tests pass; all 27 snapshot articles validate |
-| 2. Load and parse | Spec 02 | Parser tests pass on real ticket fixtures; all 34 tickets parse without error |
-| 3. Labels (done) | Review `eval/expected.json` through the `hitl/` workflow; write `eval/golden.json` | Every label carries `reviewed_by` and `reviewed_at` |
-| 4. End to end, matcher only | Matcher, verify, render, `resolve` command | `npm run resolve -- data/tickets.json` writes a result for every ticket |
-| 5. Evaluation | `eval` command, exact-match scorer, metrics | A scored table for the dev set exists |
-| 6. Judge | Ranked candidates, judge procedure | Procedure tests pass; "none" accuracy on the dev set is reported |
-| 7. Rules | Rule engine and table from spec 03 | Rule tests pass, including the safety test against labels |
-| 8. Classifier | Tier 2 from spec 04, provider selection | Mock-model tests pass; one real run per available provider |
-| 9. Held-out set | `eval/synthetic.json` | Held-out metrics reported; thresholds tuned on dev only |
-| 10. Comparisons | The five named comparisons | One table each |
-| 11. Documents | `DESIGN.md` of a few pages at most, final `README.md` | A fresh clone runs in four steps; the design document covers the solution end to end and the decisions, including how articles are retrieved |
+Run with rules and classifier off until their stages land. Implement direct rendering and the shared repair budget first. For any route that requires a judge before stage 6, emit `failed` with the completed trail and an explicit “judge unavailable in this build” recovery action. Never claim that an unchecked candidate was rejected. Mark stage 5 measurements as partial and exclude them from final reporting.
 
-## Why this order
-
-- **Stage 4 before rules and classifier.** The matcher path alone produces a complete answer for every ticket. The submission is runnable from that point, and the later tiers are measured improvements, not prerequisites.
-- **Labels before evaluation, evaluation before the extra tiers.** Each tier is then justified by a number.
-- **Held-out set after the rules are written.** It must not influence them.
-
-## Open items to settle while building
-
-- Whether the reviewers' OpenAI key can use the decision model. If not, the Anthropic path is the fallback and tier 2 gives hints only.
-- Whether a decision call limits the number of questions, for the per-article experiment. The provider documents state token limits only.
-- Exact chat model IDs for the matcher and judge, against the installed model registry.
-- KB-010 status: settled by the label review. INC-26226 stays `matched`. Only a pure wrapper ticket gets `needs_child_error`; see spec 06 and decision D11.
+Optional experiments in [08](specs/08-evaluation.md) follow a working one-key path. They do not block the submission.
