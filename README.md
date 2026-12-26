@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The Zod contracts and schema tests are available. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
+**Current status.** The Zod contracts, KB loader, local article server and classifier question builder are available. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
 
 ## Check the current checkout
 
@@ -13,6 +13,21 @@ npm ci
 npm test
 npm run typecheck
 ```
+
+## Test a new KB article locally
+
+Run `npm run kb:serve` from the repository root. In a second terminal, run the following commands against the loopback server. Set `KB_PORT` when starting the server to change the default port and adjust the URL accordingly.
+
+```sh
+export KB_URL=http://127.0.0.1:4319/api/v1/articles
+curl -fsS "$KB_URL"
+curl -i --json @examples/kb-028.json "$KB_URL"
+curl -fsS "$KB_URL"
+```
+
+The first GET returns 27 articles. POST returns 201 and the next GET includes [KB-028](examples/kb-028.json). A repeat POST returns 409. Restart the server to discard changes. The server never writes to the snapshot or MockAPI.
+
+Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Once inference is wired, use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
 
 ## Reviewer quick start
 
@@ -55,7 +70,7 @@ npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need both keys. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. The pinned Mastra type declarations do not list Sonnet 5.6 or Opus 5.6. Verify both IDs with the provider adapter before enabling them in the supported model registry.
+These examples need both keys. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. With `@mastra/core` 1.91.0, the [offline router test](tests/claude-routing.test.ts) confirms that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema to a mocked Anthropic endpoint. Its model registry omits both IDs and automatic structured output detection returns false. Require a live structured response through the intended agent path before enabling either in the resolver registry.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 02 Load and parse
 
-Target behavior for the loader and parser. [01](01-data-contracts.md) defines the records. The current [KB loader](../../src/lib/kb.ts) and [parser](../../src/lib/parse.ts) are stubs.
+Target behavior for the loader and parser. [01](01-data-contracts.md) defines the records. The [KB loader](../../src/lib/kb.ts) is implemented. The [parser](../../src/lib/parse.ts) remains a stub.
 
 ## Load
 
@@ -27,6 +27,13 @@ Load one complete article set for the batch. Validate each source as a unit agai
 3. On exhausted retries, other unsuccessful responses, malformed JSON or invalid articles, load [the snapshot](../../data/kb-articles.json) as `source: "snapshot"`. If the required snapshot is unreadable or invalid, stop with exit code 2.
 
 Set `flags.kbFromSnapshot` on every result, including failures, according to the source actually used. Do not mix articles across sources. Offline KB selection affects only article fetching.
+
+### Local article server
+
+[Start the test server](../../README.md#test-a-new-kb-article-locally) on `127.0.0.1` with the validated snapshot. Keep additions in memory until restart. The server ignores `KB_URL`. Both operations use `/api/v1/articles` without authentication.
+
+- GET returns the full array in insertion order. Each inference batch sees a fixed set. An addition becomes visible on the next fetch.
+- POST accepts one complete [Article](01-data-contracts.md#inputs) with a caller-supplied ID. Return 201 with the stored article. Reject malformed JSON (400), duplicate IDs (409), bodies over 64 KiB (413), media types other than JSON (415) and invalid articles (422) without changing the set.
 
 ## Parse
 

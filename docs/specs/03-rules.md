@@ -53,7 +53,11 @@ Each code span in the expression column is one required JavaScript regular expre
 
 KB-013, KB-026 and KB-027 have no deterministic rule. Code-list wording varies, and the two user reports depend on meaning and scope.
 
+Adding an article never creates a rule or disables tier 1. Existing rules still decide eligible tickets. A new ID is available to the classifier and matcher immediately after loading. It needs a separately reviewed rule before tier 1 can select it.
+
 ## Required tests
+
+- Load the [local example](../../examples/kb-028.json) alongside the snapshot. With only its offline heartbeat symptom and no wrapper, expect zero hits. Verify tier 2 runs next for `1,2,3`, tier 3 for `1,3`, and `1` alone defers. In the same batch, verify an unchanged R01 positive still decides KB-003 without model calls.
 
 - For each row, test a positive fixture, each alternative and independent removal of each required signal. Include synthetic positives for R18, R22, R23 and R24. Test both inclusive R16 bounds and the adjacent seconds.
 - With the pinned snapshot and [dev labels](../../eval/golden.json), compare each decision’s ticket ID, status and article against its label. Assert the primary rule ID from the table for each expected article. No wrong decision is allowed. Separately lock the expected decision set to all 34 original IDs except INC-21889, INC-84115, INC-18108, INC-85642 and INC-61993. The first four are unknown failures and the last is a positive KB-026 case. Review any change in membership even if the total remains 29.

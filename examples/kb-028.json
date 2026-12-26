@@ -1,0 +1,14 @@
+{
+  "id": "KB-028",
+  "title": "Self-hosted integration runtime is offline",
+  "category": "Integration runtime",
+  "last_updated": "2026-01-15",
+  "symptoms": "Pipeline reports that the self-hosted integration runtime is offline. No node sends a heartbeat.",
+  "error_signatures": ["Self-hosted integration runtime is offline"],
+  "root_cause": "The integration runtime service stopped on all registered nodes.",
+  "resolution_steps": [
+    "Check service status and event logs on the registered nodes.",
+    "Restore the stopped service and confirm a healthy heartbeat before retrying the pipeline."
+  ],
+  "tags": ["heartbeat", "self-hosted"]
+}

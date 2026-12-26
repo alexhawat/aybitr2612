@@ -12,7 +12,8 @@
     "eval": "tsx src/cli/eval.ts",
     "dev": "mastra dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "kb:serve": "tsx src/cli/kb-server.ts"
   },
   "dependencies": {
     "@mastra/core": "^1.91.0",

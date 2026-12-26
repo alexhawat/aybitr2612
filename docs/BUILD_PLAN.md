@@ -5,10 +5,11 @@ The [numbered specs](specs/README.md) are acceptance criteria. Stage numbers als
 ## Current checkout
 
 - **Stage 0, scaffold.** TypeScript, Mastra registration point and offline schema tests exist. Local trace storage and workflow registration remain open.
-- **Stage 1, contracts.** Initial Zod schemas exist. Before wiring consumers, align them with [01](specs/01-data-contracts.md). Add stricter KB validation, complete rule hits, verification routes, per-candidate judge outcomes, result consistency checks, the `deferred` status, tier plans, duplicate reporting, cost and timing measurements and threshold overrides. Update the typed stubs together with their schemas. Replace the boolean rule switch with the three modes and remove the inactive decision-judge option.
+- **Stage 1, contracts.** Initial Zod schemas exist. Before wiring consumers, align them with [01](specs/01-data-contracts.md). Add complete rule hits, verification routes, per-candidate judge outcomes, result consistency checks, the `deferred` status, tier plans, duplicate reporting, cost and timing measurements and threshold overrides. Update the typed stubs together with their schemas. Replace the boolean rule switch with the three modes and remove the inactive decision-judge option.
+- **Stage 2, KB loading.** The loader and [local server](../README.md#test-a-new-kb-article-locally) work. The classifier question and matcher schema accept newly loaded IDs. Ticket parsing, CLI integration and end-to-end routing remain open.
 - **Stage 3, original labels.** [Original review](../eval/golden.md) complete. The [Set 2 proposals](../eval/golden-set2-proposed.md) still require independent human review.
 
-The two CLI entry points currently exit with code 1. The checks below describe future milestones.
+The resolver and evaluator currently exit with code 1. The checks below describe future milestones.
 
 ## Remaining milestones
 
