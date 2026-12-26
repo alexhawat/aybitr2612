@@ -53,7 +53,7 @@ All fields are present. [02](02-load-and-parse.md) defines extraction and fallba
 | `hint` | `provider`, `modelId`, `top`, `reason` |
 | `skipped`, `error` | `reason` only |
 
-`provider` is `openai`, `anthropic` or `typesafe`. `modelId` and `reason` are nonblank strings when present. `top` contains one to three distinct `{ articleId, probability }` options in rank order. IDs come from the loaded set plus `none`. Probabilities lie in [0, 1]. A choice-only response supplies one hint with null probability. See [04](04-classifier.md) for validation and voting.
+`provider` is `openai` or `typesafe` (Jev). `modelId` and `reason` are nonblank strings when present. `top` contains one to three distinct `{ articleId, probability }` options in rank order. IDs come from the loaded set plus `none`. Probabilities lie in [0, 1]. A choice-only response supplies one hint with null probability. See [04](04-classifier.md) for validation and voting.
 
 ## Judge response
 

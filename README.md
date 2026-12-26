@@ -49,7 +49,7 @@ export ANTHROPIC_AUTH=subscription
 npm run smoke:models
 ```
 
-You can mix modes across providers. Access depends on the plan, CLI version and model. A CLI that omits the served model ID cannot pass [live qualification](docs/specs/07-cli-and-config.md#live-model-checks). Sign-in and plan limits stay with each CLI. Tier 2 decision models still require API keys. The agent calls and smoke scripts work independently of the unfinished resolver and evaluation commands.
+You can mix modes across providers. Access depends on the plan, CLI version and model. A CLI that omits the served model ID cannot pass [live qualification](docs/specs/07-cli-and-config.md#live-model-checks). Sign-in and plan limits stay with each CLI. Tier 2 uses [OpenAI Decisions or TypeSafe Jev](docs/specs/04-classifier.md#request) with a separate API key. The agent calls and smoke scripts work independently of the unfinished resolver and evaluation commands.
 
 ## Reviewer quick start
 
@@ -67,12 +67,17 @@ These steps apply once the end-to-end resolver lands. Default chat model IDs are
 Both commands accept [the same tier list](docs/specs/07-cli-and-config.md#tier-selection). The first decision stops processing. If the chosen tiers run out without deciding, a successful partial search returns `deferred`. Only tier 3 can conclude `no_match`.
 
 ```sh
-npm run resolve -- data/tickets.json --tiers 2
+# Choose one decision API for a classifier-only run
+npm run resolve -- data/tickets.json --tiers 2 --tier2 openai
+npm run resolve -- data/tickets.json --tiers 2 --tier2 typesafe
+# Combine Jev with a signed-in Claude Code session
+ANTHROPIC_AUTH=subscription npm run resolve -- data/tickets.json --tiers 2,3 --tier2 typesafe --matcher-model anthropic/claude-sonnet-5-6 --judge off
 npm run resolve -- data/tickets.json --tiers 3 --judge off
 npm run resolve -- data/tickets.json --tiers 3 --judge auto
 npm run resolve -- data/tickets.json --tiers 1,3
 npm run resolve -- data/tickets.json --tiers 1,2,3
 npm run eval -- --tiers 2,3
+npm run eval -- --compare providers --tier2 typesafe
 npm run eval -- --compare tiers
 npm run eval -- --compare judge
 ```

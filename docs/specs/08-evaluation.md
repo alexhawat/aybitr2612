@@ -65,8 +65,10 @@ Use `npm run eval -- --compare <name>` on dev. Hold unrelated settings fixed, lo
 | `models` | Vary the matcher, judge or both using the [model comparison](#model-comparison) |
 | `judge` | Compare tier 3 alone with judging off and enabled, as defined [below](#judge-comparison) |
 | `tiers` | Run the seven [tier plans](07-cli-and-config.md#tier-selection) with normal rule decisions and a fixed classifier provider. Also compare rule hints in `1,3` and `1,2,3` to the corresponding rule-free runs |
-| `providers` | Fix rules off. Compare available OpenAI and Anthropic classifiers with the same chat models. Include TypeSafe only on explicit `--tier2 typesafe` opt-in. Require at least two available classifiers |
+| `providers` | Run `2,3` twice, once with OpenAI Decisions and once with Jev. Require `--tier2 typesafe` as opt-in to the comparison and both decision API keys. Keep tier 3 models, authentication and judge policy fixed |
 | `audit` | Use the configured workflow with independent comparisons from [06](06-render-and-output.md). Report disagreements over completed comparisons, errors separately, and check both answers against labels |
+
+Run `npm run eval -- --compare providers --tier2 typesafe` to compare the two decision APIs. This command authorizes both classifier calls, including when chat uses subscriptions. Preflight both keys and chat access before starting either arm. Report raw classifier accuracy, decision coverage and downstream calls alongside end-to-end accuracy, cost and timing.
 
 ### Tier comparison report
 

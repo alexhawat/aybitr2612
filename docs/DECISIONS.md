@@ -18,7 +18,7 @@ Two synthetic cases changed the rules. INC-37025 exposed a Central announcement 
 
 ## D4. Support a single reviewer key
 
-The assignment asks for Anthropic or OpenAI. Automatic selection uses those providers. Explicit TypeSafe selection keeps Jev available for comparisons without requiring an extra account or sending data there merely because a key exists.
+A single OpenAI or Anthropic account can run the chat path. Tier 2 uses native decision probabilities from OpenAI or Jev. [Provider selection](specs/07-cli-and-config.md#tier-2-credentials) keeps decision API charges separate from chat subscriptions and requires explicit opt-in for Jev.
 
 ## D5. Start with one choice
 

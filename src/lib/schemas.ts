@@ -118,7 +118,7 @@ export type RuleOutcome = z.infer<typeof RuleOutcomeSchema>;
 // Tier 2: classifier
 // ---------------------------------------------------------------------------
 
-export const DecisionProviderSchema = z.enum(['openai', 'typesafe', 'anthropic']);
+export const DecisionProviderSchema = z.enum(['openai', 'typesafe']);
 export type DecisionProvider = z.infer<typeof DecisionProviderSchema>;
 
 export const ClassifierOptionSchema = z.object({
