@@ -14,15 +14,15 @@ Builds the `TicketResult` from the trail. No model is used.
 | Status | When | `action` |
 | --- | --- | --- |
 | `matched` | An article was chosen | None |
-| `needs_child_error` | The chosen article is an orchestration wrapper (see below) | "Open the child run and read the real error, then run the resolver on that error." |
+| `needs_child_error` | An article was chosen and the ticket is a pure wrapper (see below) | "Open the child run and read the real error, then run the resolver on that error." |
 | `no_match` | Matcher and judge found no fit | "Escalate to an engineer; candidate for a new knowledge base article." |
 | `failed` | The ticket could not be processed | Names the cause, for example a missing API key |
 
-- Status names follow `eval/expected.json`. `failed` is the one addition, for tickets that could not be processed.
-- `needs_child_error` still carries the article and its steps. The article's own guidance is to find the child error, so the honest output is the article plus a note that the diagnosis is incomplete.
-- An article is an orchestration wrapper when its category starts with `Orchestration` and it has the `wrapper-error` tag. In the current snapshot that is KB-009 and KB-016, which matches the expected labels.
-- KB-010 also has the `wrapper-error` tag but is a transform failure with its own resolution branches, and the labels treat it as `matched`. Its result gets a note that the job run output must be read.
-- The test is on article data, so a new orchestration wrapper article needs no code change.
+- Status names follow `eval/golden.json`. `failed` is the one addition, for tickets that could not be processed.
+- `needs_child_error` is decided by the ticket: an article was matched and `flags.wrapperOnly` is true, meaning the message is nothing but "an inner activity failed". The result still carries the article and its steps, plus a note that the diagnosis is incomplete until the child run is read.
+- In the golden set that is the three KB-009 tickets (INC-76510, INC-39260, INC-92238).
+- KB-016 (INC-38140) and KB-010 (INC-26226) are `matched`. Their tickets carry a real message that names what failed and what to open next. Each result gets a note taken from the article: open the child pipeline run, or read the job run output.
+- A pure wrapper ticket that matches no article is `no_match`, with the same note.
 - A KB-017 match on a "Wait for non-empty file" timeout carries a note that the article's third step decides between a Central outage and an empty export; see [03](03-rules.md).
 
 ## The nearest article on a `no_match`
@@ -95,7 +95,7 @@ With `--audit`, an extra section lists every ticket where the matcher disagrees 
 ## Required tests
 
 - A matched result carries the article's steps exactly.
-- KB-009 and KB-016 yield `needs_child_error`; KB-010 yields `matched`.
+- A matched ticket with `wrapperOnly` yields `needs_child_error` (the KB-009 tickets); INC-38140 (KB-016) and INC-26226 (KB-010) yield `matched`.
 - Result order equals input order under concurrency.
 - Summary counts equal the counts in `results`.
 - A `no_match` result with a rejected candidate carries `nearest` and no resolution steps.

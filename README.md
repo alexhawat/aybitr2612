@@ -34,8 +34,9 @@ Read in this order:
 
 - `data/tickets.json`: the 34 sample tickets.
 - `data/kb-articles.json`: snapshot of the 27 knowledge base articles.
-- `eval/expected.json` and `eval/expected.md`: expected result per ticket, with evidence and notes.
-- `hitl/`: review workflow and source items for confirming the labels by hand.
+- `eval/golden.json` and `eval/golden.md`: the golden set. One reviewed label per ticket; this is what the tool is scored against.
+- `eval/expected.json` and `eval/expected.md`: the labels as first proposed, before review. Kept for reference.
+- `hitl/`: the review workflow, its source items, and the raw review answers (`aybi-ground-truth-review.raw.jsonl`).
 
 ## Setup
 

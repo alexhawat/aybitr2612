@@ -64,13 +64,11 @@ Each decision with the alternatives considered and the reason. This feeds the "d
 - **Alternative.** Let the model adapt the steps to the ticket.
 - **Why.** The knowledge base is the source of truth. A generated fix could be wrong in a way nobody reviews.
 
-## D11. A separate status for orchestration wrapper errors, driven by article data
+## D11. `needs_child_error` is decided by the ticket, not the article
 
-- **Decision.** Articles whose category starts with `Orchestration` and that carry the `wrapper-error` tag yield `needs_child_error`. Today that is KB-009 and KB-016.
-- **Alternative.** Report them as plain matches; keep a fixed list of article IDs in code; or use the tag alone, which would also include KB-010.
-- **Why.** Those two articles say only "open the child run and read the real error". The honest output is the article plus a note that the diagnosis is incomplete. KB-010 is a transform failure with its own resolution branches, and the expected labels treat it as a match. Testing article data means new wrapper articles need no code change.
-
-- **Status.** Open for KB-010. Whether it should also be `needs_child_error` is undecided; see the open items in [BUILD_PLAN.md](BUILD_PLAN.md).
+- **Decision.** A matched ticket gets `needs_child_error` when its message is a pure wrapper: nothing but "an inner activity failed", with no error of its own (`wrapperOnly`). In the samples that is the three KB-009 tickets.
+- **Alternatives.** Use the article's `wrapper-error` tag (would include KB-010 and KB-016); use the tag plus an `Orchestration` category (would include KB-016); keep a fixed list of article IDs.
+- **Why.** The label review settled it: INC-38140 (KB-016) and INC-26226 (KB-010) are `matched`, and only the KB-009 tickets are `needs_child_error`. The difference is in the ticket. KB-016 and KB-010 tickets carry a real message that names what failed and what to open next, and their articles give a concrete action. A KB-009 ticket says nothing beyond "something inside failed", so the diagnosis cannot start without the child run. No article field separates KB-009 from KB-016, so an article-based test could not reproduce the labels.
 
 ## D12. One bad ticket does not stop the batch
 

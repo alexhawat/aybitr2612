@@ -101,7 +101,8 @@ src/
     eval.ts
 tests/                       Unit tests, no network
 eval/
-  expected.json              Expected result per sample ticket, with evidence and notes
+  golden.json                The golden set: one reviewed label per sample ticket
+  expected.json              The labels as first proposed, before review
   synthetic.json             Held-out synthetic tickets with labels
   thresholds.json            Thresholds: strict defaults, tuned values per provider
 data/

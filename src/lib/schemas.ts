@@ -238,7 +238,7 @@ export type JudgeOutcome = z.infer<typeof JudgeOutcomeSchema>;
 // Output
 // ---------------------------------------------------------------------------
 
-/** matched, needs_child_error and no_match are the names in eval/expected.json. */
+/** matched, needs_child_error and no_match are the names in eval/golden.json. */
 export const ResultStatusSchema = z.enum(['matched', 'needs_child_error', 'no_match', 'failed']);
 export type ResultStatus = z.infer<typeof ResultStatusSchema>;
 
@@ -349,7 +349,7 @@ export type RunOutput = z.infer<typeof RunOutputSchema>;
 // Evaluation
 // ---------------------------------------------------------------------------
 
-/** One entry of eval/expected.json. Specification: docs/specs/08-evaluation.md */
+/** One entry of eval/golden.json (and of the proposal, eval/expected.json). Specification: docs/specs/08-evaluation.md */
 export const ExpectedLabelSchema = z
   .looseObject({
     ticket_id: z.string().min(1),

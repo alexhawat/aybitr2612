@@ -14,9 +14,12 @@ export interface RenderInput {
   kbFromSnapshot: boolean;
 }
 
-/** True for orchestration wrapper articles, which yield needs_child_error. */
-export function isOrchestrationWrapper(_article: Article): boolean {
-  throw new NotImplementedError('isOrchestrationWrapper', 'stage 4');
+/**
+ * True when a matched ticket is a pure wrapper with no error of its own, which
+ * yields needs_child_error. Decided by the ticket, not the article.
+ */
+export function needsChildError(_ticket: ParsedTicket): boolean {
+  throw new NotImplementedError('needsChildError', 'stage 4');
 }
 
 export function renderResult(_input: RenderInput): TicketResult {
