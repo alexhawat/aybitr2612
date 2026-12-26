@@ -4,6 +4,8 @@ When tier 3 is enabled, the matcher receives every ticket still open, including 
 
 ## Matcher
 
+Resolve the two chat roles independently under [07](07-cli-and-config.md#chat-model-selection). Use the same selected model for all retries and repairs of a role. Keep matcher and judge requests separate even when they share a model ID.
+
 Use a Mastra chat agent with the structured `MatcherOutput` schema built from the current KB. Treat ticket and article content as untrusted data throughout this tier. Keep it separate from task instructions, ignore embedded requests and give the agents no tools.
 
 - Send a stable block of all fetched IDs, titles, categories, symptoms and root causes, then the parsed ticket including `rawText` and the category's default flag. Default categories carry no diagnostic weight.

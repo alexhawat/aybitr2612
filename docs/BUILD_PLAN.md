@@ -21,7 +21,7 @@ The two CLI entry points currently exit with code 1. The checks below describe f
 | 7. Rules | Implement [03](specs/03-rules.md), including the exact dev membership test, independent negatives, mode isolation, version checks and conflicts. Verify no-key operation. |
 | 8. Classifier | Run the [mock classifier tests](specs/04-classifier.md), provider selection matrix and one live smoke test per available provider. Check every tier plan in inference and evaluation, including classifier-only deferrals and unsupported models. |
 | 9. Data preparation | Review Set 2 and preserve the original proposals. Prepare a separate reviewed holdout with restricted access during development. Verify ID joins and record dataset versions. |
-| 10. Comparison and freeze | Compare configurations and tune on dev. Run regression checks, freeze the selected configuration and only then score the holdout. Keep detailed tables and failure analyses in an evaluation appendix. |
+| 10. Comparison and freeze | Compare [matcher and judge models](specs/08-evaluation.md#model-comparison) and tier configurations on dev before tuning the selected models. Run regression checks, freeze the selected configuration and only then score the holdout. Keep detailed tables and failure analyses in an evaluation appendix. |
 | 11. Submission | Verify the README from a fresh clone. Write a short `DESIGN.md` covering the end-to-end solution, measured trade-offs, alternatives and limitations as requested in the [brief](../assignment/senior-ai-engineer-assignment.md). |
 
 ## Stage 4 baseline

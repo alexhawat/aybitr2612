@@ -27,7 +27,7 @@ For a matched KB-010 or KB-016, copy the first resolution step into `action` to 
 
 ## Results file
 
-Write one result per input position in order, even for invalid elements or repeated IDs. The run records the effective `judgePolicy` and `tiers` array per [07](07-cli-and-config.md#tier-selection), UTC start time, input path, KB source and size, and configured model IDs (`null` for disabled or unavailable roles). Count every status, only rows with a decider, and every low-confidence flag. List duplicate IDs in first-seen order with all one-based positions. Use zero counts and empty lists for an empty batch.
+Write one result per input position in order, even for invalid elements or repeated IDs. The run records the effective `judgePolicy` and `tiers` array per [07](07-cli-and-config.md#tier-selection), UTC start time, input path, KB source and size, and provider-qualified model IDs in `run.models` (`null` for disabled or unavailable roles). Count every status, only rows with a decider, and every low-confidence flag. List duplicate IDs in first-seen order with all one-based positions. Use zero counts and empty lists for an empty batch.
 
 Complete example for the input `[{}]` with `--tiers 1 --offline-kb`:
 
