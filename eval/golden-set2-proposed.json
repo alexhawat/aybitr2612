@@ -1,0 +1,536 @@
+[
+  {
+    "ticket_id": "INC-44368",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "Value: 'RSH'. Allowed values: LOAD, DISCHARGE, SHIFT",
+    "notes": "Central rejected a populated move code. The middleware needs a mapping to an accepted type.",
+    "design_note": "Distinguish a code check from a missing key.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-88374",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-015"
+    ],
+    "evidence": "The wait operation timed out.),Server=10.24.8.16",
+    "notes": "The source connection times out at a private terminal address. Check the route from the runtime to SQL.",
+    "design_note": "Use the connection side and host to distinguish an Azure target outage.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-30666",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-019"
+    ],
+    "evidence": "System.OutOfMemoryException' was thrown.,Source=Oracle.ManagedDataAccess",
+    "notes": "The Oracle reader ran out of memory during a full extract. Splitting the read limits buffering.",
+    "design_note": "Localize memory pressure to the source driver.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-53800",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-021"
+    ],
+    "evidence": "Column 'gate_lane' not found in any table",
+    "notes": "The ODS insert still selects the old lane field after a rename. Update the source mapping.",
+    "design_note": "Test an explicit field rename during ingestion.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-35884",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-023"
+    ],
+    "evidence": "Key 'raw.TOS.<ENTITY>' has conflicting put-operation from commit <HASH>",
+    "notes": "A competing catalog commit updated the same key during refresh. Retrying against the new head should work.",
+    "design_note": "Recognize an optimistic concurrency failure from the catalog response.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-47216",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-027"
+    ],
+    "evidence": "total_moves, discharge_moves and load_moves are NULL in the MW view",
+    "notes": "The visit exists and its moves are in the fact table. The middleware lacks the visit totals.",
+    "design_note": "Identify a missing aggregate from a user comparison alone.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-41195",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "EquipmentClass must be one of [QC, RTG, TT, OTHER]. Received 'E-RTG'",
+    "notes": "The new equipment class goes through unchanged and fails the Central enumeration check.",
+    "design_note": "Check a nonempty hyphenated code in a full upload.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-94959",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-015"
+    ],
+    "evidence": "No connection could be made because the target machine actively refused it.",
+    "notes": "The terminal SQL listener refused the runtime connection before schema discovery. Check the source service and port.",
+    "design_note": "Generic SQL Database wording also appears on source connections.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-23583",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-019"
+    ],
+    "evidence": "Type=System.OutOfMemoryException,Message=Exception of type 'System.OutOfMemoryException' was thrown.,Source=Oracle.ManagedDataAccess",
+    "notes": "The managed reader exhausts memory while streaming the archive. Range partitions would reduce each read.",
+    "design_note": "Keep the driver identity visible in a clipped stack trace.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-22193",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-021"
+    ],
+    "evidence": "Column 'old_visit_ref' not found in any table",
+    "notes": "The ODS projection requests the retired visit reference. Reconcile it with the current field list.",
+    "design_note": "Use the available fields when the activity has a different name.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-19380",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-023"
+    ],
+    "evidence": "NessieReferenceConflictException: The following conflicts have been detected: Key 'lake.<SOURCE>.<SOURCE_TABLE>'",
+    "notes": "Both runs published metadata for the same table together. Offset the refreshes if it recurs.",
+    "design_note": "Separate a branch conflict from a duplicate row.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-49314",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-027"
+    ],
+    "evidence": "CAST(NULL AS BIGINT) AS LoadMoves",
+    "notes": "The view projects a constant NULL for a move measure that has source rows. It needs a per-visit aggregate.",
+    "design_note": "Use a view excerpt from acceptance testing as evidence.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-75732",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "[DIVERTED], expected one of [PLANNED, ACTIVE, CLOSED]",
+    "notes": "The visit status falls outside the interface list. Confirm how Central wants diverted visits classified.",
+    "design_note": "Recognize a domain violation reported as distinct values.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-52132",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-015"
+    ],
+    "evidence": "A socket operation was attempted to an unreachable network.),Server=192.168.42.7",
+    "notes": "The runtime lost its route to the terminal subnet during the lookup. Restore the tunnel before retrying.",
+    "design_note": "A watermark read can fail before the source receives a query.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-52029",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-019"
+    ],
+    "evidence": "Type=System.OutOfMemoryException,Message=Insufficient memory to continue the execution of the program.,Source=Oracle.ManagedDataAccess",
+    "notes": "The full Oracle read exceeds runtime memory with the CLOB included. Excluding that field is a direct test.",
+    "design_note": "Distinguish client memory exhaustion from a server resource code.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-23751",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-021"
+    ],
+    "evidence": "Column 'iso_size_type' not found in any table",
+    "notes": "The insert uses the former source spelling. Align the ODS projection with the new export.",
+    "design_note": "A partial SQL statement still identifies the failing layer.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-70566",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-023"
+    ],
+    "evidence": "Key 'staging.<SOURCE>.<ENTITY>' has conflicting put-operation from commit <HASH>",
+    "notes": "A concurrent writer changed the catalog version for the staging key. Retrying the commit addresses the conflict.",
+    "design_note": "A staging path alone does not establish a leftover directory.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-47532",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-027"
+    ],
+    "evidence": "all three move counters come through as NULL before we send the file",
+    "notes": "The move detail exists but the outbound view lacks all three totals. Verify the view definition since the report alone cannot prove placeholders.",
+    "design_note": "Locate the first missing values upstream of the dashboard.",
+    "group": "A"
+  },
+  {
+    "ticket_id": "INC-15439",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-002"
+    ],
+    "evidence": "[Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded",
+    "notes": "The source Flight endpoint missed its deadline while reading metadata. A retry succeeded without configuration changes.",
+    "design_note": "Move the timeout from watermark retrieval to schema discovery.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-24697",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-003"
+    ],
+    "evidence": "Error code 8645.",
+    "notes": "Inner code 8645 identifies a wait for SQL query memory. Stagger the competing loads.",
+    "design_note": "Exercise the memory branch of the capacity article.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-94446",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-005"
+    ],
+    "evidence": "'dm.<ENTITY> DIM'. The duplicate key value is (<HASH>)",
+    "notes": "Two effective periods give the same mart dimension hash. Correct the overlapping mapping before reloading.",
+    "design_note": "Use the target schema and key type to interpret 2627.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-33439",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-007"
+    ],
+    "evidence": "Could not find stored procedure 'dm.udp_default_full_load_<ENTITY>_DIM_table'",
+    "notes": "The renamed dimension lacks its generated full-load procedure. Check the deployment package.",
+    "design_note": "Recognize the absent procedure in a SqlClient exception.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-16261",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-026"
+    ],
+    "evidence": "Every block is short in the warehouse, both 20 ft and 40 ft",
+    "notes": "The warehouse undercounts across blocks and sizes, especially for older visits moved recently. Check which timestamp drives incremental selection.",
+    "design_note": "Check direction, scope and timing of a reconciliation discrepancy.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-29331",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-010"
+    ],
+    "evidence": "Transform job execution failed with error state: Terminated",
+    "notes": "The external transform reached a terminal failure state. Its run output is needed to choose the compute fix.",
+    "design_note": "A named compute failure qualifies as matched even without the exception.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-57726",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-012"
+    ],
+    "evidence": "Found 31x NULL values in column: <AREA_KEY>",
+    "notes": "New areas lack reference rows, so the join yields empty keys. Add the area mappings.",
+    "design_note": "Distinguish a missing dimension key from an unsupported classification.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-99832",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-016"
+    ],
+    "evidence": "Fail - Central MW Full Load failed: Central MW Full Load failed.",
+    "notes": "The parent deliberately reports the failed middleware run after the mart finishes. Investigate and rerun that child separately.",
+    "design_note": "Apply the reviewed parent-failure exception to a full run.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-33362",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-018"
+    ],
+    "evidence": "Query source database timeout after '7200' seconds.",
+    "notes": "The full middleware read reaches the two-hour query limit. Review the history plan or split the date range.",
+    "design_note": "Separate query execution time from waiting for a landing file.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-78584",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-020"
+    ],
+    "evidence": "SQL1109N  The command was not processed because the database manager failed to load the following DLL",
+    "notes": "The IBM client cannot load its library after a runtime update. Check the driver installation and PATH.",
+    "design_note": "Fail at the first metadata call before any rows move.",
+    "group": "B"
+  },
+  {
+    "ticket_id": "INC-84175",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-001"
+    ],
+    "evidence": "Folder already exists at path: \"<DATA_LAKE>\".staging.TOS.<ENTITY>",
+    "notes": "The child identifies an existing staging folder after cancellation. Clear that entity’s leftover path before retrying.",
+    "design_note": "Look past the Switch wrapper to the create failure.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-41954",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-004"
+    ],
+    "evidence": "A severe error occurred on the current command. The results, if any, should be discarded.,Source=.Net SqlClient Data Provider,SqlErrorNumber=0",
+    "notes": "SQL error 0 interrupted the source read, so the file write could not finish. The recorded failover supports a dropped connection.",
+    "design_note": "Trace the outer file error to its nested SQL cause.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-55643",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-006"
+    ],
+    "evidence": "'stg.<ENTITY>'. The duplicate key value is (<TERMINAL>, <VISIT_ID>)",
+    "notes": "The staging sink rejects a readable key repeated within one extract. Keep the latest version in that batch.",
+    "design_note": "Ignore the FACT parent and the clipped repeat of the exception.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-88879",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-011"
+    ],
+    "evidence": "Input text cannot be formatted to date Details Invalid format: \"23/11/2026 18:07\"",
+    "notes": "The staging parser rejects a day-first timestamp. Adjust the conversion to handle the supplied format.",
+    "design_note": "A common staging creation step and a misleading category compete with a complete parse error.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-22954",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-014"
+    ],
+    "evidence": "Database '<DATABASE>' on server '<SQL_SERVER>' is not currently available.",
+    "notes": "The target is unavailable before the logging procedure can execute. A grant would have no effect.",
+    "design_note": "The usual watermark permission step fails during connection instead.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-37025",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-017"
+    ],
+    "evidence": "The service is unavailable. No healthy upstream for /landing/announce",
+    "notes": "The exported file exists and the Central announcement endpoint has no healthy upstream. Check Central availability before resending.",
+    "design_note": "A gateway status also occurs on source reference fetches. The destination decides.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-98393",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-022"
+    ],
+    "evidence": "GET source reference schema failed: Invoking endpoint failed with HttpStatusCode - '502 : BadGateway'",
+    "notes": "The source gateway failed before the schema arrived. Retry the reference call before considering mapping changes.",
+    "design_note": "ODS and column lookup names can mimic a removed field.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-53692",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-008"
+    ],
+    "evidence": "EXECUTE permission was denied on the object 'udp_InsertWatermark', database '<DATABASE>', schema 'adm'",
+    "notes": "The child reached SQL and lacks permission on the admin watermark procedure. Restore the schema grant.",
+    "design_note": "A nested SQL denial resolves the otherwise generic loop failure.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-88871",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "Value 'EXTRA' is not one of [REGULAR, INDUCEMENT]",
+    "notes": "The null count is zero. The only rejected field contains an unmapped call type.",
+    "design_note": "Read the count before acting on the NULL warning in a truncated report.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-15485",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-003"
+    ],
+    "evidence": "Error code 1104. A severe error occurred on the current command.",
+    "notes": "The inner storage code and full database explain why the command aborted. Free space before retrying.",
+    "design_note": "A generic severe-command footer follows a specific capacity failure.",
+    "group": "C"
+  },
+  {
+    "ticket_id": "INC-44663",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "'audit.FileRun'. The duplicate key value is (<UUID>, <FILE_NAME>)",
+    "notes": "The duplicate identifies a file audit record. Neither mart hashing nor staging deduplication changes audit inserts.",
+    "design_note": "Reject 2627 on an unrelated table.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-12102",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "EXECUTE permission was denied on the object 'udp_default_full_load_<ENTITY>_DIM_table', database '<DATABASE>', schema 'dm'",
+    "notes": "The mart procedure exists but the caller lacks execution rights in dm. Neither generating the procedure nor granting adm access would help.",
+    "design_note": "Combine the object from KB-007 with the error number from KB-008.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-37544",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "waiting for '<TERMINAL>/control/<UUID>.approved'",
+    "notes": "The timeout is on a manual prerequisite. No source query or landing request started.",
+    "design_note": "Preserve the two-hour limit while changing what is waiting.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-44758",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "warehouse shows 412 TEU more than TOS, all in block <BLOCK>",
+    "notes": "The localized overcount is consistent with the duplicate mapping described. The yard article addresses lost position updates across blocks.",
+    "design_note": "Reverse the sign and narrow the scope of the yard discrepancy.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-91361",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "ORA-01652: unable to extend temp segment by 128 in tablespace TEMP",
+    "notes": "Oracle exhausted temporary tablespace on the server. Adding memory to the copy worker does not address that limit.",
+    "design_note": "Keep the Oracle driver and large read but change the exhausted resource.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-16135",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "401 : Unauthorized', message - '{\"error\":\"invalid_token\",\"error_description\":\"The access token expired\"}",
+    "notes": "The reference API rejected an expired token. The gateway retry article assumes a transient upstream failure.",
+    "design_note": "Keep the REST operation and change its response.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-11482",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "row number 418: found more columns than expected column count: 12",
+    "notes": "An unquoted separator breaks the file reader on a single row. The KB has no delimited-file parsing fix.",
+    "design_note": "Test abstention on a malformed input record.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-41923",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "Host key fingerprint mismatch. Expected fingerprint: <EXPECTED_HASH>. Actual fingerprint: <ACTUAL_HASH>",
+    "notes": "SFTP host verification failed after a key rotation. No article covers host identity verification.",
+    "design_note": "Test an unrelated transport failure with hash placeholders.",
+    "group": "D"
+  },
+  {
+    "ticket_id": "INC-94750",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "evidence": "Inner activity name: Switch, Error: Activity failed because an inner activity failed",
+    "notes": "The loop names a Switch but gives no child diagnostic. Inspect the failed iteration.",
+    "design_note": "Check that a repeated wrapper supplies no extra evidence.",
+    "group": "E"
+  },
+  {
+    "ticket_id": "INC-49426",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "evidence": "Inner activity name: Switch source type, Error: Activity failed because an inner activity failed",
+    "notes": "The routing branch is named but its failed operation is absent. Retrieve the child run error.",
+    "design_note": "A longer full load still supplies only a wrapper.",
+    "group": "E"
+  },
+  {
+    "ticket_id": "INC-62673",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-024"
+    ],
+    "evidence": "Duration: 604800",
+    "notes": "A full raw copy ends with an empty error exactly seven days later. The timeout is inferred, so verify that throughput stalled.",
+    "design_note": "Combine the elapsed time and empty tail as in the reviewed full-copy case.",
+    "group": "E"
+  },
+  {
+    "ticket_id": "INC-81507",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-025"
+    ],
+    "evidence": "InternalServerError executing request",
+    "notes": "Only the orchestration request error is present. The platform article fits this pattern, though transience is unconfirmed.",
+    "design_note": "Recognize a bare request failure without inventing a child step.",
+    "group": "E"
+  }
+]
