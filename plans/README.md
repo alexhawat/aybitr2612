@@ -1,0 +1,55 @@
+# Wave plans
+
+One plan per branch and pull request. Each plan lists its waves, the tests written first, and a verify gate. The specs in `docs/specs/` define behaviour; these plans define the order of work.
+
+| Plan | Scope | Spec | Depends on | Can run alongside | Status |
+|------|-------|------|------------|-------------------|--------|
+| [0001](0001-foundation-wave-plan.md) | Foundation: contracts, configuration, shared utilities | `docs/specs/01-data-contracts.md` | — | — | TODO |
+| [0010](0010-load-and-parse-wave-plan.md) | Load and parse: ticket file, IDs, deterministic parser | `docs/specs/02-load-and-parse.md` | 0001 | 0050 | TODO |
+| [0020](0020-rules-wave-plan.md) | Tier 1: rule engine and rule table | `docs/specs/03-rules.md` | 0001, 0010 | 0030, 0040, 0050 | TODO |
+| [0030](0030-classifier-wave-plan.md) | Tier 2: decision-model classifier | `docs/specs/04-classifier.md` | 0001, 0010 | 0020, 0040, 0050 | TODO |
+| [0040](0040-matcher-verify-judge-wave-plan.md) | Tier 3: matcher, verification and judge | `docs/specs/05-matcher-verify-judge.md` | 0001, 0010 | 0020, 0030, 0050 | TODO |
+| [0050](0050-render-and-output-wave-plan.md) | Render and output: statuses, results file, measurements | `docs/specs/06-render-and-output.md` | 0001 | 0010, 0020, 0030, 0040 | TODO |
+| [0060](0060-workflow-and-cli-wave-plan.md) | Workflows and the resolve command | `docs/ARCHITECTURE.md` | 0010, 0020, 0030, 0040, 0050 | — | TODO |
+| [0070](0070-evaluation-wave-plan.md) | Evaluation: scorer, eval command, tuning, comparisons | `docs/specs/08-evaluation.md` | 0060 | — | TODO |
+| [0080](0080-data-and-freeze-wave-plan.md) | Data, live qualification and freeze | `docs/specs/08-evaluation.md` | 0070 | — | TODO |
+| [0090](0090-submission-wave-plan.md) | Submission: design document, README, repository hygiene | `docs/BUILD_PLAN.md` | 0080 | — | TODO |
+
+## Order
+
+```
+0001 foundation
+  ├─ 0010 load and parse ──┬─ 0020 rules ───────────────┐
+  │                        ├─ 0030 classifier ──────────┤
+  │                        └─ 0040 matcher, verify, judge┤
+  └─ 0050 render and output ─────────────────────────────┤
+                                                         v
+                                              0060 workflows and resolve command
+                                                         v
+                                              0070 evaluation
+                                                         v
+                                              0080 data, live qualification, freeze
+                                                         v
+                                              0090 submission
+```
+
+- 0020, 0030, 0040 and 0050 touch separate files and can run in parallel once 0010 is merged (0050 needs only 0001).
+- From 0060 on the plans are serial.
+- The tool first resolves tickets end to end at the end of 0060.
+
+## Live gates
+
+| Gate | Needed by | Owner | What it is |
+|------|-----------|-------|------------|
+| `chat-key` | 0060 (WV), 0080; optional in 0040 | operator | One Anthropic or OpenAI API key |
+| `decision-key` | optional in 0030, 0060, 0080 | operator | An OpenAI Decisions or TypeSafe key for tier 2 |
+| `label-review` | 0080 | operator | Review of the 50 set-2 label proposals |
+| `holdout-author` | 0080 | operator | An independent writer and reviewer for the holdout |
+| `fresh-clone` | 0090 | operator | A run of the README on a clean machine |
+| `submit` | 0090 | operator | The decision to send |
+
+## Roles
+
+- `wave-plan-executor` does the implementation waves.
+- `test-creator` writes the failing tests in W1 and turns them green-marked in each `Wn.R`.
+- `wave-verifier` runs the verify gate and writes the verdict against a commit SHA.

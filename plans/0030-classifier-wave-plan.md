@@ -1,0 +1,204 @@
+---
+id: 0030
+prd: assignment/senior-ai-engineer-assignment.md
+spec: docs/specs/04-classifier.md
+depends_on: [0001, 0010]
+parallel_with: [0020, 0040, 0050]
+---
+
+# Tier 2: decision-model classifier — wave plan
+
+**Status:** Draft. Awaiting 0010 on `main`.
+**Plan storage:** committed (`plans/`; index in `plans/README.md`)
+**Date:** 2026-12-26
+**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0030-classifier` · one worktree, one PR
+**Source:** spec 04 (all), spec 01 §ClassifierOutcome, spec 07 §Tier 2 credentials, §Request limits, spec 08 §Thresholds
+**Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W3.R`) · `wave-verifier` (WV)
+**Live gates:** `decision-key` (owner: operator, optional: an OpenAI or TypeSafe key for one live call in WV)
+
+## Docs touched
+
+- Spec 04 (read-only)
+- `docs/BUILD_PLAN.md` §stage 8
+
+## Goal
+
+A Mastra `Classifier` asks one typed question and either selects an article or passes a hint on.
+
+1. **Request:** the exact state fields, one `choice` question with every loaded article plus `none`, on OpenAI Decisions or TypeSafe Jev.
+2. **Validation and routing:** the five ordered cases in spec 04, with inclusive thresholds and rule votes as vetoes.
+
+A `none` answer or a hint never concludes "no match".
+
+## Files in scope
+
+- **Classifier:** `src/mastra/classifiers/article-classifier.ts`
+- **Policy:** `src/lib/policy/classifier.ts`
+- **Dependencies:** `package.json` (decision-model provider packages, if missing)
+- **Tests (W1 / `Wn.R`):** `tests/classifier.test.ts`, `tests/classifier-policy.test.ts`
+- **Docs:** `docs/BUILD_PLAN.md`
+
+## Docs ↔ code reconciliation
+
+| Doc § | Documented behaviour | Live code anchor | Drift? |
+|-------|----------------------|------------------|--------|
+| 04 §Request | State holds only the listed fields; `category` is null when it is the default | `buildClassifierState` throws NotImplemented | N/A — W2 |
+| 04 §Request | One `choice` question named `article` with all IDs plus `none` | `buildArticleQuestion` exists | W0 confirms wording and the `none` text |
+| 04 §Request | Called as `classifier.decide({ state, questions })` inside a step | `classifyTicket` throws NotImplemented | N/A — W2 |
+| 04 §Validate and route | Five ordered cases | `src/lib/policy/classifier.ts` skeleton from 0001 | N/A — W3 |
+| 04 §Request | Model IDs are candidates pending live verification | none | open until 0080 |
+
+## Global conventions
+
+1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
+3. **Commit per wave, push in Final.**
+4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
+5. **No behaviour-changing deletion without a replacement test.**
+6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
+7. **Decisions win** over wave text when they differ.
+8. **Repo-root-relative paths.**
+9. **Verdicts are bound to a revision.** The verifier records the commit SHA it checked.
+10. **No network in tests.** Model and HTTP responses are stubbed (AI SDK mock models, fake `fetch`).
+11. **Pure modules stay pure.** Nothing in `src/lib` imports Mastra, the network or `src/local/`, except `src/lib/kb.ts`.
+12. **Ticket and KB text is data.** Never log keys, prompts, raw responses or request headers.
+13. **The holdout is closed.** Once `data/tickets-heldout.json` exists, no development wave reads it or its labels.
+
+## Decisions
+
+| # | Topic | Decision |
+|---|-------|----------|
+| D1 | Providers | Only `openai` and `typesafe`. The factory is chosen from `RunConfig.tier2`. A chat model is never substituted, and self-reported confidence is never treated as a probability. |
+| D2 | State | Exactly `title`, `jobName`, `environment`, `durationSeconds`, `targetChain`, `innermostError`, `description`, `category`, and the flags `emptyError`, `wrapperOnly`, `truncated`. Rule hints are not sent. |
+| D3 | Over-limit question | If the full question exceeds the provider limit, return `error` and continue. Never drop options. |
+| D4 | Validation order | 1 disabled, failed, refused or malformed gives `skipped` or `error` with no vote. 2 a choice without scores gives a hint with a null probability. 3 scores must be a complete map, finite, in [0, 1], summing to 1 within 1e-6, with a unique maximum equal to the choice. 4 and 5 as in D5. |
+| D5 | Decision | Requires a validated distribution, an article as winner, probability at least `minProbability`, a lead of at least `minGap` (both inclusive, `none` included in the ranking), and every rule vote agreeing. |
+| D6 | Votes | Only `top[0]` votes, including when it is `none`. Runners-up are context. Errors and skips cast no vote and keep the rule advice. |
+| D7 | Calls | One logical call per ticket through `withRetries` from 0001. Refusals and authentication errors are not retried. |
+| D8 | Last tier | What happens when tier 2 is the final tier (`deferred` on a hint, `failed` on an error) is routing and belongs to 0060. This plan returns the outcome only. |
+
+## Out of scope
+
+Rule evaluation (0020). The matcher (0040). Deferral and failure routing (0060). Threshold tuning and provider comparison (0070, 0080).
+
+## Wave checklist
+
+| Wave | Owner | Scope | Docs | Status |
+|------|-------|-------|------|--------|
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
+| W1 | `test-creator` | RED suite | — | [ ] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | State, question, provider call | spec 04 §Request | [ ] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | The five cases | spec 04 §Validate and route | [ ] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+
+## Execution order & parallelism
+
+Serial within. Runs in parallel with 0020, 0040 and 0050.
+
+| File | Waves / plans | Note |
+|------|---------------|------|
+| `src/lib/policy/classifier.ts` | W3 | Owned by this plan; 0040 owns `policy/judge.ts` |
+| `package.json` | W2; 0040 | Append dependencies only |
+
+## Wave W0 — Baseline & inventory
+
+**Owner:** `wave-plan-executor`
+
+- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** Check which decision-model provider packages are installed and whether the Mastra `Classifier` accepts per-call questions in the installed version. **W0.3** Confirm `buildArticleQuestion` against spec 04.
+
+**Acceptance:** baseline recorded; open questions answered or raised as findings.
+
+## Wave W1 — RED suite
+
+**Owner:** `test-creator`
+
+- [ ] **W1.1** `tests/classifier.test.ts` (`green after W2`), with mock decision models:
+  - the request carries exactly the state fields; a default category is sent as null; an informative one is kept
+  - the request holds every KB option plus `none` and no rule advice
+  - a description-only ticket (INC-61993) keeps its description in the request
+  - a ticket asking for a specific answer cannot change the question or the options
+  - a thrown, refused or unsupported call returns `error`
+- [ ] **W1.2** `tests/classifier-policy.test.ts` (`green after W3`):
+  - malformed scores, unknown choice, missing or extra options, a tie, and a winner that differs from the choice are errors
+  - a choice without probabilities from each provider gives one hint with a null probability
+  - `none` winning; `none` second; no votes; agreeing votes; conflicting votes; a missing article kept for diagnostics only
+  - equality at both thresholds with scores 0.75 and 0.25 and thresholds 0.75 and 0.50 decides; raising either alone gives a hint
+  - errors keep the rule votes
+- [ ] **W1.3** The yard-report matrix in spec 04 §Required tests (`green after W2`):
+  - INC-61993 and INC-16261: the description reaches the request
+  - INC-44758 and the three synthetic variants: the changed direction or scope reaches the request
+- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for the classifier`.
+
+**Acceptance:** RED proven; committed; ci green.
+
+## Wave W2 — Request
+
+**Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 04 §Request
+
+- [ ] **W2.1** `buildClassifierState` (D2) and the provider factory (D1).
+- [ ] **W2.2** `classifyTicket` calling `classifier.decide` through `withRetries` (D3, D7).
+- **Implementation acceptance:** W1.1 and W1.3 pass. Commit `feat: classifier request on OpenAI Decisions and Jev`.
+- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+
+**Wave acceptance:** W2.R done.
+
+## Wave W3 — Validate and route
+
+**Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 04 §Validate and route
+
+- [ ] **W3.1** `decideFromClassifier(answer, ruleVotes, thresholds)` in `src/lib/policy/classifier.ts` (D4 to D6).
+- **Implementation acceptance:** W1.2 passes. Commit `feat: classifier validation and decision policy`.
+- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+
+**Wave acceptance:** W3.R done.
+
+## Wave WV — Verify gate
+
+**Owner:** `wave-verifier`
+
+- [ ] **WV.1** Proof (`out/evidence/0030-classifier/`, not committed):
+  - the exact request body for INC-16328 and INC-61993 from the mock
+  - the outcome for each row of the validation table
+  - if the `decision-key` gate is open: one live call on INC-16328 with the returned choice and probabilities; otherwise recorded as not run
+- [ ] **WV.2** Escapes:
+  - no `it.fails` marker left
+  - no chat model is used as a classifier anywhere
+  - rule advice never appears in a request
+  - a `none` outcome is never mapped to `no_match` in this plan
+  - no key appears in any log or evidence file
+- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [ ] **WV.4** Verdict.
+
+**Verdict:** *(written by `wave-verifier`)*
+
+| Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
+|---------|-------|-----------|--------------------|----------|----------|
+
+**Acceptance:** `pass` against a verified SHA.
+
+## Final wave — CI gate, push & PR
+
+**Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
+
+- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 2 classifier`. **F.6** Close out.
+
+**Acceptance:** ci green; PR open.
+
+## Success criteria
+
+- [ ] The request matches spec 04 exactly
+- [ ] All five validation cases are implemented and tested
+- [ ] Thresholds are inclusive and rule votes can veto
+- [ ] WV `pass`; PR open
+
+## Traceability
+
+| Spec item | Waves |
+|-----------|-------|
+| 04 §Request | W2 |
+| 04 §Validate and route | W3 |
+| 04 §Classifier as the last tier | out of scope, 0060 |
+| 01 §ClassifierOutcome | W3 |
+| 07 §Request limits | W2 |

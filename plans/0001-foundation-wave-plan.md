@@ -1,0 +1,231 @@
+---
+id: 0001
+prd: assignment/senior-ai-engineer-assignment.md
+spec: docs/specs/01-data-contracts.md
+depends_on: []
+parallel_with: []
+---
+
+# Foundation: contracts, configuration, shared utilities — wave plan
+
+**Status:** Draft. Ready to start.
+**Plan storage:** committed (`plans/`; index in `plans/README.md`)
+**Date:** 2026-12-26
+**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0001-foundation` · one worktree, one PR
+**Source:** spec 01 (all), spec 07 §Commands and flags, §Tier selection, §Judge selection, §Chat model selection, §Environment and provider selection, §Request limits; spec 08 §Thresholds; ARCHITECTURE §Data handling
+**Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W4.R`) · `wave-verifier` (WV)
+**Live gates:** none
+
+## Docs touched
+
+- Specs 01, 07, 08 (read-only)
+- `docs/BUILD_PLAN.md` §Current checkout (stages 0 and 1)
+- `README.md` §Status
+
+## Goal
+
+Every later plan builds on three things that do not exist in their target form yet. This plan makes them real:
+
+1. **Contracts** in `src/lib/schemas.ts` match spec 01: rule hits with reasons, the four verification routes, per-candidate judge outcomes, the `deferred` status, and the cross-field checks.
+2. **Configuration**: flags and environment are parsed and validated once into an immutable run configuration (tier plan, rule mode, judge policy, models, providers, thresholds), with every rejection rule in spec 07.
+3. **Shared utilities**: the retry and timeout wrapper, ticket fixtures for tests, and local trace storage.
+
+No ticket is resolved by this plan.
+
+## Files in scope
+
+- **Contracts:** `src/lib/schemas.ts`
+- **Configuration:** `src/lib/config.ts`, `src/lib/thresholds.ts` (new), `eval/thresholds.json`
+- **Utilities:** `src/lib/retry.ts` (new), `src/lib/policy/{classifier,judge}.ts` (new, empty typed skeletons), `src/lib/policy.ts` (re-exports only)
+- **Mastra:** `src/mastra/index.ts` (storage)
+- **Tests (W1 / `Wn.R`):** `tests/schemas.test.ts`, `tests/config.test.ts`, `tests/thresholds.test.ts`, `tests/retry.test.ts`, `tests/fixtures/tickets.ts` (new helper)
+- **Docs:** `docs/BUILD_PLAN.md`, `README.md`
+
+## Docs ↔ code reconciliation
+
+| Doc § | Documented behaviour | Live code anchor | Drift? |
+|-------|----------------------|------------------|--------|
+| 01 §RuleOutcome | `hits` lists every matching rule with a `reasons` array; `decided` names its primary `ruleId` | `src/lib/schemas.ts` `RuleOutcomeSchema` has `hints` with one `reason` | Drift — W2 |
+| 01 §VerifyOutcome | Routes `render`, `judge`, `retry`, `failed`; reason `no_verified_candidates` | `VerifyOutcomeSchema` has two routes and four reasons | Drift — W2 |
+| 01 §JudgeOutcome | Per candidate `outcome` of `accepted`, `rejected` or `unavailable` | `JudgeVerdictSchema` has a boolean `explains` | Drift — W2 |
+| 01 §TicketResult | Status `deferred`, with no decider or article | `ResultStatusSchema` has four statuses | Drift — W2 |
+| 07 §Commands and flags | Flags, defaults and every rejection rule | `src/lib/config.ts` `parseResolveArgs` throws NotImplemented | N/A — W3 |
+| 07 §Tier selection | Seven tier plans; contradictions rejected | none | N/A — W3 |
+| 08 §Thresholds | `default` plus an `overrides` array keyed by stage, provider and model | `eval/thresholds.json` has `default` and a `providers` map | Drift — W3 |
+| 07 §Request limits | 30 s per attempt, two retries at 1 s and 2 s, permanent errors not retried | `src/lib/kb.ts` has its own loop; nothing shared | N/A — W4 |
+| ARCHITECTURE §Data handling | Tracing stays local | `src/mastra/index.ts` uses in-memory storage | Drift — W4 |
+
+## Global conventions
+
+1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
+3. **Commit per wave, push in Final.**
+4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
+5. **No behaviour-changing deletion without a replacement test.**
+6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
+7. **Decisions win** over wave text when they differ.
+8. **Repo-root-relative paths.**
+9. **Verdicts are bound to a revision.** The verifier records the commit SHA it checked.
+10. **No network in tests.** Model and HTTP responses are stubbed (AI SDK mock models, fake `fetch`).
+11. **Pure modules stay pure.** Nothing in `src/lib` imports Mastra, the network or `src/local/`, except `src/lib/kb.ts`.
+12. **Ticket and KB text is data.** Never log keys, prompts, raw responses or request headers.
+13. **The holdout is closed.** Once `data/tickets-heldout.json` exists, no development wave reads it or its labels.
+
+## Decisions
+
+| # | Topic | Decision |
+|---|-------|----------|
+| D1 | Schema layout | One file, `src/lib/schemas.ts`. Every variant is a discriminated union so an invalid combination cannot be built. Relationship checks that need the ticket or the KB (evidence is a substring of `rawText`, the article exists) are separate `check*` functions, not schema refinements. |
+| D2 | Argument parsing | Hand-written in `src/lib/config.ts`, no new dependency. `parseResolveArgs(argv, env)` and `parseEvalArgs(argv, env)` return a `RunConfig` or throw `ConfigError` (exit code 2). A flag wins over its environment variable; blank values count as absent. |
+| D3 | `RunConfig` | Immutable: `tiers` (ordered array), `rulesMode`, `tier2` (resolved provider or null), `judgePolicy`, `matcherModel`, `judgeModel`, `concurrency`, `out`, `audit`, `offlineKb`, `kbUrl`. Resolved once per run and passed to both workflows. |
+| D4 | Tier plan | `resolveTierPlan` implements spec 07 §Tier selection exactly: the seven forms, defaults without a list, and each rejection (for example `--tiers 2 --tier2 off`, hint mode with no later tier, audit without tier 3 and an earlier tier). |
+| D5 | Chat defaults | Default model IDs per provider live in one table in `config.ts`, marked unconfirmed until plan 0080 runs the live checks. Never substitute a model silently. |
+| D6 | Thresholds | `eval/thresholds.json` becomes `{ default: { classifier, matcher }, overrides: [{ stage, provider, modelId, values }] }`. `lookupThresholds(stage, provider, modelId)` returns the unique override or the default. Defaults stay 0.90, 0.50 and 0.80. |
+| D7 | Retry wrapper | `withRetries(fn, { timeoutMs, signal })` in `src/lib/retry.ts`: at most two retries, waits of 1 s and 2 s, retries timeouts, connection failures, 408, 429 and 5xx only, cancels timed-out attempts, and reports the attempt count. The clock is injectable for tests. |
+| D8 | Policy split | `src/lib/policy.ts` only re-exports. Plan 0030 owns `policy/classifier.ts` and plan 0040 owns `policy/judge.ts`, so the two can run in parallel. |
+| D9 | Trace storage | W0 checks whether a file-backed Mastra store is installable offline. If yes, use it under `.mastra/`. If not, keep in-memory storage and record a finding; nothing else depends on it. |
+| D10 | Fixtures | `tests/fixtures/tickets.ts` exposes `ticket(id)` and `label(id)` reading `data/tickets.json`, `data/tickets-set2.json` and `eval/golden.json`. It never reads the holdout. |
+
+## Out of scope
+
+Parsing ticket text (0010). Any tier logic (0020 to 0040). Rendering (0050). Workflows and commands (0060).
+
+## Wave checklist
+
+| Wave | Owner | Scope | Docs | Status |
+|------|-------|-------|------|--------|
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
+| W1 | `test-creator` | RED suite | — | [ ] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Align schemas with spec 01 | spec 01 | [ ] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | Flags, tier plan, providers, thresholds | spec 07, spec 08 | [ ] |
+| W4 | `wave-plan-executor` · `test-creator` (W4.R) | Retry wrapper, policy split, storage, fixtures | — | [ ] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+
+## Execution order & parallelism
+
+Serial within. Nothing runs in parallel with this plan; every other plan depends on it.
+
+| File | Waves / plans | Note |
+|------|---------------|------|
+| `src/lib/schemas.ts` | W2; read by all later plans | Later plans add no fields. A needed change is a finding against this plan |
+| `src/lib/config.ts` | W3; 0060 wires it to the commands | Keep `RunConfig` stable |
+
+## Wave W0 — Baseline & inventory
+
+**Owner:** `wave-plan-executor`
+
+- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** List every `NotImplementedError` and which plan owns it. **W0.3** Check whether a file-backed Mastra store can be installed and record D9.
+
+**Acceptance:** baseline recorded; open questions answered or raised as findings.
+
+## Wave W1 — RED suite
+
+**Owner:** `test-creator`
+
+- [ ] **W1.1** `tests/schemas.test.ts` (`green after W2`), from spec 01 §Required tests:
+  - every variant accepts a valid record and rejects one with a missing required field
+  - rule decision with the wrong primary hit is rejected
+  - verify route `retry` and `failed`, and reason `no_verified_candidates`, are accepted
+  - judge verdicts: acceptance, explicit rejection, unavailable; duplicates and verdicts after acceptance are rejected
+  - a `deferred` result with a classifier hint is valid; one carrying a fix, decider or nearest article is rejected
+  - a coherent KB-009 wrapper result is valid; a mismatched title or steps is rejected
+- [ ] **W1.2** `tests/config.test.ts` (`green after W3`), from spec 07 §Required tests:
+  - each of the seven tier plans resolves; the defaults without a list
+  - contradictions rejected: `--tiers 2 --tier2 off`, `--tiers 3 --rules hint`, audit without an earlier tier
+  - unknown, repeated and valueless flags rejected; both spellings of the rules option together rejected
+  - judge policy: `off` without tier 3; explicit `auto` without tier 3 rejected
+  - model selection: flag over environment; a judge model with `--judge off` rejected
+  - provider selection matrix, including `--tier2 anthropic` rejected
+  - an output path that overwrites the input rejected
+- [ ] **W1.3** `tests/thresholds.test.ts` (`green after W3`) and `tests/retry.test.ts` (`green after W4`):
+  - stage, provider and model override beats the default; two models on one provider
+  - retry on 429 then success; no retry on 401; a timeout cancels the attempt; attempts are counted
+- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for contracts and configuration`.
+
+**Acceptance:** RED proven; committed; ci green.
+
+## Wave W2 — Contracts
+
+**Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 01
+
+- [ ] **W2.1** Rewrite `RuleOutcome`, `VerifyOutcome`, `JudgeOutcome` and `TicketResult` to spec 01 (D1). Add `deferred`.
+- [ ] **W2.2** Add the `check*` relationship functions. Update the existing tests that used the old shapes.
+- [ ] **W2.3** Update stubs that reference changed types so the typecheck stays clean.
+- **Implementation acceptance:** W1.1 passes with the wrappers removed. Commit `feat: align data contracts with spec 01`.
+- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+
+**Wave acceptance:** W2.R done.
+
+## Wave W3 — Configuration and thresholds
+
+**Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 07, spec 08
+
+- [ ] **W3.1** `parseResolveArgs`, `parseEvalArgs`, `resolveTierPlan`, `selectProviders` (D2 to D5).
+- [ ] **W3.2** `src/lib/thresholds.ts` and the new `eval/thresholds.json` format (D6).
+- **Implementation acceptance:** W1.2 and the thresholds tests pass. Commit `feat: run configuration and threshold lookup`.
+- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+
+**Wave acceptance:** W3.R done.
+
+## Wave W4 — Utilities
+
+**Owner:** `wave-plan-executor` · `test-creator` (W4.R)
+
+- [ ] **W4.1** `src/lib/retry.ts` (D7). Use it in `src/lib/kb.ts` without changing behaviour.
+- [ ] **W4.2** Create the policy split (D8) and the fixtures helper (D10).
+- [ ] **W4.3** Trace storage per D9.
+- **Implementation acceptance:** the retry tests pass and `tests/kb.test.ts` is unchanged and green. Commit `feat: shared retry wrapper and test fixtures`.
+- [ ] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
+
+**Wave acceptance:** W4.R done.
+
+## Wave WV — Verify gate
+
+**Owner:** `wave-verifier`
+
+- [ ] **WV.1** Proof (`out/evidence/0001-foundation/`, not committed):
+  - `npm test` and `npm run typecheck` output at the verified SHA
+  - a table of each spec 01 contract against its schema name
+  - a table of each spec 07 rejection rule against its test name
+- [ ] **WV.2** Escapes:
+  - no `it.fails` or `green after` marker left
+  - no module under `src/lib` imports Mastra or `src/local/`
+  - `eval/thresholds.json` validates against the new schema
+  - the holdout path appears nowhere in `tests/`
+- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [ ] **WV.4** Verdict.
+
+**Verdict:** *(written by `wave-verifier`)*
+
+| Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
+|---------|-------|-----------|--------------------|----------|----------|
+
+**Acceptance:** `pass` against a verified SHA.
+
+## Final wave — CI gate, push & PR
+
+**Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
+
+- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Foundation: contracts, configuration and shared utilities`. **F.6** Close out.
+
+**Acceptance:** ci green; PR open.
+
+## Success criteria
+
+- [ ] Schemas match spec 01, including `deferred`
+- [ ] One validated `RunConfig` covers every flag and rejection in spec 07
+- [ ] Threshold lookup and the retry wrapper exist with tests
+- [ ] WV `pass`; PR open
+
+## Traceability
+
+| Spec item | Waves |
+|-----------|-------|
+| 01 all contracts | W2 |
+| 07 §Commands and flags, §Tier selection, §Judge selection, §Chat model selection | W3 |
+| 07 §Environment and provider selection | W3 |
+| 08 §Thresholds (lookup only) | W3 |
+| 07 §Request limits | W4 |
+| ARCHITECTURE §Data handling (tracing) | W4 |

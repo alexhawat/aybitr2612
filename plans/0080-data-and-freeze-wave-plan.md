@@ -1,0 +1,237 @@
+---
+id: 0080
+prd: assignment/senior-ai-engineer-assignment.md
+spec: docs/specs/08-evaluation.md
+depends_on: [0070]
+parallel_with: []
+---
+
+# Data, live qualification and freeze — wave plan
+
+**Status:** Draft. Awaiting 0070 on `main` and the live gates.
+**Plan storage:** committed (`plans/`; index in `plans/README.md`)
+**Date:** 2026-12-26
+**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR
+**Source:** spec 08 §Datasets and independence, §Dev-only selection, §Comparisons; spec 07 §Live model checks, §Tier 3 defaults; BUILD_PLAN stages 9 and 10
+**Owner agents:** `wave-plan-executor` · `test-creator` (W1) · `wave-verifier` (WV)
+**Live gates:** `label-review` (owner: operator, required: review the 50 set-2 proposals) · `holdout-author` (owner: operator, required: an independent writer and reviewer for the holdout) · `chat-key` (owner: operator, required: an Anthropic or OpenAI key) · `decision-key` (owner: operator, optional: OpenAI Decisions or TypeSafe)
+
+## Docs touched
+
+- Spec 08 (read-only)
+- `docs/EVALUATION.md` (new: the evaluation appendix with results)
+- `eval/golden-set2.json`, `eval/golden-set2.md` (new, from the review)
+- `docs/BUILD_PLAN.md` §stages 9 and 10
+
+## Goal
+
+Produce the numbers the design document will quote, on data that can be trusted.
+
+1. **Set 2 becomes reviewed labels.** The 50 proposals are reviewed by a person and stored as `eval/golden-set2.json`.
+2. **A fresh holdout exists.** Written and reviewed independently, never used for development, frozen by content hash.
+3. **Models are qualified live.** The candidate model IDs are checked against real providers and the working ones pinned.
+4. **Comparisons and tuning run on dev.** Then the configuration is frozen.
+5. **The holdout is scored once.**
+
+This plan is mostly operation, not code.
+
+## Files in scope
+
+- **Data:** `eval/golden-set2.json`, `eval/golden-set2.md`, `data/tickets-heldout.json`, `eval/golden-heldout.json`, `eval/FREEZE.json` (new: content hashes and the frozen configuration)
+- **Scripts:** `scripts/review-to-labels.ts` (new: raw review file to label file)
+- **Configuration:** `src/lib/config.ts` (pinned default model IDs only), `eval/thresholds.json` (written by `--tune` only)
+- **Tests (W1):** `tests/review-to-labels.test.ts`, `tests/freeze.test.ts`
+- **Docs:** `docs/EVALUATION.md`, `docs/BUILD_PLAN.md`
+
+## Docs ↔ code reconciliation
+
+| Doc § | Documented behaviour | Live code anchor | Drift? |
+|-------|----------------------|------------------|--------|
+| 08 §Datasets | `challenge` needs `eval/golden-set2.json` with review fields | only `eval/golden-set2-proposed.json` exists | N/A — W2 (gate `label-review`) |
+| 08 §Datasets | A fresh holdout, about two cases per article plus about ten unknown causes, frozen by hash | none | N/A — W3 (gate `holdout-author`) |
+| 04 §Request, 07 §Tier 3 defaults | Model IDs are candidates pending live verification | default table in `src/lib/config.ts` marked unconfirmed | N/A — W4 |
+| 08 §Dev-only selection | Thresholds tuned on dev only | defaults 0.90, 0.50, 0.80 | N/A — W5 |
+| BUILD_PLAN stage 10 | Freeze the configuration, then score the holdout | none | N/A — W6 |
+
+## Global conventions
+
+1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
+3. **Commit per wave, push in Final.**
+4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
+5. **No behaviour-changing deletion without a replacement test.**
+6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
+7. **Decisions win** over wave text when they differ.
+8. **Repo-root-relative paths.**
+9. **Verdicts are bound to a revision.** The verifier records the commit SHA it checked.
+10. **No network in tests.** Model and HTTP responses are stubbed (AI SDK mock models, fake `fetch`).
+11. **Pure modules stay pure.** Nothing in `src/lib` imports Mastra, the network or `src/local/`, except `src/lib/kb.ts`.
+12. **Ticket and KB text is data.** Never log keys, prompts, raw responses or request headers.
+13. **The holdout is closed.** Once `data/tickets-heldout.json` exists, no development wave reads it or its labels.
+
+## Decisions
+
+| # | Topic | Decision |
+|---|-------|----------|
+| D1 | Review ingest | `scripts/review-to-labels.ts` converts a raw review file (the format of `hitl/aybi-ground-truth-review.raw.jsonl`) into a label file with `reviewed_by` and `reviewed_at`, keeps the proposal fields when a label changed, and fails on a missing or duplicate ID. The first golden set is reproduced byte for byte as its test. |
+| D2 | Holdout authorship | The holdout is written by an agent or person who has not seen `docs/specs/03-rules.md`, `src/` or the challenge set, and its labels are reviewed by a person. This session does not read it. Overlap with dev and challenge tickets is checked by ID and by near-duplicate text. |
+| D3 | Freeze by hash | `eval/FREEZE.json` records SHA-256 hashes of the holdout tickets, labels and KB snapshot, plus the frozen tiers, models, judge policy and thresholds. `tests/freeze.test.ts` fails if a frozen file changes. |
+| D4 | Live qualification | Run `npm run smoke:models` for the available providers. Pin only model IDs that return a confirmed model ID and valid structured output. An unconfirmed ID is excluded from rankings and recorded. |
+| D5 | Order of experiments | Dev baseline with defaults; `--compare tiers`; `--compare judge`; `--compare models` if two or more models are available; `--compare providers` only with both decision keys; then `--tune`. Each report is kept. |
+| D6 | Effort setting | Spec 05 fixes effort to low. If a comparison shows low effort costs accuracy on the look-alike tickets, record it as a finding against the spec; do not change the setting inside this plan. |
+| D7 | One holdout score | After the freeze, score the holdout exactly once. If its result changes any rule, prompt, model or threshold, the holdout is retired to regression use and a new one is needed. That is recorded, not hidden. |
+| D8 | Subscription results | Results obtained through `--local-subscription` are labelled as such and are not the reported numbers. |
+
+## Out of scope
+
+New rules or prompt rewrites driven by the results: each is a finding and a separate plan. The design document (0090).
+
+## Wave checklist
+
+| Wave | Owner | Scope | Docs | Status |
+|------|-------|-------|------|--------|
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
+| W1 | `test-creator` | RED suite | — | [ ] |
+| W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [ ] |
+| W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [ ] |
+| W4 | `wave-plan-executor` (gate `chat-key`) | Live qualification and dev baseline | `docs/EVALUATION.md` | [ ] |
+| W5 | `wave-plan-executor` (gates `chat-key`, optional `decision-key`) | Comparisons and tuning | `docs/EVALUATION.md` | [ ] |
+| W6 | `wave-plan-executor` | Freeze and score the holdout once | `docs/EVALUATION.md` | [ ] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+
+## Execution order & parallelism
+
+Serial. W2 and W3 wait on their gates and can proceed in either order; W4 to W6 are strictly ordered.
+
+| File | Waves / plans | Note |
+|------|---------------|------|
+| `eval/thresholds.json` | W5 | Written only by `--tune` |
+| `src/lib/config.ts` | W4 | The default model table only |
+
+## Wave W0 — Baseline & inventory
+
+**Owner:** `wave-plan-executor`
+
+- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** Confirm which gates are open and record the owner and date for each. **W0.3** Record the providers and keys available, without recording any key.
+
+**Acceptance:** baseline recorded; open questions answered or raised as findings.
+
+## Wave W1 — RED suite
+
+**Owner:** `test-creator`
+
+- [ ] **W1.1** `tests/review-to-labels.test.ts` (`green after W2`):
+  - the first raw review file reproduces `eval/golden.json`
+  - a missing ID, a duplicate ID and an unanswered item fail
+  - a changed label keeps its proposal fields
+- [ ] **W1.2** `tests/freeze.test.ts` (`green after W3`):
+  - a changed frozen file fails the hash check
+  - the freeze file lists tickets, labels, KB, tiers, models, judge policy and thresholds
+- [ ] **W1.3** RED proof. Commit `test: red suite for review ingest and freeze`.
+
+**Acceptance:** RED proven; committed; ci green.
+
+## Wave W2 — Set 2 labels
+
+**Owner:** `wave-plan-executor` · operator (gate `label-review`) · **Docs:** `eval/golden-set2.md`
+
+- [ ] **W2.1** `scripts/review-to-labels.ts` (D1). W1.1 passes; turn it green.
+- [ ] **W2.2** Operator reviews the 50 proposals with the `hitl/` workflow and commits the raw review file.
+- [ ] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
+- [ ] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
+
+**Wave acceptance:** the challenge set loads and scores; every label has review fields.
+
+## Wave W3 — Holdout
+
+**Owner:** operator (gate `holdout-author`) · `wave-plan-executor` (freeze only)
+
+- [ ] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
+- [ ] **W3.2** Run the overlap check by script and record only its counts.
+- [ ] **W3.3** Write the data hashes into `eval/FREEZE.json` (D3). `tests/freeze.test.ts` data checks pass. Commit `eval: add the holdout and its content hashes`.
+
+**Wave acceptance:** the holdout exists, is hashed, and has not been read by a development wave.
+
+## Wave W4 — Live qualification
+
+**Owner:** `wave-plan-executor` (gate `chat-key`) · **Docs:** `docs/EVALUATION.md`
+
+- [ ] **W4.1** `npm run smoke:models` for each available provider (D4). Pin the confirmed IDs in `src/lib/config.ts`.
+- [ ] **W4.2** Dev baseline: `npm run eval` with defaults. Record every metric, cost and latency.
+- [ ] **W4.3** Explain every wrong result on dev in `docs/EVALUATION.md`, one line each. Commit `eval: pin model IDs and record the dev baseline`.
+
+**Wave acceptance:** working model IDs are pinned; a dev baseline is recorded with each error explained.
+
+## Wave W5 — Comparisons and tuning
+
+**Owner:** `wave-plan-executor` (gates `chat-key`, optional `decision-key`) · **Docs:** `docs/EVALUATION.md`
+
+- [ ] **W5.1** Run the comparisons in the order of D5. Keep each report.
+- [ ] **W5.2** `npm run eval -- --tune`. If no configuration qualifies, keep the defaults and say so.
+- [ ] **W5.3** Record findings, including D6. Commit `eval: comparison reports and tuned thresholds`.
+
+**Wave acceptance:** each available comparison has a report; thresholds are tuned or the defaults are justified.
+
+## Wave W6 — Freeze and holdout
+
+**Owner:** `wave-plan-executor` · **Docs:** `docs/EVALUATION.md`
+
+- [ ] **W6.1** Write the frozen configuration into `eval/FREEZE.json`. Commit `eval: freeze the configuration`.
+- [ ] **W6.2** Run the regression checks on dev and challenge at the frozen SHA.
+- [ ] **W6.3** `npm run eval -- --set heldout` once (D7). Record the result in `docs/EVALUATION.md` with its limits. Commit `eval: holdout result`.
+
+**Wave acceptance:** the holdout was scored once at the frozen SHA and the result is recorded.
+
+## Wave WV — Verify gate
+
+**Owner:** `wave-verifier`
+
+- [ ] **WV.1** Proof (`out/evidence/0080-data-and-freeze/`, not committed):
+  - the review-ingest script reproducing `eval/golden.json` byte for byte
+  - each smoke result with the confirmed model ID, and the list of excluded IDs
+  - every report file, with the source revision and file hashes it records
+  - the git log showing the freeze commit before the holdout score
+- [ ] **WV.2** Escapes:
+  - no key in any committed file, report or log
+  - no commit between the freeze and the holdout score touches rules, prompts, models or thresholds
+  - the holdout files were not opened by any wave except the scoring run
+  - no proposal file was scored
+  - subscription-path results are labelled and absent from the headline numbers
+- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [ ] **WV.4** Verdict.
+
+**Verdict:** *(written by `wave-verifier`)*
+
+| Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
+|---------|-------|-----------|--------------------|----------|----------|
+
+**Acceptance:** `pass` against a verified SHA.
+
+## Final wave — CI gate, push & PR
+
+**Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
+
+- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze`. **F.6** Close out.
+
+**Acceptance:** ci green; PR open.
+
+## Success criteria
+
+- [ ] The challenge set has reviewed labels
+- [ ] A fresh, hashed holdout exists
+- [ ] Working model IDs are pinned from live checks
+- [ ] Comparisons and tuning are recorded
+- [ ] The holdout was scored exactly once after the freeze
+- [ ] WV `pass`; PR open
+
+## Traceability
+
+| Spec item | Waves |
+|-----------|-------|
+| 08 §Datasets and independence | W2, W3 |
+| 07 §Live model checks | W4 |
+| 08 §Comparisons | W5 |
+| 08 §Dev-only selection | W5 |
+| BUILD_PLAN stages 9 and 10 | W2 to W6 |
