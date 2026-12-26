@@ -1,164 +1,38 @@
 # Architecture
 
-How the ticket resolver is put together. This is the three-tier design from [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) with the changes from [DESIGN_FIXES.md](DESIGN_FIXES.md) applied. Step-level detail is in [specs/](specs/README.md).
+The resolver runs locally as a Mastra batch workflow. It accepts a ticket file, loads a knowledge base once and produces one result per input position. The [specs](specs/README.md) define target behaviour. The [build plan](BUILD_PLAN.md) tracks implementation.
 
-Status: the data contracts and the file structure exist; every other module is a typed stub until its build stage. The ticket-dependent parts of the specs are checked against the 34 sample tickets and the expected labels.
+![Primary resolution path for a valid ticket](workflow.svg)
 
-## Goal and scope
+## Workflow boundaries
 
-- **Input:** a file of failed-pipeline tickets, and the knowledge base articles.
-- **Output:** one result per ticket: the matching article with its resolution steps, or "no known article".
-- **Out of scope:** running fixes, a web interface, a vector database, a hosted deployment.
+Register both workflows on the same Mastra instance in `src/mastra/index.ts`.
 
-## Pipeline
+1. **resolve-tickets** accepts a file path and resolved configuration. Validate the file and load the KB once. Assign each input a position before validating it. Keep errors on individual rows separate from batch errors.
+2. **resolve-ticket** receives a valid row, its position and the run's immutable KB and configuration. It accumulates a trail as it moves through the enabled tiers. The first decision ends the primary search. A required check that cannot be completed follows the failure policy in [05](specs/05-matcher-verify-judge.md).
+3. **resolve-tickets** collects successful and failed rows by position. Optional audit work uses a separate record and cannot change the primary decision. Publish results and measurements as defined in [06](specs/06-render-and-output.md).
 
-```
-                 +---------------------- per ticket ----------------------+
-load KB, tickets |                                                        |
-      |          |  parse -> rules --decided---------------------------+  |
-      +--------> |             | hint or nothing                       |  |
-                 |             v                                       |  |
-                 |          classifier --decided----------------------+|  |
-                 |             | hints                                ||  |
-                 |             v                                      vv  |
-                 |          matcher -> verify --clean--------------> render
-                 |                        | uncertain, disagreement, none |
-                 |                        v                            ^  |
-                 |                      judge -------------------------+  |
-                 +--------------------------------------------------------+
-                                                                    |
-                                                         results file + summary
-```
+The diagram shows the normal path with all tiers available. The CLI and programmatic callers use the [same tier plan](specs/07-cli-and-config.md#tier-selection). If the plan omits tier 3 and the enabled tiers finish successfully without deciding, emit `deferred`. Do not invoke disabled tiers as fallback. A failed operation can end an individual ticket before a match is reached. Within tier 3, [judge selection](specs/07-cli-and-config.md#judge-selection) controls the second agent independently of code verification. The workflow never executes a proposed fix.
 
-A ticket stops at the first tier that can decide it.
+## Implementation map
 
-| Tier | Component | Type | Decides when |
-| --- | --- | --- | --- |
-| 1 | Rule engine | Code | Exactly one rule fires and its article version matches |
-| 2 | Classifier | Decision model | Top article clears the probability and gap thresholds |
-| 3 | Matcher, verify, judge | LLM plus code | Always produces a final answer |
+| Boundary | Code | Design constraint |
+| --- | --- | --- |
+| Entry points | `src/cli/`, `src/lib/config.ts` | Resolve flags, environment, providers and thresholds once per run. |
+| Batch | `src/mastra/workflows/resolve-tickets.ts`, `src/lib/kb.ts` | Use bounded `.foreach()` concurrency. Convert row exceptions to results inside the iteration. |
+| Per-ticket routing | `src/mastra/workflows/resolve-ticket.ts` | Make `.branch()` predicates mutually exclusive. Mastra runs every matching branch. |
+| Parse and rules | `src/lib/parse.ts`, `rules.ts`, `rule-engine.ts` | Keep extraction and eligibility deterministic. [03](specs/03-rules.md) owns the rule table and precedence. |
+| Classifier | `src/mastra/classifiers/article-classifier.ts`, `src/lib/policy.ts` | Build questions from the loaded articles and invoke `classifier.decide({ state, questions })` inside a step. |
+| Matcher and judge | `src/mastra/agents/`, `src/lib/verify.ts`, `normalize.ts`, `policy.ts` | Read structured responses from `response.object`. Code validates evidence and chooses routes. |
+| Render | `src/lib/render.ts` | Look up the selected article in the same KB used for matching. Preserve the final decision and its provenance. |
+| Evaluation | `src/cli/eval.ts` | Pass the registered workflow from `mastra.getWorkflow(...)` to `runEvals`. Keep labels outside resolver inputs. |
 
-Model calls per ticket: none (rule), one (classifier), two (classifier and matcher), or three or more (plus judge).
+Use [01](specs/01-data-contracts.md) for the target schemas. Keep network and model calls outside the parser, rule engine, policy, verification, rendering and correctness scorer. Test those functions against fixtures with controlled model outputs.
 
-## Components
+## Data handling
 
-| Component | Kind | Responsibility | Spec |
-| --- | --- | --- | --- |
-| Loader | Code | Read tickets, fetch articles with snapshot fallback, validate | [02](specs/02-load-and-parse.md) |
-| Parser | Code | Free text to fields; extract the innermost error | [02](specs/02-load-and-parse.md) |
-| Rule engine | Code | Exact patterns to an article, a hint, or nothing | [03](specs/03-rules.md) |
-| Classifier | Mastra `Classifier` | One choice question over the article IDs plus `none` | [04](specs/04-classifier.md) |
-| Matcher | Mastra agent | Ranked candidates with quoted evidence | [05](specs/05-matcher-verify-judge.md) |
-| Verifier | Code | Check IDs, evidence and agreement; route to render or judge | [05](specs/05-matcher-verify-judge.md) |
-| Judge | Mastra agent | Yes or no per candidate: does the root cause explain the ticket | [05](specs/05-matcher-verify-judge.md) |
-| Renderer | Code | Build the result; copy resolution steps from the article | [06](specs/06-render-and-output.md) |
-| Command line | Code | `resolve` and `eval` entry points | [07](specs/07-cli-and-config.md) |
-| Evaluation | Code plus Mastra evals | Score against labels; tune thresholds | [08](specs/08-evaluation.md) |
+The KB endpoint receives the article request. The classifier receives selected ticket fields and article descriptions. The matcher can receive the complete ticket, including free text, and the judge receives ticket data and one candidate's diagnostic fields. Audit can send a ticket to a model even when a rule resolved it. Provider selection therefore affects who receives data.
 
-## Workflow structure in Mastra
+Treat ticket and KB text as untrusted data. Separate instructions from data, keep tools and credentials out of model context, constrain candidate IDs to the loaded KB and copy resolution steps in code. The engineer reviews those steps before acting.
 
-Two workflows, both registered on one `Mastra` instance.
-
-- **`resolve-ticket`** takes one raw ticket and the loaded articles and returns one result. Steps: parse, rules, classifier, matcher, verify, judge, render. Routing between steps uses `.branch()` with mutually exclusive conditions.
-- **`resolve-tickets`** takes a file path. It loads and validates, then runs `resolve-ticket` for each ticket with `.foreach(step, { concurrency })`, then writes the output.
-
-Notes on Mastra features, checked against `@mastra/core` 1.91.0:
-
-- **Classifier step.** The article list is built at run time, so the classifier is called with `classifier.decide({ state, questions })` inside a normal step. The `.classifier()` workflow method needs questions fixed in the constructor.
-- **Structured output.** Agents return validated objects through `agent.generate(prompt, { structuredOutput: { schema } })`, read from `response.object`.
-- **Branching.** Every `.branch()` condition that is true runs, so conditions must be mutually exclusive.
-- **Evaluation.** `runEvals` takes its target from the `Mastra` instance (`mastra.getWorkflow(...)`), not a direct import.
-- **Runtime.** Node 22.13 or later.
-
-## Source layout
-
-```
-src/
-  mastra/
-    index.ts                 Mastra instance: workflows, agents, storage, tracing
-    workflows/
-      resolve-ticket.ts      One ticket through the tiers
-      resolve-tickets.ts     Load, loop over tickets, write output
-    agents/
-      matcher.ts
-      judge.ts
-    classifiers/
-      article-classifier.ts  Provider selection and question builder
-  lib/
-    schemas.ts               Zod schemas for every contract
-    not-implemented.ts       Error thrown by stubs until their stage lands
-    config.ts                Environment and flags
-    kb.ts                    Fetch articles, snapshot fallback
-    parse.ts                 Ticket text to ParsedTicket
-    rules.ts                 Rule data
-    rule-engine.ts           Rule evaluation and guards
-    policy.ts                Classifier decision policy, judge routing
-    verify.ts                Matcher output checks
-    normalize.ts             Whitespace and quote normalisation
-    render.ts                Result builder, terminal summary
-  cli/
-    resolve.ts
-    eval.ts
-tests/                       Unit tests, no network
-eval/
-  golden.json                The golden set: one reviewed label per sample ticket
-  expected.json              The labels as first proposed, before review
-  synthetic.json             Held-out synthetic tickets with labels
-  thresholds.json            Thresholds: strict defaults, tuned values per provider
-data/
-  kb-articles.json           Knowledge base snapshot
-  tickets.json               The 34 sample tickets
-out/                         Results; not committed
-```
-
-Code in `src/lib` has no Mastra or network dependency except `kb.ts`, so it is unit-testable on its own.
-
-## Models and providers
-
-| Role | Default | Alternative | Setting |
-| --- | --- | --- | --- |
-| Classifier | OpenAI `gpt-6-luna` | TypeSafe `jev-1.16.0`, Anthropic `claude-haiku-4-5-20251001` | `DECISION_PROVIDER` |
-| Matcher | A strong chat model from the available provider | Any Anthropic or OpenAI chat model | `MATCHER_MODEL` |
-| Judge | The other provider when both keys are set | Same provider, same or different model | `JUDGE_MODEL` |
-
-- The provider is picked from whichever API key is present; see [07](specs/07-cli-and-config.md).
-- Anthropic's decision model returns no choice probabilities, so on Anthropic the classifier only passes hints and never decides.
-- Exact chat model IDs are confirmed against the installed model registry at build time.
-
-## Data flow and contracts
-
-All data that crosses a step boundary has a Zod schema in `src/lib/schemas.ts`. The contracts are specified in [01](specs/01-data-contracts.md).
-
-```
-RawTicket -> ParsedTicket -> RuleOutcome -> ClassifierOutcome -> MatcherOutput
-          -> VerifyOutcome -> JudgeOutcome -> TicketResult
-```
-
-Each stage adds to a per-ticket trail that ends up in the result, so every result shows which tier decided it and why.
-
-## Failure handling
-
-| Failure | Behaviour |
-| --- | --- |
-| Tickets file missing or not valid JSON | Stop with a clear message and a non-zero exit code |
-| One ticket fails validation or parsing | That ticket gets a `failed` result; the batch continues |
-| Knowledge base endpoint down | Use the snapshot; say so in the summary |
-| Classifier call fails or is refused | Go to the matcher with no hints |
-| Matcher call fails after retries | `failed` result for that ticket |
-| Judge call fails | Treat as "not confirmed"; the result is marked low confidence |
-| No API key | Rules only; other tickets get a `failed` result naming the missing key |
-
-## Observability
-
-- Traces are stored in a local file database through Mastra storage, so nothing leaves the machine.
-- Mastra Studio shows each run, step and classifier call.
-- Each result records the deciding tier, rule ID, scores and model IDs.
-- The terminal summary reports how many tickets each tier decided, cost and duration.
-
-## Related documents
-
-- [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): the problem, the design in prose, examples.
-- [DESIGN_FIXES.md](DESIGN_FIXES.md): the five changes applied here.
-- [DECISIONS.md](DECISIONS.md): decision log with alternatives.
-- [BUILD_PLAN.md](BUILD_PLAN.md): build order and acceptance checks.
-- [specs/](specs/README.md): step-level specifications.
+Keep tracing local when enabled. Record identifiers, routes, timings and usage by default. Exclude credentials, raw prompts, raw responses and sensitive exception bodies from logs, traces and diagnostics. Results may contain literal evidence and article content. Protect output files as ticket data and keep them out of source control. Include a test with a planted secret in a provider error and a ticket containing instructions to ignore the KB.

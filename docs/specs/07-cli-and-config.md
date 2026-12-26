@@ -1,82 +1,150 @@
 # 07 Command line and configuration
 
-## Commands
+See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup and current implementation status. Run commands from the project root. `npm test` requires neither network nor credentials. `npm run dev` starts Mastra Studio.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run resolve -- <tickets.json>` | Resolve a tickets file |
-| `npm run eval` | Score the workflow against the labels |
-| `npm test` | Unit tests, no network and no API key |
-| `npm run dev` | Mastra Studio, to inspect runs and traces |
+## Commands and flags
 
-## `resolve` flags
+`npm run resolve -- <tickets.json> [flags]` takes exactly one input path. `npm run eval -- [flags]` uses the paths in [08](08-evaluation.md). Resolve relative paths from the working directory.
 
-| Flag | Default | Effect |
-| --- | --- | --- |
-| `--out <path>` | `out/results.json` | Output file |
-| `--tier2 <auto, off, openai, typesafe, anthropic>` | `auto` | Classifier provider, or off |
-| `--no-rules` | Off | Rules give hints only |
-| `--audit` | Off | Run the matcher on every ticket and report disagreements |
-| `--concurrency <n>` | `4` | Tickets processed at once |
-| `--offline-kb` | Off | Use the snapshot without fetching |
-
-## `eval` flags
-
-| Flag | Default | Effect |
-| --- | --- | --- |
-| `--set <dev, heldout, all>` | `all` | Which labelled set to score |
-| `--tune` | Off | Sweep thresholds on the dev set and write `eval/thresholds.json` |
-| `--compare <name>` | None | Run a named comparison from [08](08-evaluation.md) |
-
-## Environment
-
-Listed in `.env.example`.
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `ANTHROPIC_API_KEY` | One of these two | Chat and decision models |
-| `OPENAI_API_KEY` | One of these two | Chat and decision models |
-| `TYPESAFE_AI_API_KEY` | No | Jev as the classifier |
-| `KB_URL` | No | Knowledge base endpoint, preset in `.env.example`; the snapshot is used when unset or unreachable |
-| `DECISION_PROVIDER` | No | Same values as `--tier2`; the flag wins |
-| `MATCHER_MODEL` | No | Chat model for the matcher, as `provider/model` |
-| `JUDGE_MODEL` | No | Chat model for the judge |
-| `JUDGE_MODE` | No | `llm` (default) or `decision` |
-
-## Provider selection
-
-With `--tier2 auto`:
-
-| Keys present | Classifier | Matcher | Judge |
+| Scope | Flag | Default | Behavior |
 | --- | --- | --- | --- |
-| TypeSafe plus any | TypeSafe, may decide | From the chat key | Other chat provider if present |
-| OpenAI and Anthropic | OpenAI, may decide | Anthropic | OpenAI |
-| OpenAI only | OpenAI, may decide | OpenAI | OpenAI |
-| Anthropic only | Anthropic, hints only | Anthropic | Anthropic |
-| None | Skipped | Unavailable | Unavailable |
+| Both | `--tiers <list>` | See below | Ordered subset of `1,2,3` for inference or scoring |
+| Both | `--rules <mode>` | `decide` | `decide`, `hint` or `off` per [03](03-rules.md). `--no-rules` aliases `--rules off` |
+| Both | `--tier2 <provider>` | `DECISION_PROVIDER` or `auto` | `auto`, `off`, `openai` or `typesafe` (Jev) |
+| Both | `--judge <policy>` | `auto` with tier 3 | `off`, `auto` or `always` per [judge selection](#judge-selection) |
+| Both | `--matcher-model <provider/id>` | `MATCHER_MODEL` or automatic | Select the tier 3 matcher independently |
+| Both | `--judge-model <provider/id>` | `JUDGE_MODEL` or automatic | Select the enabled judge independently |
+| Eval | `--matcher-models <list>` | None | Comma-separated matcher IDs for `--compare models` |
+| Eval | `--judge-models <list>` | None | Comma-separated judge IDs for `--compare models` |
+| Both | `--concurrency <n>` | `4` | Positive safe integer in decimal, maximum tickets in flight |
+| Resolve | `--out <path>` | `out/results.json` | Results and associated measurements per [06](06-render-and-output.md) |
+| Resolve | `--audit` | Off | Independently compare early decisions with the matcher |
+| Resolve | `--offline-kb` | Off | Use the snapshot directly. Model requests remain enabled |
+| Eval | `--set <name>` | `dev` | `dev`, `challenge`, `heldout` or `all` |
+| Eval | `--tune` | Off | Select thresholds on dev only |
+| Eval | `--compare <name>` | None | `tiers`, `providers`, `judge`, `models` or `audit` on dev only |
 
-- Explicit `MATCHER_MODEL` and `JUDGE_MODEL` override the table.
-- With no chat key, rule decisions are still produced and every other ticket is `failed` with a message naming the missing key.
+Reject unknown or repeated flags, both spellings of the rules option together, missing values, invalid enums, extra arguments and output paths that overwrite inputs. Reject `--tune` with `--compare`, either with a non-dev set, and explicit overrides for a dimension controlled by the experiment in [08](08-evaluation.md) except the documented TypeSafe opt-in, judge comparison policy and model lists. Validate configuration and requested datasets before making network calls.
+
+## Tier selection
+
+Use the same plan for `resolve`, individual `eval` runs and programmatic inference. Pass `tiers` as an ordered array of tier numbers in the workflow configuration. A direct single-ticket invocation uses the same validation and defaults as a batch. Parsing, KB loading and rendering are shared infrastructure.
+
+| `--tiers` | First stage and fallback order |
+| --- | --- |
+| `1` | Rules only |
+| `2` | Classifier only |
+| `3` | Matcher, verification and optional judging |
+| `1,2` | Rules → classifier |
+| `1,3` | Rules → tier 3 |
+| `2,3` | Classifier → tier 3 |
+| `1,2,3` | Rules → classifier → tier 3 |
+
+Stop at the first decision. An omitted tier contributes no calls, hints, vetoes or credential requirements. Tier 3 always includes its verification policy. For a plan ending before tier 3, use [06](06-render-and-output.md) to distinguish a deliberate deferral from a processing failure.
+
+- Without a list, start with all three tiers and remove tier 1 for `--rules off` or `--no-rules`, and tier 2 for `--tier2 off` or an effective provider setting of `off`.
+- With a list, require one of the seven exact forms above. Reject explicit switches that contradict membership. For example, reject `--tiers 2 --tier2 off` and `--tiers 3 --rules hint`. An explicit `--tier2` value other than `off` requires tier 2. Explicit inclusion of tier 2 overrides an environment default of `off` with `auto`. Ignore environment settings for omitted roles.
+- Reject rules in hint mode without a later tier, audit unless both tier 3 and an earlier decision-capable tier are present, and an explicit list with `--tune` or `--compare`. Experiments own their plans. An explicit tier list requires usable credentials for the selected models before processing. An explicit rules-only plan needs no model key.
+
+## Judge selection
+
+Both commands and the programmatic workflow option `judgePolicy` use the same three values. Apply the policy whenever a ticket reaches tier 3, including in mixed plans. The matcher and deterministic verification always run on that path.
+
+| Policy | When to call the judge |
+| --- | --- |
+| `off` | Never. Use the [matcher-only decision](05-matcher-verify-judge.md#verification). |
+| `auto` (default) | Only when verified candidates remain and verification records a reason. |
+| `always` | Whenever verified candidates remain, including a clean high-confidence answer. |
+
+Without tier 3 the effective policy is `off`. Reject explicit `auto` or `always` on such a plan. With `off`, ignore judge-specific environment settings and skip judge initialization, credentials and calls. The matcher still needs an authenticated chat provider. `JUDGE_MODEL` chooses the model when enabled. It never enables judging by itself.
+
+For [the judge comparison](08-evaluation.md#judge-comparison), `--judge` selects the enabled arm. Reject `off` there and reject explicit tier, rule or classifier controls. Other comparisons retain the chosen policy on arms containing tier 3 and disable judging on the rest. Reject `--judge off` or `always` with `--tune` because only `auto` uses the confidence threshold to route candidates.
+
+## Chat model selection
+
+Use the same model resolver for inference and evaluation. Programmatic callers supply `matcherModel` and `judgeModel` on the workflow configuration. For each enabled role, resolve an explicit CLI or programmatic value first, then its environment variable, then the provider defaults below. Accept `openai/<id>` or `anthropic/<id>`. Allow the same model for both roles, different models on one provider, or different providers. Changing either chat role leaves the tier 2 classifier unchanged.
+
+Reject explicit models for roles omitted from the entire invocation, including a judge model with `--judge off`. Ignore environment values for disabled roles. In multi-arm experiments apply a role's selection only in arms where it runs. Validate all requested models and credentials up front against the supported structured-output registry. On a runtime denial or unsupported response, apply [05](05-matcher-verify-judge.md) to that role and record the error. Never silently substitute a different model.
+
+For [model comparisons](08-evaluation.md#model-comparison), require at least one plural list and at least two distinct configurations. Each list replaces that role's environment setting and must contain distinct, nonempty provider-qualified IDs. Reject a singular flag and list for the same role, lists outside this experiment, any judge list with judging off and explicit tier, rule or classifier controls. A singular flag can fix the other role. The experiment always uses tier 3 alone.
+
+## Environment and provider selection
+
+Load `.env` without overwriting process variables. A flag wins over the corresponding environment setting. Treat blank keys as absent. `KB_URL` configures the optional endpoint in [02](02-load-and-parse.md). Evaluation always uses the pinned snapshot.
+
+Choose tier 3 authentication independently with `OPENAI_AUTH` and `ANTHROPIC_AUTH`. Reject unknown nonblank values. Apply the same selection to inference, testing, audits, evaluation and threshold tuning.
+
+- `api` (default) uses Mastra with the corresponding `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
+- `subscription` uses the operator's own signed-in [Codex or Claude Code CLI](../../README.md#live-model-smoke-tests) locally. Verify ChatGPT or Claude.ai login before sending data. Never extract session tokens, proxy another user's account, forward API keys or silently switch billing modes. Require plan access to the selected model. Reject missing CLIs, unsupported settings and failed logins. Use this path only for personal local runs allowed by the [provider terms](https://code.claude.com/docs/en/legal-and-compliance). The resolver does not provide hosted subscription login.
+
+**Subscription mode is isolated and for local testing only.** It does not use Mastra and is not part of the submitted resolver.
+
+- The code lives in `src/local/`. No resolver module imports it, and a test enforces that. Deleting the folder leaves the resolver working.
+- It registers itself through a seam in `src/mastra/agents/chat-config.ts`. Only a local entry point does that: the smoke scripts today, and `resolve` or `eval` only when started with the explicit `--local-subscription` flag.
+- Without that, `OPENAI_AUTH=subscription` or `ANTHROPIC_AUTH=subscription` stops with a clear message. It never falls back to an API key and never runs silently.
+- Reviewers need only an API key. Results obtained through a subscription are labelled as such and are not the reported numbers.
+
+### Tier 2 credentials
+
+Select [native decision models](04-classifier.md#request) independently of the tier 3 login. Apply the same rules to inference, testing, evaluation and threshold tuning.
+
+- `off` or omitted tier 2 requires no decision key. Ignore unused provider settings.
+- `auto` uses OpenAI only when `OPENAI_API_KEY` is present and `OPENAI_AUTH=api` (the default). Otherwise skip the classifier in the implicit plan. Never automatically spend an API key for a provider set to subscription or select Jev merely because its key exists.
+- Explicit `openai` or `typesafe` via flag or `DECISION_PROVIDER` authorizes the corresponding decision API even with subscription chat. Require that decision key before processing. Reject `anthropic` as a tier 2 provider.
+- An explicit plan or comparison requiring tier 2 must resolve a usable classifier or fail preflight. A tier 2 only run needs no chat login. For subscription-only inference choose `--tiers 1,3` or `--tiers 3`. With a decision key, combine either classifier with either subscription. Never change providers after a runtime failure. Follow [04](04-classifier.md) instead.
+
+### Tier 3 defaults
+
+| Authenticated chat providers | Matcher | Judge |
+| --- | --- | --- |
+| Both | Anthropic | OpenAI |
+| OpenAI only | OpenAI | OpenAI |
+| Anthropic only | Anthropic | Anthropic |
+| Neither | Unavailable | Unavailable |
+
+- Resolve the matcher first. Unless overridden, choose the other chat provider for the judge when both chat providers are available, otherwise use the same provider.
+- The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Verify the [decision model IDs](04-classifier.md#request) with each provider separately. Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. When judging is enabled, only chat judging is supported. Reject legacy `JUDGE_MODE` values other than `llm`.
+- For the implicit plan without an authenticated chat provider and with valid auto or off settings, keep rule decisions. Every ticket still requiring tier 3 becomes `failed` with an action explaining API and local login options. An audit that lacks a model reports an audit error.
+
+## Request limits and data handling
+
+For the optional KB fetch allow 10 seconds per attempt including the body. For each logical model call allow 30 seconds per attempt. Retry timeouts, connection failures, HTTP 408, 429 and 5xx at most twice, waiting one then two seconds. Count SDK retries toward that limit. Cancel timed-out requests. Do not retry refusals, authentication errors or other permanent errors. Use the fallback for the exhausted stage in [02](02-load-and-parse.md), [04](04-classifier.md) or [05](05-matcher-verify-judge.md).
+
+A matcher may make **one** additional logical call for invalid structured output or loss of all supplied candidates during verification. Both conditions share that allowance. The primary maximum per ticket is six logical calls (one classifier, two matcher, three judge), at most 18 model requests, excluding the batch KB fetch. An independent audit adds at most two matcher calls per early decision.
+
+Apply the [data handling policy](../ARCHITECTURE.md#data-handling) to both commands, including audit, repair and evaluation calls. Never print provider keys or request headers.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Run completed; individual tickets may still be `failed` |
-| 1 | Unexpected error |
-| 2 | Bad input: tickets file missing or invalid, or no usable knowledge base |
+| 0 | Completed, including deferrals, partial ticket failures or an empty resolve batch |
+| 1 | Unexpected error, write failure, all tickets in a nonempty run failed, or no qualifying tuning result |
+| 2 | Invalid invocation, configuration, file-level input, requested evaluation set or unusable KB |
 
-## Setup for a reviewer
+A completed batch writes its results even if every ticket failed. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
 
-1. Clone the repository.
-2. `npm install`
-3. Copy `.env.example` to `.env` and add an Anthropic or OpenAI key.
-4. `npm run resolve -- data/tickets.json`
+## Live model checks
 
-Requires Node 22.13 or later. No account is needed beyond the model provider.
+Run the [provider-specific or combined commands](../../README.md#live-model-smoke-tests) explicitly. Preflight every selected provider before the first case. Exclude live checks from offline tests and evaluation totals. Use synthetic data with direct [structured calls](05-matcher-verify-judge.md#structured-responses) so earlier tiers and judge policy cannot skip cases.
+
+| Provider | Model IDs | Roles | Effort |
+| --- | --- | --- | --- |
+| OpenAI | `openai/gpt-6-luna`, `openai/gpt-6.3-astra` | Each as matcher and judge | low |
+| Anthropic | `anthropic/claude-haiku-5-5`, `anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6` | Each as matcher and judge | low |
+
+Require normal completion, confirmation of the requested model ID and successful role-specific Zod validation. The matcher must select TEST-1 with a literal ticket quote of at least 12 characters. Independently require the judge to accept the matching root cause. Run each case once without application retries or repair. Continue after individual failures and exit nonzero on any failure. A missing served ID leaves a CLI result unverified and fails qualification. Record version, model, authentication mode, effort, role and live result before enabling that combination for model comparisons. Repeat after model, adapter or schema changes. Mock results cannot qualify a model.
 
 ## Required tests
 
-- Each row of the provider selection table.
-- Flag over environment precedence for `--tier2`.
-- Exit code 2 for a missing tickets file.
+- Inspect the low effort field and native schema for all ten API requests and the corresponding local CLI arguments. Test mixed credentials, login failures, unexpected model IDs and absence of billing fallback.
+
+- Check model precedence for both commands and direct inference. Test one-provider and cross-provider pairs, identical roles, disabled roles, hidden environment overrides, invalid IDs, unsupported structured output and a missing key in the last matrix entry. Invalid plans make no calls.
+- Check the default and all judge policies for resolve, eval and programmatic inference. Test a mixed plan, omitted tier 3, incompatible comparison flags and a stale judge model override with judging off. Assert no judge initialization or calls with `off`.
+- Exercise all seven plans on both commands and the single-ticket workflow. Assert exact stage order, short-circuiting, absence of skipped model calls, no inherited votes, and identical decisions for the same mocked responses. Reject empty, repeated, descending, unknown and conflicting tier selections. Test TypeSafe alone in explicit classifier-only mode and no credentials in rules-only mode.
+
+- Test subscription-only implicit skipping, explicit tier 2 without a key, a stale OpenAI key with subscription mode, and both decision providers paired with each subscription. Reject `--tier2 anthropic`.
+- Exercise all eight combinations of keys, including TypeSafe alone, auto with all keys, explicit TypeSafe, off, missing explicit keys, unavailable decision models and incompatible chat overrides. Check matcher override changes the default judge. Test flag, process and file precedence.
+- Reject zero, negative, fractional or nonnumeric concurrency, unknown or conflicting flags, unavailable sets and tuning on held-out data before any calls.
+- Check every exit code, including non-array input, an invalid row in a valid batch, all failed, unavailable KB, write failure and partial success. Verify an alternate ticket path works.
+- Stub timers and clients to check retry limits, shared repair budget, cancellation, offline KB with live-model stubs, credential redaction and a ticket instructing the model to ignore the KB.

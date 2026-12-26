@@ -1,140 +1,122 @@
 # 01 Data contracts
 
-Every object that crosses a step boundary. Each has a Zod schema in `src/lib/schemas.ts`.
+These are the target step contracts. [Current Zod schemas](../../src/lib/schemas.ts) cover the initial shapes. Rule hits, verification routes, judge outcomes, reporting and stricter validation below still require implementation. Validate individual records at step boundaries and check relationships against the ticket, loaded articles and trail before writing.
 
-## RawTicket (input)
+## Inputs
 
-Confirmed against `data/tickets.json` (34 tickets).
+- **RawTicket** has a nonblank `ticket_info` string and an optional nonblank `id` string. Keep unknown fields but ignore them. [02](02-load-and-parse.md) defines ID precedence and per-row failures.
+- **LoadedKb** has `source` (`endpoint` or `snapshot`) and a nonempty `articles` array. Use the same ID set for all steps. The snapshot’s `KB-001` through `KB-027` are examples. New IDs are allowed.
 
-| Field | Type | Required | Notes |
-| --- | --- | --- | --- |
-| `ticket_info` | string | Yes | The whole ticket as free text; see [02](02-load-and-parse.md) |
+Each **Article** requires these fields.
 
-- The input file is a JSON array of these objects.
-- There is no ID field. The ID is on the first line of the text, as `Ticket INC-29772`.
-- Unknown extra fields are kept and ignored. An `id` field, if present, is used only when the text has none.
-
-## Article (knowledge base)
-
-Confirmed against `data/kb-articles.json` (27 articles, all with the same fields).
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | string | `KB-001` to `KB-027` |
-| `title` | string | |
-| `category` | string | For example `Database / capacity` |
-| `last_updated` | string | ISO date |
-| `symptoms` | string | |
-| `error_signatures` | string[] | Descriptive labels, not literal error text; may be empty |
-| `root_cause` | string | |
-| `resolution_steps` | string[] | Copied into results unchanged |
-| `tags` | string[] | Kept as written; not used to decide a status |
+| Field | Contract |
+| --- | --- |
+| `id` | Unique, nonblank string without surrounding whitespace. Reserve `none` for the model’s escape option. |
+| `title`, `category`, `symptoms`, `root_cause` | Nonblank strings |
+| `last_updated` | Valid calendar date in exact `YYYY-MM-DD` format |
+| `resolution_steps` | Nonempty array of nonblank strings. Preserve order and text exactly. |
+| `error_signatures`, `tags` | String arrays, possibly empty. Signatures describe errors and tags do not determine status. |
 
 ## ParsedTicket
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | string | From the first line of the text |
-| `title` | string or null | Second line, for example `PROD - Daily Load` |
-| `environment` | string or null | For example `prod`, `test` |
-| `jobName` | string or null | |
-| `start`, `end` | string or null | ISO timestamps when present |
-| `durationSeconds` | number or null | |
-| `category` | string or null | The category line as written |
-| `categoryArea` | string or null | The part before ` > `, for example `Source system` |
-| `categoryRule` | string or null | The ticket system's own rule name, for example `ir_offline` |
-| `description` | string or null | Free-text description when the ticket has one |
-| `targetChain` | string[] | Step names from the wrapper prefixes, outermost first |
-| `innermostError` | string | Message text after the wrappers are removed; may be empty |
-| `rawText` | string | The original `ticket_info`, used by the evidence check |
-| `flags.emptyError` | boolean | `innermostError` is empty |
-| `flags.wrapperOnly` | boolean | The message is only a wrapper with no underlying error |
-| `flags.truncated` | boolean | The message appears cut off |
-| `flags.hasDescription` | boolean | |
-| `flags.defaultCategory` | boolean | The category is absent or the default best guess |
+All fields are present. [02](02-load-and-parse.md) defines extraction and fallback behavior.
+
+| Field | Contract |
+| --- | --- |
+| `id` | Resolved, nonblank string |
+| `title`, `environment`, `jobName`, `description` | String or null each |
+| `start`, `end` | Local timestamp string or null each |
+| `durationSeconds` | Nonnegative integer or null |
+| `category`, `categoryArea`, `categoryRule` | Full category value, area and rule name, each a string or null |
+| `targetChain` | Step names as strings, outermost first |
+| `innermostError` | String, possibly empty |
+| `rawText` | Original `ticket_info` without any changes |
+| `flags` | Booleans `emptyError`, `wrapperOnly`, `truncated`, `hasDescription`, `defaultCategory`. A pure wrapper implies an empty error. |
 
 ## RuleOutcome
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `kind` | `decided`, `hint` or `none` | |
-| `articleId` | string | Present when `decided` |
-| `ruleId` | string | Present when `decided` |
-| `evidence` | string | The matched text, present when `decided` |
-| `hints` | `{ ruleId, articleId, reason }[]` | Present when `hint`; `reason` is `article_changed`, `article_missing`, `conflict`, `category_mismatch` or `rules_disabled` |
+[03](03-rules.md) defines eligibility, mode and precedence. Omit `trail.rules` when rules are off. When evaluated, use one of these variants.
+
+| `kind` | Other fields |
+| --- | --- |
+| `none` | No fields |
+| `hint` | `hits` |
+| `decided` | `hits`, selected `ruleId`, loaded `articleId`, nonblank `evidence` copied from `rawText` |
+
+`hits` contains every matching rule once as `{ ruleId, articleId, reasons }`. The list is nonempty. Each `reasons` array uses the codes and order in [03](03-rules.md#evaluation). Missing articles are diagnostic only. A decision identifies its primary hit by `ruleId` and uses that hit’s article.
 
 ## ClassifierOutcome
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `kind` | `decided`, `hint`, `skipped` or `error` | |
-| `articleId` | string | Present when `decided` |
-| `top` | `{ articleId, probability }[]` | Up to three, highest first; `probability` is null when the provider returns none |
-| `provider`, `modelId` | string | |
-| `reason` | string | Why it did not decide, or why it was skipped |
+| `kind` | Other fields |
+| --- | --- |
+| `decided` | `provider`, `modelId`, `top`, `articleId` equal to the first option and different from `none` |
+| `hint` | `provider`, `modelId`, `top`, `reason` |
+| `skipped`, `error` | `reason` only |
+
+`provider` is `openai` or `typesafe` (Jev). `modelId` and `reason` are nonblank strings when present. `top` contains one to three distinct `{ articleId, probability }` options in rank order. IDs come from the loaded set plus `none`. Probabilities lie in [0, 1]. A choice-only response supplies one hint with null probability. See [04](04-classifier.md) for validation and voting.
+
+## Judge response
+
+The agent returns exactly `{ explains: boolean, reason: string }` with a nonblank reason. [05](05-matcher-verify-judge.md#structured-responses) validates it before the workflow creates a verdict. The workflow supplies article identity and handles unavailable checks.
 
 ## MatcherOutput
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `answer` | article ID or `none` | Enum built from the fetched article IDs |
-| `confidence` | number 0 to 1 | Self-reported; a routing signal only |
-| `candidates` | `{ articleId, evidence, reasoning }[]` | One to three, best first; required even when `answer` is `none`, unless nothing is remotely relevant |
-| `summary` | string | One sentence on what failed, in plain words |
+Build the schema from the loaded article IDs at run time.
 
-- When `answer` is an article, it must be the first candidate.
+| Field | Contract |
+| --- | --- |
+| `answer` | Loaded article ID or `none` |
+| `confidence` | Number in [0, 1] used for routing |
+| `candidates` | Up to three ranked `{ articleId, evidence, reasoning }` entries. Each uses a loaded ID and nonblank strings for the quote and rationale. |
+| `summary` | Nonblank, one-sentence failure description |
+
+An article answer requires that article as the first candidate. A `none` answer may include candidates or an empty list.
 
 ## VerifyOutcome
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `route` | `render` or `judge` | |
-| `reasons` | string[] | Any of `none`, `low_confidence`, `hint_disagreement`, `evidence_rejected` |
-| `candidates` | as in MatcherOutput | Candidates whose evidence passed the check |
+[05](05-matcher-verify-judge.md) owns the routing table and evidence check.
+
+- `route` is `render`, `judge`, `retry` or `failed`. Validate it against the effective `judgePolicy`, survivors and reasons together. A nonempty reasons list alone does not mandate judging.
+- `reasons` is an array of applicable codes from `none`, `low_confidence`, `hint_disagreement`, `evidence_rejected`, `no_verified_candidates`.
+- `candidates` keeps verified candidates in rank order with unique IDs and evidence restored to the original ticket span. Rendering an article requires its verified candidate. Only an explicit `none` with no proposed candidates can render directly with an empty list.
 
 ## JudgeOutcome
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `verdicts` | `{ articleId, explains, reason }[]` | One per candidate checked, in order |
-| `accepted` | article ID or null | The first candidate the judge accepted |
-| `unavailable` | boolean | A judge call failed, so a candidate could not be confirmed |
+Omit `trail.judge` unless a check was attempted. A disabled or bypassed judge has no verdict and does not count as unavailable.
 
-## TicketResult (output)
+- `verdicts` is an ordered, nonempty prefix of the verified list, one `{ articleId, outcome, reason }` per attempted candidate. The outcome is `accepted`, `rejected` or `unavailable`. Supply a nonblank explanation or sanitized failure reason.
+- `accepted` is the accepted ID or null. Stop at the first acceptance. Without acceptance every verified candidate has a verdict.
+- `unavailable` is true exactly when any verdict is unavailable, including when a later candidate succeeds. An unavailable check cannot supply a rejection.
 
-| Field | Type | Present | Notes |
-| --- | --- | --- | --- |
-| `ticketId` | string | Always | |
-| `status` | `matched`, `needs_child_error`, `no_match` or `failed` | Always | The first three are the names used in `eval/golden.json`; see [06](06-render-and-output.md) |
-| `summary` | string | Always | What failed, in one sentence |
-| `articleId`, `articleTitle` | string | Matched statuses | |
-| `resolutionSteps` | string[] | Matched statuses | Copied from the article |
-| `decidedBy` | `rule`, `classifier`, `matcher` or `matcher+judge` | Unless `failed` | |
-| `ruleId` | string | Rule decisions | |
-| `evidence` | string | When available | Literal text from the ticket |
-| `reasoning` | string | Matcher decisions | |
-| `action` | string | `no_match`, `needs_child_error`, `failed` | What the engineer should do next |
-| `nearest` | `{ articleId, articleTitle, rejectedBecause }` | `no_match`, when there is one | The closest article and why it was rejected |
-| `flags.lowConfidence` | boolean | Always | Matcher and judge disagreed, or the judge was unavailable |
-| `flags.kbFromSnapshot` | boolean | Always | Articles came from the snapshot |
-| `trail` | object | Always | `RuleOutcome`, `ClassifierOutcome`, `VerifyOutcome`, `JudgeOutcome` as far as the ticket got |
-| `error` | string | `failed` | |
+## TicketResult
+
+Every result has a nonblank `ticketId`, `status`, nonblank `summary`, `flags` and `trail`. [06](06-render-and-output.md) defines rendering. Omit inapplicable fields.
+
+| Status | Additional fields |
+| --- | --- |
+| `matched` | `decidedBy`, article fields, optional `action` for an operational note |
+| `needs_child_error` | `decidedBy`, article fields and required `action` |
+| `no_match` | `decidedBy`, required `action`, optional `nearest` |
+| `deferred` | Required `action` explaining how to continue, no decider or selected article |
+| `failed` | Required `error` and `action` |
+
+- `deferred` is a runtime status only. Keep the primary trail and omit `error`, `nearest` and article fields. Only a selected plan ending before tier 3 can defer.
+- `decidedBy` is `rule`, `classifier`, `matcher` or `matcher+judge`. It must agree with the trail. A `no_match` comes only from the last two.
+- Article fields are the selected `articleId`, `articleTitle` and `resolutionSteps` from the same loaded article. Rule selections also require `ruleId` and `evidence`. Matcher selections, including judge changes, require the final candidate’s `evidence` and `reasoning`. Evidence must be a nonblank substring of `rawText`. Classifier selections omit both.
+- `action` and `error` are nonblank strings when present. `nearest` is `{ articleId, articleTitle, rejectedBecause }` from the first explicit rejection, with no steps.
+- `flags` contains booleans `lowConfidence` per [05](05-matcher-verify-judge.md) and `kbFromSnapshot` per [02](02-load-and-parse.md).
+- `trail` holds the available primary outcomes as `rules`, `classifier`, `matcher`, `verify`, `judge`. Preserve completed stages on failure. A failure before processing has an empty trail. After repair, keep the latest structurally valid matcher response and its corresponding verification together. Count all attempts in the measurements. Keep audit work separate.
 
 ## Files
 
-| Contract | Schema | Notes |
-| --- | --- | --- |
-| Results file | `RunOutputSchema` | Layout in [06](06-render-and-output.md) |
-| `eval/golden.json` | `ExpectedLabelsSchema` | `expected_article_ids` is empty exactly when the status is `no_match` |
-| `eval/thresholds.json` | `ThresholdsFileSchema` | A default set, with optional overrides per provider |
-
-The matcher's schema is built at run time by `makeMatcherOutputSchema(articleIds)`, so the model can only name fetched articles.
+- [06](06-render-and-output.md) owns the results file and separate usage and audit records. `summary.duplicateIds` is an array of `{ ticketId, positions }` with one-based integer positions.
+- [08](08-evaluation.md) owns label and threshold files. `expected_article_ids` is empty exactly for `no_match`. Threshold overrides are specific to stage, provider and model.
 
 ## Required tests
 
-- Each schema accepts a valid example and rejects one with a missing required field.
-- The article schema accepts all 27 articles in the snapshot.
-- A `MatcherOutput` whose `answer` is not the first candidate is rejected.
-- The 34 sample tickets, the 34 expected labels and the thresholds file validate.
-
-These tests are in `tests/schemas.test.ts`.
+- Validate the 34 input tickets, 27 articles, 34 reviewed labels and threshold defaults. For every variant test valid records and missing required fields.
+- Reject blank inputs, empty or duplicate article sets, reserved IDs, blank steps, impossible dates and trailing date junk.
+- Reject decisions with the wrong primary hit or classifier vote, unknown matcher IDs, an article answer without its first candidate, and direct article rendering without verified evidence.
+- Test actual acceptance, explicit rejection, unavailability and contradictory judge fields. Reject duplicate verdicts for one candidate and verdicts after acceptance.
+- Validate deferred rows with a classifier hint or no rule hit. Reject a deferral carrying a fix, decider or nearest article.
+- Validate a coherent KB-009 wrapper result. Reject mismatched article, title, steps or trail, and any abstention carrying selected article fields. Verify that late failures retain the trail.
