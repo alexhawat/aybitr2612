@@ -23,7 +23,7 @@ Rules are data in `src/lib/rules.ts`.
 | `articleId` | string | |
 | `articleLastUpdated` | string | The article's `last_updated` when the rule was written |
 | `all` | regular expression[] | Every expression must match in `innermostError`. May be empty |
-| `guard` | function, optional | Conditions on the parsed ticket: step names, flags, duration, and for user reports the title, description and category |
+| `guard` | function, optional | Conditions on the parsed ticket: step names, flags, duration |
 
 - Expressions are case-sensitive unless the table says otherwise.
 - Step conditions test `targetChain`, the list of step names the parser takes from the wrapper prefixes. "Has step X" means X is one of the entries, exactly. "Last step" is the final entry.
@@ -47,7 +47,7 @@ Rules are data in `src/lib/rules.ts`.
 
 ## Rule table
 
-Checked by script against the 34 tickets and `eval/expected.json`: 30 tickets are decided by exactly one rule, all with the expected article; 4 match no rule; none match two. The 4 are the tickets labelled `no_match`.
+Checked by script against the 34 tickets and `eval/expected.json`: 29 tickets are decided by exactly one rule, all with the expected article; 5 match no rule; none match two. The 5 are the four tickets labelled `no_match` and INC-61993 (KB-026), which is left to the models on purpose.
 
 Four rules (R18, R22, R23, R24) match no sample ticket. They are written from the article text and are checked only for not firing on the 34 tickets.
 
@@ -81,7 +81,6 @@ Every expression in a row must match in `innermostError`.
 | R22 | KB-019 | `OutOfMemoryException` and `Oracle` |
 | R23 | KB-021 | `Column '[^']+' not found in any table` |
 | R24 | KB-023 | `conflicting put-operation from commit` and `reference\s*conflict` (case-insensitive) |
-| R25 | KB-026 | None; see below |
 
 ### Guard conditions
 
@@ -100,7 +99,6 @@ Every expression in a row must match in `innermostError`.
 | R20 | Has step `Copy data from Data Lake to DWH` |
 | R21 | Has step `Upload entity to Central`, and either the error is `Activity timed out` with last step `Wait for non-empty file`, or the error has `The service is unavailable` with last step `Send file and Announce` |
 | R23 | Has step `Update ODS table` |
-| R25 | No message, a description is present, and in the title plus description: `\byard\s+(?:occupancy\|volume)\b` (case-insensitive) and `\bTEUs?\b`; and either the category matches `data quality` or the text matches `reconcil` (both case-insensitive) |
 
 ### What the two signals are, rule by rule
 
@@ -130,17 +128,13 @@ Every expression in a row must match in `innermostError`.
 | R22 | Out-of-memory exception, Oracle driver | An out-of-memory error elsewhere, such as the transform cluster, belongs to KB-010 |
 | R23 | Column not found in any table, in the `Update ODS table` step | KB-021 is the ODS insert after a source schema change |
 | R24 | "conflicting put-operation from commit", a reference conflict | The commit phrase is specific; the exception name confirms the catalog |
-| R25 | No error message, yard occupancy or volume, TEU, a data quality ticket | See below |
 
 ### Rules with no error text condition
 
-Three articles describe failures whose signal is not an error message.
+Two rules cover failures whose signal is the absence of an error message.
 
 - **R14 (KB-009).** The message is only the wrapper sentence, twice: `Activity failed because an inner activity failed; Inner activity name: Switch, Error: Activity failed because an inner activity failed`. The parser removes wrappers, records `Switch` as the last step and sets `wrapperOnly`. Nothing remains in `innermostError`, so the rule tests those parsed fields. INC-16328 has the same wrapper form around a real connection error; there `wrapperOnly` is false and the rule does not fire.
 - **R16 (KB-024).** The message stops after the last step name. The signal is the combination: no error, a duration at the activity's seven-day limit (604800 seconds, with a margin of about 2.4 hours each side), the raw copy step, and a full load.
-- **R25 (KB-026).** A user report, not a pipeline failure: there is no message, only a description. The rule reads the title and description. INC-61993 says "misalignment in the yard occupancy data", "about 5000 TEUs are missing", with `Category: Data quality` and the title "Yard volume wrong data".
-
-R25 is the weakest rule in the table. It matches words in free text a person wrote, so a differently worded report will not match, and a report about another yard problem that happens to use the same words would. KB-026 is specifically about volume that is too low across all blocks; the rule does not test the direction.
 
 ### R17 and R18: the two connection articles
 
@@ -179,8 +173,9 @@ Nothing in the ticket text separates the two, so no rule or model can. The resul
 | INC-84115 | No match | Integration runtime offline; no article |
 | INC-18108 | No match | Key vault secret expired; no article |
 | INC-85642 | No match | Duplicate key in `adm.Watermark`; excluded from R15 and R20 on purpose |
+| INC-61993 | KB-026 | A user report in free text; see "KB-026: not a rule" below |
 
-Rules never say "no match", so these four always go to the models.
+Rules never say "no match", so the four `no_match` tickets always go to the models.
 
 ### Not rules, on purpose
 
@@ -191,18 +186,37 @@ Rules never say "no match", so these four always go to the models.
 
 ## Articles with no rule
 
-Two of the 27 articles have no rule. Their tickets go to the models.
+Three of the 27 articles have no rule. Their tickets go to the models.
 
 | Article | Title, shortened | Sample tickets | Why no rule |
 | --- | --- | --- | --- |
 | KB-013 | Central upload: value not in the allowed list | None | The real error text is unknown; the article gives only a label |
+| KB-026 | Yard volume lower than the terminal reports | INC-61993 | A user report in free text; too weak for a deterministic rule, see below |
 | KB-027 | Aggregated move counts are NULL | None | A user report with no error text, and no sample to take wording from |
+
+### KB-026: not a rule
+
+A rule for KB-026 was tried and removed. It matched "yard occupancy" or "yard volume", "TEU" and a data quality category in the ticket's title and description, and it did fire on INC-61993. It is too weak to decide on its own:
+
+- **It matches words, not meaning.** KB-026 is about yard volume that is *lower* in the data warehouse than the terminal reports, across all blocks, with no pattern by block or container size. A word match cannot test the direction or the "no pattern" part. A report that the volume is too high, or wrong in one block only, would use the same words and be a different problem.
+- **The text is written by a person.** There is no fixed wording. "Yard occupancy", "yard inventory", "containers in the yard", "TEU count" all describe the same thing. One sample ticket is not enough to list them.
+- **A wrong match is costly here.** The fix is a full reload of the yard position entity.
+
+This is a judgment about what a description means, which is what the later tiers are for:
+
+- **Decision model (tier 2).** It can be asked directly. In the per-article form, the question for KB-026 is a yes/no: "Does the report say the yard volume or occupancy (TEU) in the data warehouse is lower than the terminal's own figures, across yard blocks?" A report with the volume too high should score low.
+- **Matcher (tier 3).** It reads the description against KB-026's symptoms and must quote the evidence, for example "about 5000 TEUs are missing in the data warehouse".
+
+Tests for the evaluation, not for the rule engine:
+
+- INC-61993 is matched to KB-026 by a model.
+- A synthetic report with the volume *higher* than the terminal's, or wrong in a single yard block, is not matched to KB-026.
 
 ## What full coverage of the samples means
 
-The rules now decide every sample ticket that has an article. Two consequences:
+The rules now decide every sample ticket that has an article except INC-61993. Two consequences:
 
-- **The 34 tickets no longer test the models on matched tickets.** On this set the models only see the four `no_match` tickets. Their matching ability has to be measured with rules turned off (`--no-rules`) and on the held-out set.
+- **The 34 tickets no longer test the models on matched tickets.** On this set the models only see the four `no_match` tickets and INC-61993. Their matching ability has to be measured with rules turned off (`--no-rules`) and on the held-out set.
 - **The rules are fitted to these tickets.** Agreement with the labels on the same 34 tickets is expected, not evidence. The held-out set and `--audit` are what show whether a rule fires wrongly on new tickets.
 
 ### Known cost of the stricter rules
@@ -222,8 +236,7 @@ Step names such as `create_table` and `Upload entity to Central` come from the s
 - R20 fires on INC-57931, and does not fire on INC-85642 (`PK_adm_`), INC-92657 (`PK_dm_`) or a hash value.
 - R21 fires on INC-65642 and on the announce variant, and does not fire on "Activity timed out" in another step.
 - R22, R23 and R24 each fire on a fixture built from their article, and stay silent with one signal removed.
-- R25 fires on INC-61993, and does not fire when a message is present, when `TEU` is absent, or when neither the category nor the text marks a data quality report.
 - R15 fires on `(<HASH>)` and on a hexadecimal value, and does not fire on INC-85642's two-part readable key.
 - Two rules pointing at different articles yield `hint` with reason `conflict`.
 - A changed `last_updated` yields `hint` with reason `article_changed`.
-- Against `eval/expected.json`: no rule decides a ticket whose expected article differs or whose status is `no_match`, and exactly 30 tickets are decided. This test fails the build.
+- Against `eval/expected.json`: no rule decides a ticket whose expected article differs or whose status is `no_match`, and exactly 29 tickets are decided. This test fails the build.
