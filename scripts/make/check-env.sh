@@ -40,11 +40,11 @@ usable() {
 }
 
 if usable OPENAI; then
-  echo "Ready: OPENAI_API_KEY is set (GPT-6 Luna)."
+  [ "${AYBI_QUIET_READY:-}" = 1 ] || echo "Ready: OPENAI_API_KEY is set (GPT-6 Luna)."
   exit 0
 fi
 if usable ANTHROPIC; then
-  echo "Ready: ANTHROPIC_API_KEY is set (Claude Sonnet 5.6)."
+  [ "${AYBI_QUIET_READY:-}" = 1 ] || echo "Ready: ANTHROPIC_API_KEY is set (Claude Sonnet 5.6)."
   exit 0
 fi
 

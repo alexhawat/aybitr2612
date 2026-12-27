@@ -50,39 +50,42 @@ ifneq (command line,$(origin FILE))
 FILE := $(if $(filter-out paste,$(RESOLVE_ARG)),$(RESOLVE_ARG),out/tickets.json)
 endif
 
+# Hide successful preflight checks during inference. Keep setup prompts and errors visible.
+resolve paste paste-offline offline sample sample-offline: export AYBI_QUIET_READY := 1
+
 # The bundled KB keeps article lookup local. Tier 3 still uses the model API.
 resolve: check-resolve ## Resolve a file: make resolve tickets.json. Or one pasted ticket: make resolve paste.
 ifeq (paste,$(RESOLVE_ARG))
 	@if test -t 0; then echo 'Paste one ticket, then press Enter and Ctrl+D.'; fi
-	npm run resolve -- - $(MODEL_FLAGS) --out out/pasted-result.json
+	@npm --silent run resolve -- - $(MODEL_FLAGS) --out out/pasted-result.json
 else
 	@test -f "$(FILE)" || { echo 'No ticket file at "$(FILE)". Run: make resolve path/to/tickets.json   or   make resolve paste' >&2; exit 1; }
-	npm run resolve -- "$(FILE)" $(MODEL_FLAGS) --out out/new-results.json
+	@npm --silent run resolve -- "$(FILE)" $(MODEL_FLAGS) --out out/new-results.json
 endif
 
 # Read stdin directly. The ticket is never evaluated by Make or the shell.
 ifneq (resolve,$(firstword $(MAKECMDGOALS)))
 paste: check-resolve ## Same as "make resolve paste": one ticket from standard input (API usage).
 	@if test -t 0; then echo 'Paste one ticket, then press Enter and Ctrl+D.'; fi
-	npm run resolve -- - $(MODEL_FLAGS) --out out/pasted-result.json
+	@npm --silent run resolve -- - $(MODEL_FLAGS) --out out/pasted-result.json
 endif
 
 paste-offline: install ## Paste one ticket and run rules only, without credentials.
 	@mkdir -p out
 	@if test -t 0; then echo 'Paste one ticket, then press Enter and Ctrl+D.'; fi
-	npm run resolve -- - --tiers 1 --offline-kb --out out/pasted-result-offline.json
+	@npm --silent run resolve -- - --tiers 1 --offline-kb --out out/pasted-result-offline.json
 
 # Use separate destinations so offline checks preserve the model-backed results.
 offline: install ## Resolve FILE (default out/tickets.json) using only local rules, without credentials.
 	@mkdir -p out
-	npm run resolve -- "$(FILE)" --tiers 1 --offline-kb --out out/new-results-offline.json
+	@npm --silent run resolve -- "$(FILE)" --tiers 1 --offline-kb --out out/new-results-offline.json
 
 sample: check-resolve ## Run the 34 bundled tickets with the recommended tiers (API usage).
-	npm run resolve -- data/tickets.json $(MODEL_FLAGS) --out out/sample-results.json
+	@npm --silent run resolve -- data/tickets.json $(MODEL_FLAGS) --out out/sample-results.json
 
 sample-offline: install ## Try the bundled sample with no API calls.
 	@mkdir -p out
-	npm run resolve -- data/tickets.json --tiers 1 --offline-kb --out out/sample-results-offline.json
+	@npm --silent run resolve -- data/tickets.json --tiers 1 --offline-kb --out out/sample-results-offline.json
 
 # Restrict routine evaluation to the two public regression sets.
 eval-offline: install ## Score rules on development and Set 2 without model calls.

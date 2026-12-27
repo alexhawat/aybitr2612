@@ -20,6 +20,28 @@ make resolve paste
 
 The ticket file is a [JSON array](#resolve-new-tickets-from-the-cli). For a path that contains spaces use `make resolve FILE="my tickets.json"`. With no argument, `make resolve` reads `out/tickets.json`. Results go to `out/new-results.json`, or `out/pasted-result.json` for a pasted ticket.
 
+A completed run shows the outcome for each ticket. In this example both tickets were resolved by rules before the matcher was needed.
+
+```text
+AYBI  |  2 tickets  ·  17 ms  ·  KB snapshot (27 articles)
+
+#  Ticket     Outcome            Article  Decided by
+─  ─────────  ─────────────────  ───────  ──────────
+1  INC-95319  Matched            KB-003   Rule R01
+2  INC-76510  Needs child error  KB-009   Rule R14
+
+Outcome     Matched 1  ·  Needs child error 1
+Decisions   Rules 2
+Usage       No model calls
+
+Needs child error — open the failed child run and resubmit its error.
+
+Results     out/new-results.json
+Metrics     out/new-results.json.metrics.json
+```
+
+Open **Results** for the [evidence and resolution steps](#what-a-match-shows). **No match** means the matcher found no suitable article. **Deferred** means the enabled tiers stopped without deciding. **Failed** means processing failed for that row. **Cost unavailable** means the run lacks a price or usage measurement, so charges may still apply.
+
 **What the first run does, in order.** Each step is skipped when already done.
 
 | Step | Target | What it does |
