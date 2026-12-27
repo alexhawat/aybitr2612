@@ -18,7 +18,7 @@ Two synthetic cases changed the rules. INC-37025 exposed a Central announcement 
 
 ## D4. Support a single reviewer key
 
-A single OpenAI or Anthropic account can run the chat path. Tier 2 uses native decision probabilities from OpenAI or Jev. [Provider selection](specs/07-cli-and-config.md#tier-2-credentials) keeps decision API charges separate from chat subscriptions and requires explicit opt-in for Jev.
+A single OpenAI or Anthropic account can run the chat path. Tier 2 uses native decision probabilities from OpenAI or Jev. [Provider selection](specs/07-cli-and-config.md#tier-2-credentials) keeps decision API charges separate from chat subscriptions and requires explicit opt-in for either classifier. The [OpenAI Decisions trial](EVALUATION.md#separate-openai-decisions-comparison) added five calls after rules without resolving any deferrals.
 
 ## D5. Start with one choice
 
@@ -34,7 +34,7 @@ A single proposed article leaves no fallback when evidence fails. Ranked candida
 
 ## D8. Ask the judge about a single cause
 
-The default checks uncertain cases to limit cost. Disabling the judge measures the matcher with the same evidence checks. Checking every eligible answer also reveals whether reviewing confident matches helps. Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
+The default keeps the judge off because [paired replay](EVALUATION.md#distinct-model-api-comparison) found no improvements after rules on development data. Opt in with `--judge auto` for uncertain cases or `--judge always` for all verified lists. The judge must be a different model from the matcher. Checking every eligible answer also reveals whether reviewing confident matches helps. Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
 
 ## D9. Ground evidence in the input
 

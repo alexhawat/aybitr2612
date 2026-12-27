@@ -1,5 +1,5 @@
 /** Controlled comparisons. Never share responses between arms or modify the threshold file. */
-import { decisionModels, type RunConfig, type Tier } from '../config.js';
+import { decisionModels, requireDistinctModels, type RunConfig, type Tier } from '../config.js';
 import type { Measurements } from '../measurements.js';
 import type { TicketResult } from '../schemas.js';
 import { acceptable, score, rate } from '../scoring.js';
@@ -17,6 +17,7 @@ function arm(base: EvalPlan, settings: Partial<EvalPlan>): EvalPlan {
   const judgePolicy = chat ? plan.judgePolicy : 'off';
   const matcherModel = chat ? plan.matcherModel : null;
   const judgeModel = judgePolicy === 'off' ? null : plan.judgeModel;
+  requireDistinctModels(matcherModel, judgeModel);
   return {
     ...plan,
     tiers: Object.freeze([...plan.tiers]),
@@ -55,6 +56,7 @@ export function comparisonArms(config: RunConfig): RunConfig[] {
         arm(config, {}),
       ];
     case 'audit':
+      requireDistinctModels(config.matcherModel, config.judgeModel);
       return [config];
     default:
       throw new Error('No comparison selected');
