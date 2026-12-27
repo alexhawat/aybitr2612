@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -67,6 +67,103 @@ it('chains resolve to check-resolve, install and setup-resolve', () => {
   expect(makefile).toMatch(/^resolve: check-resolve /m);
   expect(makefile).toMatch(/^check-resolve: install /m);
   expect(makefile).toMatch(/^install: setup-resolve /m);
-  const out = execFileSync('sh', ['scripts/make/setup-node.sh'], { encoding: 'utf8' });
-  expect(out).toMatch(/Node\.js v22\.\d+\.\d+/);
+});
+
+// Stand-ins on PATH, so the host's Node.js and the network play no part.
+function fakeTools(version: string) {
+  const bin = mkdtempSync(join(tmpdir(), 'fake-bin-'));
+  const tool = (name: string, body: string) =>
+    writeFileSync(join(bin, name), '#!/bin/sh\n' + body, { mode: 0o755 });
+  tool('node', `echo v${version}\n`);
+  tool('npm', 'echo 10.0.0\n');
+  for (const name of ['curl', 'wget']) tool(name, 'echo download-attempted >&2\nexit 22\n');
+  return bin + ':/usr/bin:/bin';
+}
+const setupNode = (dir: string, version: string) =>
+  spawnSync('sh', ['scripts/make/setup-node.sh'], {
+    cwd: dir,
+    env: { PATH: fakeTools(version) },
+    encoding: 'utf8',
+  });
+
+it('accepts Node.js 22.13 and newer in the 22 line without downloading', () => {
+  for (const version of ['22.13.0', '22.24.1']) {
+    const result = setupNode(sandbox(), version);
+    expect(result.status, version).toBe(0);
+    expect(result.stdout).toContain(`Node.js v${version} and npm 10.0.0 are ready.`);
+    expect(result.stderr).not.toContain('download-attempted');
+  }
+});
+
+it('goes to download for an older, newer-major or missing-minor Node.js and installs nothing on failure', () => {
+  for (const version of ['22.12.9', '20.19.0', '24.1.0']) {
+    const dir = sandbox();
+    const result = setupNode(dir, version);
+    expect(result.status, version).not.toBe(0);
+    expect(result.stdout).toContain('Downloading the latest Node.js 22');
+    expect(result.stderr).toContain('download-attempted');
+    expect(() => statSync(join(dir, '.tools/node/bin/node'))).toThrow();
+  }
+});
+
+const save = (dir: string, input: string) =>
+  spawnSync('sh', ['scripts/make/check-env.sh', '--key-from-stdin'], {
+    cwd: dir,
+    env: clean,
+    input,
+    encoding: 'utf8',
+  });
+const envLines = (dir: string, name: string) =>
+  readFileSync(join(dir, '.env'), 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith(name));
+
+it('saves an OpenAI key over the blank line and leaves the rest of .env alone', () => {
+  const dir = sandbox();
+  const result = save(dir, '  fake-openai-key \n');
+  expect(result.status).toBe(0);
+  expect(result.stdout + result.stderr).not.toContain('fake-openai-key');
+  expect(envLines(dir, 'OPENAI_API_KEY=')).toEqual(['OPENAI_API_KEY=fake-openai-key']);
+  expect(envLines(dir, 'OPENAI_AUTH=')).toEqual(['OPENAI_AUTH=api']);
+  expect(envLines(dir, 'ANTHROPIC_API_KEY=')).toEqual(['ANTHROPIC_API_KEY=']);
+  const template = readFileSync('.env.example', 'utf8').replace(
+    'OPENAI_API_KEY=\n',
+    'OPENAI_API_KEY=fake-openai-key\n',
+  );
+  expect(readFileSync(join(dir, '.env'), 'utf8')).toBe(template);
+  expect(statSync(join(dir, '.env')).mode & 0o077).toBe(0);
+  expect(check(dir, {}).stdout).toContain('Ready: OPENAI_API_KEY');
+});
+
+it('routes an sk-ant- key to Anthropic', () => {
+  const dir = sandbox();
+  expect(save(dir, 'sk-ant-fake\n').status).toBe(0);
+  expect(envLines(dir, 'ANTHROPIC_API_KEY=')).toEqual(['ANTHROPIC_API_KEY=sk-ant-fake']);
+  expect(envLines(dir, 'ANTHROPIC_AUTH=')).toEqual(['ANTHROPIC_AUTH=api']);
+  expect(envLines(dir, 'OPENAI_API_KEY=')).toEqual(['OPENAI_API_KEY=']);
+});
+
+it('drops duplicate lines, appends missing ones and forces api auth', () => {
+  const dir = sandbox();
+  writeFileSync(join(dir, '.env'), 'OPENAI_API_KEY=\nKB_URL=\nOPENAI_API_KEY=\nOPENAI_AUTH=subscription\n');
+  expect(save(dir, 'fake-openai-key\n').status).toBe(0);
+  expect(readFileSync(join(dir, '.env'), 'utf8')).toBe(
+    'OPENAI_API_KEY=fake-openai-key\nKB_URL=\nOPENAI_AUTH=api\n',
+  );
+
+  writeFileSync(join(dir, '.env'), 'KB_URL=\n');
+  expect(save(dir, 'fake-openai-key').status).toBe(0);
+  expect(readFileSync(join(dir, '.env'), 'utf8')).toBe(
+    'KB_URL=\nOPENAI_API_KEY=fake-openai-key\nOPENAI_AUTH=api\n',
+  );
+});
+
+it('saves nothing for empty input', () => {
+  const dir = sandbox();
+  for (const input of ['', '\n', '   \n']) {
+    const result = save(dir, input);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('No key entered');
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe(readFileSync('.env.example', 'utf8'));
+  }
 });

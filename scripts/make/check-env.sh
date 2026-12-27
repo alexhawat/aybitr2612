@@ -50,18 +50,23 @@ for provider in OPENAI ANTHROPIC; do
   fi
 done
 
-if ! (exec </dev/tty) 2>/dev/null; then
-  echo "No API key found. Set OPENAI_API_KEY (or ANTHROPIC_API_KEY) in .env, then rerun." >&2
-  exit 1
+# With --key-from-stdin the key is the first line of standard input and nothing is
+# asked. It exists so the save step can be tested and scripted without a terminal.
+if [ "${1-}" = --key-from-stdin ]; then
+  IFS= read -r key || [ -n "${key-}" ] || key=
+else
+  if ! (exec </dev/tty) 2>/dev/null; then
+    echo "No API key found. Set OPENAI_API_KEY (or ANTHROPIC_API_KEY) in .env, then rerun." >&2
+    exit 1
+  fi
+  printf 'No API key found in .env.\nPaste your OpenAI API key (or an Anthropic key, starting sk-ant-) and press Enter.\nInput is hidden: ' >/dev/tty
+  saved=$(stty -g </dev/tty 2>/dev/null || true)
+  trap '[ -z "$saved" ] || stty "$saved" </dev/tty 2>/dev/null || true' EXIT INT TERM
+  stty -echo </dev/tty 2>/dev/null || true
+  IFS= read -r key </dev/tty || key=
+  [ -z "$saved" ] || stty "$saved" </dev/tty 2>/dev/null || true
+  printf '\n' >/dev/tty
 fi
-
-printf 'No API key found in .env.\nPaste your OpenAI API key (or an Anthropic key, starting sk-ant-) and press Enter.\nInput is hidden: ' >/dev/tty
-saved=$(stty -g </dev/tty 2>/dev/null || true)
-trap '[ -z "$saved" ] || stty "$saved" </dev/tty 2>/dev/null || true' EXIT INT TERM
-stty -echo </dev/tty 2>/dev/null || true
-IFS= read -r key </dev/tty || key=
-[ -z "$saved" ] || stty "$saved" </dev/tty 2>/dev/null || true
-printf '\n' >/dev/tty
 
 key=$(printf '%s' "$key" | tr -d '[:space:]')
 if [ -z "$key" ]; then
