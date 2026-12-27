@@ -301,7 +301,7 @@
   },
   {
     "ticket_id": "INC-99832",
-    "expected_status": "matched",
+    "expected_status": "needs_child_error",
     "expected_article_ids": [
       "KB-016"
     ],
@@ -309,7 +309,11 @@
     "notes": "The parent deliberately reports the failed middleware run after the mart finishes. Investigate and rerun that child separately.",
     "reviewed_by": "human reviewer",
     "reviewed_at": "2026-12-27",
-    "changed_in_review": false
+    "changed_in_review": false,
+    "amended_from": "matched",
+    "amended_by": "repository owner",
+    "amended_at": "2026-12-27",
+    "amended_reason": "Child-diagnostic policy: selecting KB-009 or KB-016 means the ticket carries a wrapper condition and the child error is still needed."
   },
   {
     "ticket_id": "INC-33362",

@@ -95,7 +95,7 @@ Every result has a nonblank `ticketId`, `status`, nonblank `summary`, `flags` an
 | Status | Additional fields |
 | --- | --- |
 | `matched` | `decidedBy`, article fields, optional `action` for an operational note |
-| `needs_child_error` | `decidedBy`, article fields and required `action` |
+| `needs_child_error` | `decidedBy`, article fields and required `action`. Required exactly when the ticket is a pure wrapper or the selected article is child-diagnostic ([06](06-render-and-output.md)); `matched` is invalid then |
 | `no_match` | `decidedBy`, required `action`, optional `nearest` |
 | `deferred` | Required `action` explaining how to continue, no decider or selected article |
 | `failed` | Required `error` and `action` |

@@ -107,7 +107,7 @@ Use Node.js 22.x (22.13 or newer in that series) and npm. The current review bra
 3. Run `cp -n .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. An API key alone leaves the classifier off. The example uses the bundled KB. Set `KB_URL` to use an endpoint instead.
 4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. A failed row makes `resolve` exit 1 after writing both files. Deferrals and empty batches count as successful processing.
 
-**No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
+**No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. Four of the 29 are `needs_child_error`: the article was found, but the ticket only reports a parent failure, so fetch the child run's error first. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
 
 **Automation.** Use [exit codes](docs/specs/07-cli-and-config.md#exit-codes) to distinguish processing or publication failures (1) from invalid configuration or input (2). Verify that `run.generationId` in the results matches `generationId` in the metrics before combining them. See [output publication and recovery](docs/specs/06-render-and-output.md#measurements-and-audit) for interrupted writes.
 

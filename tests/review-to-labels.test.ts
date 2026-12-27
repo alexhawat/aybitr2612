@@ -3,7 +3,8 @@ import { expect, it } from 'vitest';
 import set2 from '../eval/golden-set2-proposed.json';
 import proposals from '../eval/expected.json';
 import articles from '../data/kb-articles.json';
-import { reviewToLabels } from '../scripts/review-to-labels.js';
+import amendments from '../eval/label-amendments.json';
+import { applyAmendments, reviewToLabels } from '../scripts/review-to-labels.js';
 
 const proposed = {
   ticket_id: 'CASE-1',
@@ -29,7 +30,8 @@ const lines = (...items: unknown[]) => items.map((item) => JSON.stringify(item))
 it('reconstructs the reviewed dev golden file byte for byte', async () => {
   const raw = await readFile('hitl/aybi-ground-truth-review.raw.jsonl', 'utf8');
   const expected = await readFile('eval/golden.json', 'utf8');
-  expect(JSON.stringify(reviewToLabels(proposals, raw, articles), null, 2) + '\n').toBe(expected);
+  const labels = applyAmendments(reviewToLabels(proposals, raw, articles), amendments, 'dev');
+  expect(JSON.stringify(labels, null, 2) + '\n').toBe(expected);
 });
 
 it('preserves corrected proposal provenance and proposal order independently of response order', () => {
@@ -128,19 +130,56 @@ it('rejects a Set 2 workflow for the original source and swapped source IDs', ()
   }
 });
 
-it('pins the 50 unchanged challenge decisions without exposing private review metadata', async () => {
+it('pins the 50 challenge decisions, with recorded amendments, without private review metadata', async () => {
   const labels = JSON.parse(await readFile('eval/golden-set2.json', 'utf8'));
   expect(labels).toHaveLength(50);
-  expect(labels).toEqual(
-    set2.map(({ ticket_id, expected_status, expected_article_ids, evidence, notes }) => ({
-      ticket_id,
-      expected_status,
-      expected_article_ids,
-      evidence,
-      notes,
-      reviewed_by: 'human reviewer',
-      reviewed_at: '2026-12-27',
-      changed_in_review: false,
-    })),
-  );
+  const reviewed = set2.map(({ ticket_id, expected_status, expected_article_ids, evidence, notes }) => ({
+    ticket_id,
+    expected_status,
+    expected_article_ids,
+    evidence,
+    notes,
+    reviewed_by: 'human reviewer',
+    reviewed_at: '2026-12-27',
+    changed_in_review: false,
+  }));
+  expect(labels).toEqual(applyAmendments(reviewed, amendments, 'challenge'));
+});
+
+it('amends only between the two article-selecting statuses and only a matching review', () => {
+  const label = { ticket_id: 'CASE-1', expected_status: 'matched', expected_article_ids: ['KB-016'] };
+  const entry = {
+    set: 'dev',
+    ticket_id: 'CASE-1',
+    from: 'matched',
+    to: 'needs_child_error',
+    decided_by: 'owner',
+    decided_at: '2026-01-02',
+    reason: 'Policy',
+  };
+  expect(applyAmendments([label], [entry], 'dev')).toEqual([
+    {
+      ...label,
+      expected_status: 'needs_child_error',
+      amended_from: 'matched',
+      amended_by: 'owner',
+      amended_at: '2026-01-02',
+      amended_reason: 'Policy',
+    },
+  ]);
+  expect(applyAmendments([label], [entry], 'challenge')).toEqual([label]);
+  for (const bad of [
+    { ...entry, from: 'needs_child_error', to: 'matched' },
+    { ...entry, to: 'matched' },
+    { ...entry, to: 'no_match' },
+    { ...entry, ticket_id: 'CASE-2' },
+  ])
+    expect(() => applyAmendments([label], [bad], 'dev')).toThrow();
+});
+
+it('lists exactly the two approved KB-016 amendments', () => {
+  expect(amendments.map(({ set, ticket_id, from, to }) => [set, ticket_id, from, to])).toEqual([
+    ['dev', 'INC-38140', 'matched', 'needs_child_error'],
+    ['challenge', 'INC-99832', 'matched', 'needs_child_error'],
+  ]);
 });

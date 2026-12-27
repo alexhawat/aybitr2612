@@ -1,6 +1,6 @@
 # Assumptions, trade-offs and scaling
 
-The [KB snapshot](../data/kb-articles.json) contains 27 articles. The [34 reviewed development tickets](../eval/golden.md) include 27 `matched`, 3 `needs_child_error` and 4 `no_match`. See the [decision log](DECISIONS.md) for the design rationale.
+The [KB snapshot](../data/kb-articles.json) contains 27 articles. The [34 reviewed development tickets](../eval/golden.md) include 26 `matched`, 4 `needs_child_error` and 4 `no_match`. See the [decision log](DECISIONS.md) for the design rationale.
 
 ## When should we add retrieval?
 
@@ -26,5 +26,5 @@ Keep candidate selection upstream of matching. Preserve the evidence checks, jud
 | Why verify quotes and use a judge? | Code checks evidence against the ticket. The judge assesses a candidate without seeing the matcher’s reasoning. | Compare corrections, regressions and cost using [paired replay](EVALUATION.md#what-the-judge-changed). |
 | Why copy resolution steps? | The reviewed article supplies the instructions. Rewriting can introduce unsafe commands or permissions. | Validate ticket-specific values before inserting them into reviewed templates. |
 | Can we trust the threshold? | The development set contains only three wrapper cases and four abstentions. Its accuracy can overstate performance on new tickets. | Review Set 2, freeze the selected configuration and score the independent holdout once. |
-| What if the error is a wrapper? | For a selected article, [rendering](../src/lib/render.ts) uses the parsed `ticket.flags.wrapperOnly` flag to choose `needs_child_error`. R12 identifies a named compute failure. KB-010 renders as `matched` with an operational note. | For multiple independent faults, review how to present separate remedies before changing the single-answer policy. |
+| What if the error is a wrapper? | For a selected article, [rendering](../src/lib/render.ts) chooses `needs_child_error` when the parsed `ticket.flags.wrapperOnly` flag is set or the article is child-diagnostic (KB-009, KB-016). R12 identifies a named compute failure. KB-010 renders as `matched` with an operational note. | For multiple independent faults, review how to present separate remedies before changing the single-answer policy. |
 | What changes at 1,000 tickets a day? | The CLI produces proposals for people to act on. | Queue requests, deduplicate by ticket and KB version, and redact sensitive fields before inference. Trial prompt caching and measure cache hits and actual savings before budgeting. |

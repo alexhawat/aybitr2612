@@ -114,6 +114,49 @@ export function reviewToLabels(proposals: unknown, jsonl: string, articles: unkn
   return labels;
 }
 
+const amendmentSchema = z.strictObject({
+  set: z.enum(['dev', 'challenge']),
+  ticket_id: nonblank,
+  from: z.enum(['matched', 'needs_child_error']),
+  to: z.enum(['matched', 'needs_child_error']),
+  decided_by: nonblank,
+  decided_at: z.iso.date(),
+  reason: nonblank,
+});
+
+/**
+ * Apply recorded status decisions made after a review, without touching the
+ * raw export or the proposals. An amendment may only switch between the two
+ * article-selecting statuses; it never changes the article or abstention.
+ */
+export function applyAmendments<T extends { ticket_id: string; expected_status: string }>(
+  labels: readonly T[],
+  amendments: unknown,
+  set: 'dev' | 'challenge',
+) {
+  const entries = z.array(amendmentSchema).parse(amendments);
+  const wanted = entries.filter((entry) => entry.set === set);
+  const seen = new Set<string>();
+  const result = labels.map((label) => {
+    const entry = wanted.find((item) => item.ticket_id === label.ticket_id);
+    if (!entry) return label;
+    if (entry.from === entry.to || label.expected_status !== entry.from)
+      throw new ReviewError('Amendment does not match the reviewed status');
+    seen.add(entry.ticket_id);
+    const { to, from, decided_by, decided_at, reason } = entry;
+    return {
+      ...label,
+      expected_status: to,
+      amended_from: from,
+      amended_by: decided_by,
+      amended_at: decided_at,
+      amended_reason: reason,
+    };
+  });
+  if (seen.size !== wanted.length) throw new ReviewError('Amendment names an unknown or repeated ticket');
+  return result;
+}
+
 async function convert(argv: string[]) {
   const [proposalPath, rawPath, outputPath] = argv;
   if (argv.length !== 3 || !proposalPath || !rawPath || !outputPath)

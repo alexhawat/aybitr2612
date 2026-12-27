@@ -33,7 +33,9 @@ it('locks all 29 decisions to the correct ID, rule, article, evidence and status
     const index = articles.indexOf(Number(result.articleId.slice(3)));
     expect(result.ruleId, id).toBe('R' + String(index + 1).padStart(2, '0'));
     if (result.ruleId === 'R14') wrappers.push(id);
-    expect(label.expected_status, id).toBe(result.ruleId === 'R14' ? 'needs_child_error' : 'matched');
+    // R14 selects KB-009 and R13 selects KB-016, the two child-diagnostic articles.
+    const child = result.ruleId === 'R14' || result.ruleId === 'R13';
+    expect(label.expected_status, id).toBe(child ? 'needs_child_error' : 'matched');
   }
   expect(wrappers.sort()).toEqual(['INC-39260', 'INC-76510', 'INC-92238']);
   expect(decided).toHaveLength(29);

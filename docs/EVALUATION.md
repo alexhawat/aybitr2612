@@ -6,6 +6,8 @@
 
 **60/64 exact on the independent holdout (93.75%).** The resolver selected an accepted article on all 54 known cases and correctly abstained on all ten unknowns. Four tickets needed a child error before the engineer could proceed. The resolver returned `matched` for all four, so it omitted the instruction to fetch the underlying error. Counting article IDs alone would hide this failure.
 
+**After this run, the status rule changed and has not been re-measured.** Selecting KB-009 or KB-016 now yields `needs_child_error` whatever the wording ([decision D11](DECISIONS.md)). The change was designed from the public knowledge base and public tickets only. The 60/64 above stays the only independent score, and this holdout is retired for independent scoring because its result informed the change. No claim is made about what it would score now.
+
 [PR #64](https://github.com/alexhawat/aybitr2612/pull/64) froze the [manifest](../eval/FREEZE.json) before scoring. On 2026-12-27 the operator verified the hashes and ran development, Set 2 and then the private holdout once each at [`19d2d09`](https://github.com/alexhawat/aybitr2612/commit/19d2d0993bc93d0a7253cb705e9f70dba9e8c4e6). The first two sets informed the rules. Only the third measures independent performance. The private set combines 54 eligible original reviews and ten fresh reviews, excluding the ten retired cases. Its synthetic case mix may differ from production.
 
 | Dataset | Exact | Correct article | Correct no match | Exact via rules | Exact via Luna | False matches |
@@ -39,7 +41,7 @@ The operator used the same CLI entry point with `--set heldout` in a private wor
 
 ## Anthropic API development runs
 
-**All 34 reviewed development tickets matched their expected outcomes in the default run.** That includes 30 correct articles, three of which required a child error, and four correct abstentions. These tickets informed rule design. See the [independent result](#frozen-api-evaluation) for the later Luna run.
+**All 34 reviewed development tickets matched their expected outcomes in the default run.** That includes 30 correct articles, three of which required a child error, and four correct abstentions. Under the later status rule INC-38140 also requires a child error, so the reviewed set now has four; this run predates that change. These tickets informed rule design. See the [independent result](#frozen-api-evaluation) for the later Luna run.
 
 ### Qualification and setup
 
@@ -364,7 +366,7 @@ Run `npm run eval -- --tiers 1` from the repository root. This uses the pinned 2
 
 At `8c0d05f`, the primary batch took 17.96 ms in one local run at concurrency four. Model spend was $0. This timing excludes CLI startup and is a single observation.
 
-All 29 decisions came from rules. Of those, 26 selected an article directly and three directed the engineer to a child error. No other decider ran, so accuracy for each other decider is undefined. Deferrals earn zero exact credit. A rule miss alone cannot establish that the KB lacks a relevant article.
+All 29 decisions came from rules. Of those, 26 selected an article directly and three directed the engineer to a child error. With the later status rule the same 29 rule decisions split 25 and four, all exact against the amended labels. No other decider ran, so accuracy for each other decider is undefined. Deferrals earn zero exact credit. A rule miss alone cannot establish that the KB lacks a relevant article.
 
 ### Five unresolved tickets
 

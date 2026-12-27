@@ -4,6 +4,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { requiresChildError } from './child-diagnostic.js';
 
 // ---------------------------------------------------------------------------
 // Inputs
@@ -532,7 +533,7 @@ export function checkTicketResult(row: TicketResult, ticket: ParsedTicket, artic
       throw new Error('Wrong nearest title');
   }
   if (!('articleId' in row)) return;
-  if (ticket.flags.wrapperOnly !== (row.status === 'needs_child_error'))
+  if (requiresChildError(ticket, row.articleId) !== (row.status === 'needs_child_error'))
     throw new Error('Wrong wrapper status');
   if ('evidence' in row && !ticket.rawText.includes(row.evidence)) throw new Error('Missing evidence');
   checkArticle(row, articles);
