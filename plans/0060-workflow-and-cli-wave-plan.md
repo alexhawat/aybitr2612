@@ -8,7 +8,7 @@ parallel_with: []
 
 # Workflows and the resolve command — wave plan
 
-**Status:** [PR #40](https://github.com/alexhawat/aybitr2612/pull/40) into `test`. Offline checks passed. Live verification pending.
+**Status:** [PR #40](https://github.com/alexhawat/aybitr2612/pull/40) into `test`. DONE. Offline and live checks passed. Live verification in [PR #44](https://github.com/alexhawat/aybitr2612/pull/44) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `732847621b43ce503e176d614e395596027bfe41` · **Branch:** `wave/0060-workflow-and-cli` · one worktree, one PR into `test`
@@ -107,8 +107,8 @@ The `eval` command and scoring (0070). Live qualification of model IDs and tunin
 | W2 | `wave-plan-executor` · `test-creator` (W2.R) | Tier routing for one row | ARCHITECTURE §Workflow boundaries | [x] |
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | The batch | ARCHITECTURE §Implementation map | [x] |
 | W4 | `wave-plan-executor` · `test-creator` (W4.R) | `npm run resolve` | spec 07 §Exit codes | [x] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -191,21 +191,28 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0060-workflow-and-cli/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0060-workflow-and-cli/`, not committed):
   - offline: `npm run resolve -- data/tickets.json --tiers 1 --offline-kb` with no key: 29 selections, 5 deferrals, exit code 0, and the results file
   - live (gate `chat-key`): `npm run resolve -- data/tickets.json` with the default plan: the results file, the summary and the per-ticket outcome against `eval/golden.json`, reported without tuning anything
   - a second input path: the same command on `data/tickets-set2.json`
   - exit codes observed for a missing file and a bad flag
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - no tier outside the plan is ever called (assert on call counts)
   - the results file is absent after a simulated write failure
   - no key, prompt or raw response in the output, the trace or stderr
   - `src/local/` is imported only through the flag
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Pass at `a979b69d8ddf251a5059cd79fefc9240779bf464` before tuning. Both default CLI runs used the pinned 27-article snapshot, rules, Anthropic API `claude-sonnet-5-6` for both chat roles, automatic judging and no classifier. Every call confirmed the requested ID. Both commands exited 0 with ordered outputs, zero failures, zero deferrals and no retries. Provider spend was unavailable.
+
+| Input | Matched | Child error | No match | Matcher calls | Judge calls | Input / output tokens | Primary seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dev | 27 | 3 | 4 | 5 | 8 | 40,518 / 3,158 | 8.562 |
+| Set 2 | 40 | 2 | 8 | 25 | 15 | 167,412 / 12,431 | 26.684 |
+
+Dev scored 34/34 exact against the reviewed labels, including 30/30 articles and 4/4 abstentions. Set 2 is a runtime check only. No proposal labels were scored. The local evidence directory contains both reports, per-ticket dev outcomes and the offline validation of IDs, KB references, metrics and log redaction. No sensitive payload patterns were detected. Previous no-key checks selected 29 and deferred five. Invalid flags and missing files returned 2. Offline CI passed 392 tests, including tier isolation, audit isolation and simulated write failures.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
@@ -216,18 +223,18 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Workflows and the resolve command` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Workflows and the resolve command` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] `npm run resolve -- <file>` resolves a ticket file end to end
-- [ ] All seven tier plans behave as specified
-- [ ] A rules-only run works with no key
-- [ ] Audit cannot change a primary result
-- [ ] WV `pass`; PR open
+- [x] `npm run resolve -- <file>` resolves a ticket file end to end
+- [x] All seven tier plans behave as specified
+- [x] A rules-only run works with no key
+- [x] Audit cannot change a primary result
+- [x] WV `pass`; PR open
 
 ## Traceability
 
