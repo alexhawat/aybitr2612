@@ -257,4 +257,15 @@ describe('branch rules and review [W4]', () => {
     expect(wf.jobs.review!.name).toBe('mergeCraft review');
     expect(existsSync('.github/scripts/sdk_review.py')).toBe(true);
   });
+
+  it('reviews with Claude first and DeepSeek flash as the backup', () => {
+    const config = readFileSync('.mergecraft/config.yaml', 'utf8');
+    const first = config.indexOf('- anthropic/claude-sonnet-5-5');
+    const second = config.indexOf('- opencode-go/deepseek-v4.1-flash');
+    expect(first).toBeGreaterThan(-1);
+    expect(second).toBeGreaterThan(first);
+    const wf = readFileSync('.github/workflows/mergecraft.yml', 'utf8');
+    expect(wf).toContain('model_pin: disabled');
+    expect(wf).toContain('OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}');
+  });
 });

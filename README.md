@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The Zod contracts, KB loader, local article server and classifier question builder are available. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
+**Current status.** The [foundation](plans/0001-foundation-wave-plan.md) provides validated data contracts, run configuration, threshold lookup and request retries. The KB loader, local article server and classifier question builder are available. Default model IDs await live qualification. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
 
 ## Check the current checkout
 

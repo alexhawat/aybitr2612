@@ -4,6 +4,7 @@
  */
 import type { Article } from './schemas.js';
 import { readFile } from 'node:fs/promises';
+import { withRetries } from './retry.js';
 import { ArticlesSchema } from './schemas.js';
 
 export interface LoadedKb {
@@ -17,35 +18,19 @@ export interface LoadKbOptions {
   offline: boolean;
 }
 
-type Attempt = { articles: Article[] | undefined } | 'retry';
-
-/** One request. A transient failure asks for a retry; anything else is final. */
-async function fetchOnce(url: string): Promise<Attempt> {
-  let body: string;
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) {
-      await response.body?.cancel();
-      const transient = [408, 429].includes(response.status) || response.status >= 500;
-      return transient ? 'retry' : { articles: undefined };
-    }
-    body = await response.text();
-  } catch {
-    return 'retry';
-  }
-  try {
-    return { articles: ArticlesSchema.safeParse(JSON.parse(body)).data };
-  } catch {
-    return { articles: undefined };
-  }
-}
-
 async function fetchArticles(url: string): Promise<Article[] | undefined> {
-  for (const wait of [0, 1000, 2000]) {
-    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-    const attempt = await fetchOnce(url);
-    if (attempt !== 'retry') return attempt.articles;
-  }
+  const result = await withRetries(
+    async (signal) => {
+      const response = await fetch(url, { signal });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw Object.assign(new Error('KB request failed'), { status: response.status });
+      }
+      return response.json();
+    },
+    { timeoutMs: 10_000 },
+  );
+  return result.ok ? ArticlesSchema.safeParse(result.value).data : undefined;
 }
 
 export async function loadArticles({ url, snapshotPath, offline }: LoadKbOptions): Promise<LoadedKb> {
