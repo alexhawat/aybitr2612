@@ -8,7 +8,7 @@ parallel_with: []
 
 # Workflows and the resolve command — wave plan
 
-**Status:** [PR #40](https://github.com/alexhawat/aybitr2612/pull/40) into `test`. DONE. Offline and live checks passed.
+**Status:** [PR #40](https://github.com/alexhawat/aybitr2612/pull/40) into `test`. DONE. Offline and live checks passed. Live verification in [PR #44](https://github.com/alexhawat/aybitr2612/pull/44) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `732847621b43ce503e176d614e395596027bfe41` · **Branch:** `wave/0060-workflow-and-cli` · one worktree, one PR into `test`
