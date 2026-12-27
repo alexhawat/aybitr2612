@@ -8,7 +8,7 @@ parallel_with: []
 
 # Submission: design document, README, repository hygiene — wave plan
 
-**Status:** In progress · [PR #43](https://github.com/alexhawat/aybitr2612/pull/43) into `test`. Design and offline instructions ready. [PR #65](https://github.com/alexhawat/aybitr2612/pull/65) added the [frozen results](../docs/EVALUATION.md#frozen-api-evaluation). The fresh-machine operator check remains pending.
+**Status:** Complete · [PR #43](https://github.com/alexhawat/aybitr2612/pull/43) into `test`. Design and offline instructions ready. [PR #65](https://github.com/alexhawat/aybitr2612/pull/65) added the [frozen results](../docs/EVALUATION.md#frozen-api-evaluation). [PR #67](https://github.com/alexhawat/aybitr2612/pull/67) records the one-key verification. Release and submission remain operator decisions.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `7d3b4abf6c00b20419e487f90ba2bf962ed9516a` · **Branch:** `wave/0090-submission` · one worktree, one PR into `test`
@@ -39,8 +39,8 @@ Hand in something the reviewers can run and read.
 
 | Doc § | Documented behaviour | Live code anchor | Drift? |
 |-------|----------------------|------------------|--------|
-| Brief §The design document | A few pages at most: the solution end to end, the decisions and trade-offs, the alternatives, for example how articles are retrieved | no `DESIGN.md`; the material is spread over `docs/` | N/A — W1 |
-| Brief §It runs, and it works | Reviewers run it themselves | README quick start says it applies once the resolver lands | W2 |
+| Brief §The design document | A few pages at most: the solution end to end, the decisions and trade-offs, the alternatives, for example how articles are retrieved | [Design](../DESIGN.md) and [evaluation](../docs/EVALUATION.md) | N/A — W1 |
+| Brief §It runs, and it works | Reviewers run it themselves | [Reviewer quick start](../README.md#reviewer-quick-start) passed at `9ef4256` | W2 |
 | Brief §We may test with our own data | Easy to point at new tickets | `npm run resolve -- <file>` from 0060 | W2 confirms |
 | Brief §Built with Mastra | Anthropic or OpenAI models | API path uses Mastra; the subscription path is isolated in `src/local/` | W3 confirms it is clearly marked or removed |
 
@@ -81,12 +81,12 @@ Any change to behaviour, rules, prompts or thresholds. Anything found here that 
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
 | W1 | `wave-plan-executor` | `DESIGN.md` | `DESIGN.md` | [x] |
-| W2 | `wave-plan-executor` · operator (gate `fresh-clone`) | README and fresh-clone run | `README.md` | [ ] |
+| W2 | `wave-plan-executor` · operator (gate `fresh-clone`) | README and fresh-clone run | `README.md` | [x] |
 | W3 | `wave-plan-executor` | Repository hygiene | — | [x] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -100,11 +100,11 @@ Serial.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Re-read the brief and list each requirement with where the repository meets it. **W0.3** Confirm `docs/EVALUATION.md` has the frozen results.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Re-read the brief and list each requirement with where the repository meets it. **W0.3** Confirm `docs/EVALUATION.md` has the frozen results.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
-Baseline CI passed. [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) delivered the independent tooling and development appendix. The operator requested continued progress during the review window. W0.3 and the final design headline remain pending. A local requirements table maps Mastra to the registered workflows, runnable examples to the README, alternate tickets to the CLI and technical decisions to DESIGN.md.
+The baseline was refreshed at `9ef4256`, the merge of [PR #66](https://github.com/alexhawat/aybitr2612/pull/66). Its CI gate and mergeCraft passed. The [frozen results](../docs/EVALUATION.md#frozen-api-evaluation) are available. The local requirements table maps the brief to the workflow, both CLI examples, the design and the release decision.
 
 ## Wave W1 — Design document
 
@@ -123,8 +123,20 @@ Baseline CI passed. [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) de
 **Owner:** `wave-plan-executor` · operator (gate `fresh-clone`) · **Docs:** `README.md`
 
 - [x] **W2.1** Rewrite the quick start (D4) and the "your own tickets" section.
-- [ ] **W2.2** Operator runs the four steps on a clean machine with one key and reports the output.
-- [ ] **W2.3** Fix anything the fresh run exposed. Commit `docs: final README`.
+- [x] **W2.2** Operator runs the four steps on a clean machine with one key and reports the output.
+- [x] **W2.3** Fix anything the fresh run exposed. Commit `docs: final README`.
+
+### One-key verification at 9ef4256
+
+The operator requested a fresh-clone check. A disposable Linux container (`node:22-bookworm`, Node 22.24.0, npm 10.9.9) started with no host mounts, checkout, project dependencies or credentials. The public clone and `npm ci` succeeded. The only credential added to a copy of `.env.example` was the OpenAI API key. Both live commands used the bundled KB.
+
+| README path | Observed result |
+|---|---|
+| Reviewer sample | 34/34 exact against the reviewed development labels. 27 matched, three needed child errors and four had no match. Tier 1 decided 29. Five confirmed Luna API calls handled the rest. No classifier, judge or failed rows. |
+| New tickets | OPS-17 matched KB-025 through R10 with no model calls. |
+| Both commands without credentials, Tier 1 only | Sample produced 29 decisions and five deferrals. OPS-17 still matched KB-025. |
+
+The ordered sample IDs matched the reviewed labels. Both live output files had generation IDs matching their metrics files. This was a reproduction check on development data. The independent holdout was not rerun. No CLI or README correction was needed.
 
 **Wave acceptance:** the fresh-clone run produced a results file with no step missing from the README.
 
@@ -142,25 +154,22 @@ Baseline CI passed. [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) de
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0090-submission/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0090-submission/`, not committed):
   - the page count of `DESIGN.md`
   - the operator's fresh-clone output
   - the result of the secret and personal-detail search
   - a table of each brief requirement against where it is met
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no number in `DESIGN.md` is absent from `docs/EVALUATION.md`
   - no behaviour changed in this plan (the diff touches docs and hygiene files only)
   - the README does not present the subscription path as a way to run the tool
   - no key or personal detail in the tree
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** Partial verification at `63df571`. The two-page plain-text print check, requirements table, branch inventory and offline logs are under `out/evidence/0090-submission/`. A clean local clone installed with Node 22.24.0 and ran the sample with 29 selections and five deferrals. The custom input matched KB-025. The documented model path still needs an independent one-key run.
+**Verdict at `9ef4256`** — Pass. With credentials removed, `npm run ci` passed all 466 tests across 39 files in the clean container. Relative links resolved. The plain-text print of the current design spans three pages. The [evaluation appendix](../docs/EVALUATION.md) supports its results. The reviewer walkthrough uses the API, with local CLI diagnostics linked separately for development.
 
-Kept the optional transport isolated for development and removed subscription examples from the README. Removed the extraction header from the brief. The tracked-file scan for common credential patterns, personal email addresses and local paths returned no matches after cleanup. Git ignores the environment file, results, databases and local stores. No branch was deleted. Independent results, release and operator submission remain pending.
-
-| Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
-|---------|-------|-----------|--------------------|----------|----------|
+The tracked-source scan found no matches for the tested credential, personal email, sender name and local-path patterns. The ignored environment, output and local database paths were verified. The private evidence directory `out/evidence/0090-submission/verified-9ef4256/` contains the logs, print check, brief mapping and merged-branch inventory. The temporary key file and container were removed. No branch was deleted or submission sent.
 
 **Acceptance:** `pass` against a verified SHA.
 
@@ -168,17 +177,17 @@ Kept the optional transport isolated for development and removed subscription ex
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Submission: design document, README and hygiene` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Submission: design document, README and hygiene` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
 - [x] `DESIGN.md` covers the solution and the trade-offs in a few pages
-- [ ] A fresh clone runs with one key in four steps
-- [ ] The repository is clean to send
-- [ ] WV `pass`; PR open
+- [x] A fresh clone runs with one key in four steps
+- [x] The repository is clean to send
+- [x] WV `pass`; PR open
 
 ## Traceability
 
