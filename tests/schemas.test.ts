@@ -388,3 +388,197 @@ describe('ExpectedLabel', () => {
     expect(ExpectedLabelSchema.safeParse(label).success).toBe(false);
   });
 });
+
+const hit = { ruleId: 'R14', articleId: 'KB-009', reasons: [] };
+const evidence = 'Switch activity failed';
+const rules = { kind: 'decided', articleId: hit.articleId, ruleId: hit.ruleId, evidence, hits: [hit] };
+const top = [{ articleId: hit.articleId, probability: 1 }];
+const classifier = { provider: 'openai', modelId: 'm', top };
+const hint = { ...classifier, kind: 'hint', reason: 'veto' };
+const decided = { ...classifier, kind: 'decided', articleId: hit.articleId };
+const candidate = { articleId: hit.articleId, evidence, reasoning: 'No detail' };
+const matcher = { candidates: [candidate], answer: hit.articleId, summary: 'Wrapper', confidence: 1 };
+const verify = { candidates: [candidate], route: 'judge', reasons: [] };
+const accepted = { articleId: hit.articleId, outcome: 'accepted', reason: 'Wrapper' };
+const rejected = { ...accepted, outcome: 'rejected' };
+const unavailable = { articleId: 'KB-010', outcome: 'unavailable', reason: 'Timeout' };
+const base = { ticketId: parsedTicket.id, summary: matcher.summary, flags, action: 'Investigate.' };
+const deferred = { ...base, status: 'deferred', trail: { classifier: hint } };
+
+describe('contract invariants', () => {
+  it('rejects invalid articles', () => {
+    const article = ArticlesSchema.parse(readJson('data/kb-articles.json'))[0];
+    for (const patch of [
+      { id: 'none' },
+      { id: ' KB-009' },
+      { resolution_steps: [' '] },
+      { last_updated: '2025-02-29' },
+      { last_updated: '2024-01-01junk' },
+    ]) {
+      expect(ArticleSchema.safeParse({ ...article, ...patch }).success).toBe(false);
+    }
+  });
+
+  it.fails('rejects whitespace-only inputs and inconsistent parsed flags [green after W2]', () => {
+    expect(RawTicketSchema.safeParse({ ticket_info: ' ' }).success).toBe(false);
+    expect(RawTicketSchema.safeParse({ ticket_info: 'x', id: ' ' }).success).toBe(false);
+    expect(ParsedTicketSchema.safeParse({ ...parsedTicket, durationSeconds: 1.2 }).success).toBe(false);
+    expect(
+      ParsedTicketSchema.safeParse({ ...parsedTicket, flags: { ...parsedTicket.flags, wrapperOnly: true } })
+        .success,
+    ).toBe(false);
+  });
+
+  it.fails('requires the first eligible hit and ordered reasons [green after W2]', () => {
+    expect(RuleOutcomeSchema.safeParse({ ...rules, ruleId: 'R15' }).success).toBe(false);
+    expect(RuleOutcomeSchema.safeParse({ ...rules, articleId: 'KB-011' }).success).toBe(false);
+    expect(RuleOutcomeSchema.safeParse({ ...rules, hits: [hit, hit] }).success).toBe(false);
+    expect(RuleOutcomeSchema.safeParse({ ...rules, hits: undefined }).success).toBe(false);
+    expect(
+      RuleOutcomeSchema.safeParse({
+        kind: 'hint',
+        hits: [{ ...hit, reasons: ['rules_disabled', 'article_changed'] }],
+      }).success,
+    ).toBe(false);
+    expect(RuleOutcomeSchema.parse(rules)).toEqual(rules);
+  });
+
+  it('requires each classifier variant field', () => {
+    for (const record of [
+      hint,
+      decided,
+      { kind: 'skipped', reason: 'off' },
+      { kind: 'error', reason: 'timeout' },
+    ]) {
+      expect(ClassifierOutcomeSchema.parse(record)).toEqual(record);
+      for (const key of Object.keys(record))
+        expect(ClassifierOutcomeSchema.safeParse({ ...record, [key]: undefined }).success).toBe(false);
+    }
+  });
+
+  it.fails('rejects invalid classifier rankings and votes [green after W2]', () => {
+    for (const patch of [
+      { articleId: 'KB-010' },
+      { top: [] },
+      { top: [...top, ...top] },
+      { top: [{ articleId: hit.articleId, probability: null }] },
+      { articleId: 'none', top: [{ articleId: 'none', probability: 1 }] },
+    ]) {
+      expect(ClassifierOutcomeSchema.safeParse({ ...decided, ...patch }).success).toBe(false);
+    }
+  });
+
+  it.fails('checks verification routes against survivors and policy [green after W2]', async () => {
+    for (const route of ['retry', 'failed']) {
+      const row = { route, reasons: ['evidence_rejected', 'no_verified_candidates'], candidates: [] };
+      expect(VerifyOutcomeSchema.parse(row)).toEqual(row);
+      expect(VerifyOutcomeSchema.safeParse({ ...row, reasons: undefined }).success).toBe(false);
+    }
+    const check = Reflect.get(await import('../src/lib/schemas.js'), 'checkVerifyOutcome');
+    const render = { ...verify, route: 'render', reasons: ['low_confidence'] };
+    expect(() => check(render, matcher, 'off', false)).not.toThrow();
+    expect(() => check(render, matcher, 'auto', false)).toThrow();
+    expect(() => check(verify, matcher, 'always', false)).not.toThrow();
+    expect(() => check({ ...render, candidates: [] }, matcher, 'off', false)).toThrow();
+  });
+
+  it.fails('validates verdict order, acceptance and unavailable flags [green after W2]', () => {
+    const row = { verdicts: [unavailable, accepted], accepted: hit.articleId, unavailable: true };
+    for (const valid of [
+      row,
+      { verdicts: [rejected], accepted: null, unavailable: false },
+      { verdicts: [unavailable], accepted: null, unavailable: true },
+    ]) {
+      expect(JudgeOutcomeSchema.parse(valid)).toEqual(valid);
+      for (const key of Object.keys(valid))
+        expect(JudgeOutcomeSchema.safeParse({ ...valid, [key]: undefined }).success).toBe(false);
+    }
+    for (const patch of [
+      { accepted: null },
+      { unavailable: false },
+      { verdicts: [accepted, unavailable] },
+      { verdicts: [unavailable, unavailable, accepted] },
+      { verdicts: [] },
+    ]) {
+      expect(JudgeOutcomeSchema.safeParse({ ...row, ...patch }).success).toBe(false);
+    }
+  });
+
+  it.fails('allows deferrals without a fix, nearest or credit [green after W2]', () => {
+    expect(TicketResultSchema.parse(deferred)).toEqual(deferred);
+    expect(TicketResultSchema.safeParse({ ...deferred, trail: { rules: { kind: 'none' } } }).success).toBe(
+      true,
+    );
+    for (const patch of [
+      { resolutionSteps: ['Fix'] },
+      { decidedBy: 'classifier' },
+      { nearest: { articleId: hit.articleId, articleTitle: 'A', rejectedBecause: 'B' } },
+      { action: undefined },
+      { trail: { classifier: decided } },
+    ]) {
+      expect(TicketResultSchema.safeParse({ ...deferred, ...patch }).success).toBe(false);
+    }
+  });
+
+  it.fails('validates KB-009 wrapper provenance [green after W2]', async () => {
+    const articles = ArticlesSchema.parse(readJson('data/kb-articles.json'));
+    const article = articles.find((a) => a.id === hit.articleId)!;
+    const ticket = {
+      ...parsedTicket,
+      rawText: evidence,
+      innermostError: '',
+      flags: { ...parsedTicket.flags, emptyError: true, wrapperOnly: true },
+    };
+    const row = {
+      ...base,
+      status: 'needs_child_error',
+      articleId: article.id,
+      articleTitle: article.title,
+      resolutionSteps: article.resolution_steps,
+      decidedBy: 'rule',
+      ruleId: hit.ruleId,
+      evidence,
+      trail: { rules },
+    };
+    const check = Reflect.get(await import('../src/lib/schemas.js'), 'checkTicketResult');
+    expect(() => check(TicketResultSchema.parse(row), ticket, articles)).not.toThrow();
+    for (const patch of [
+      { articleId: 'KB-010' },
+      { articleTitle: 'Wrong' },
+      { resolutionSteps: ['Wrong'] },
+      { evidence: 'invented' },
+      { trail: { rules: { kind: 'none' } } },
+    ]) {
+      expect(() => check(TicketResultSchema.parse({ ...row, ...patch }), ticket, articles)).toThrow();
+    }
+  });
+
+  it.fails('retains the trail on late failure and forbids fixes on abstentions [green after W2]', () => {
+    const trail = {
+      matcher,
+      verify,
+      judge: { verdicts: [{ ...unavailable, articleId: hit.articleId }], accepted: null, unavailable: true },
+    };
+    const failed = {
+      ...base,
+      status: 'failed',
+      error: 'Judge timeout',
+      flags: { ...flags, lowConfidence: true },
+      trail,
+    };
+    expect(TicketResultSchema.parse(failed)).toEqual(failed);
+    expect(TicketResultSchema.safeParse({ ...failed, articleId: hit.articleId }).success).toBe(false);
+    const abstained = {
+      ...base,
+      status: 'no_match',
+      decidedBy: 'matcher',
+      trail: {
+        matcher: { ...matcher, answer: 'none', candidates: [] },
+        verify: { route: 'render', candidates: [], reasons: ['none'] },
+      },
+    };
+    expect(TicketResultSchema.parse(abstained)).toEqual(abstained);
+    for (const patch of [{ action: undefined }, { articleId: hit.articleId }, { resolutionSteps: ['bad'] }])
+      expect(TicketResultSchema.safeParse({ ...abstained, ...patch }).success).toBe(false);
+  });
+});
