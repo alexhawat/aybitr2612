@@ -15,3 +15,6 @@ coverage/
 # Operator-only inputs for the published evaluation manifest.
 /data/tickets-heldout.json
 /eval/golden-heldout.json
+
+# Node.js downloaded by make setup-resolve.
+/.tools/
