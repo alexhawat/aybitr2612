@@ -6,7 +6,7 @@ The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](
 
 - **Stage 0, scaffold.** TypeScript, Mastra registration and offline tests are in place. Trace persistence is deferred because the file-backed store was unavailable offline. Workflow registration belongs to plan 0060.
 - **Stage 1, contracts.** [Foundation](../plans/0001-foundation-wave-plan.md) defines the ticket, tier, verification, judge and result contracts, including deferrals and duplicate reporting. Shared configuration validates tier plans, model choices and provider settings. Thresholds support per-stage, per-provider and per-model overrides. Plan 0050 owns measurement records and plan 0060 connects the commands.
-- **Stage 2, KB loading.** The loader and [local server](../README.md#test-a-new-kb-article-locally) work. The classifier question and matcher schema accept newly loaded IDs. Ticket parsing, CLI integration and end-to-end routing remain open.
+- **Stage 2, KB loading.** The loader and [local server](../README.md#test-a-new-kb-article-locally) work. The classifier question and matcher schema accept newly loaded IDs. The [ticket loader and parser](../plans/0010-load-and-parse-wave-plan.md) retain positions, duplicate IDs and original text. CLI integration and routing remain open.
 - **Stages 4 and 6, agent calls.** Explicit native structured output, Zod validation and [five-model smoke tests](../README.md#live-model-smoke-tests) with the API path are available. A local-only subscription path sits in `src/local/`, outside the resolver; the `--local-subscription` flag for `resolve` and `eval` is not built yet. Live qualification, verification policy and workflow integration remain open.
 - **Stage 3, original labels.** [Original review](../eval/golden.md) complete. The [Set 2 proposals](../eval/golden-set2-proposed.md) still require independent human review.
 
@@ -16,7 +16,7 @@ The resolver and evaluator currently exit with code 1. The checks below describe
 
 | Stage | Acceptance check |
 | --- | --- |
-| 2. Load and parse | Run [02](specs/02-load-and-parse.md) against all original tickets, malformed rows and stubbed KB responses. Verify positions and raw text survive. |
+| 2. Load and parse | Passed [02](specs/02-load-and-parse.md) for all 84 development and challenge tickets, malformed rows and stubbed KB responses. Verify positions and raw text survive. |
 | 4. Matcher path | Register the two workflows. Run the [quick start](../README.md#reviewer-quick-start) with each chat provider separately, pin working model IDs and verify a second input path. Exercise result writing and usage accounting. |
 | 5. Scoring | Pass the [scorer fixtures](specs/08-evaluation.md) without a provider. Record a development baseline with explicit disabled stages, including processing failures. |
 | 6. Judge | Implement every [verification and judge outcome](specs/05-matcher-verify-judge.md). Add conditional and always-on checks alongside matcher-only inference. Run the [judge comparison](specs/08-evaluation.md#judge-comparison) and explain changes in accuracy, spend and elapsed time. |
