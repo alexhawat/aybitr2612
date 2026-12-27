@@ -40,7 +40,7 @@ Tickets + validated KB
 
 ## Evidence and limits
 
-**Independent evaluation is pending.** Rules were written using the development tickets. On those 34 tickets the rules-only run made 29 decisions, all correct, and deferred five. That is 85.29% exact accuracy over all inputs. One deferral had a known article and four required abstention. Set 2 also influenced rule design. The [evaluation appendix](docs/EVALUATION.md) explains every deferral and distinguishes measured results from planned experiments.
+**Independent evaluation is pending.** Rules were written using the development tickets. On those 34 tickets the rules-only run made 29 decisions, all correct, and deferred five. That is 85.29% exact accuracy over all inputs. One deferral had a known article and four required abstention. Set 2 also influenced rule design. After the [rule updates](docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes), Tier 1 decided 34 of its 50 tickets correctly and deferred 16. The [evaluation appendix](docs/EVALUATION.md) explains every deferral and distinguishes measured results from planned experiments.
 
 **Rules followed by Luna with judging off is a low-cost candidate.** In the [distinct-model API comparison](docs/EVALUATION.md#distinct-model-api-comparison), this path reached 34/34 with five matcher calls. Neither judge improved the development answers in replay. OpenAI Decisions deferred all five tickets left by the rules. The [reviewed Set 2 baseline](docs/EVALUATION.md#reviewed-set-2-baseline) scored 50/50 with rules and Luna alone. In separate rules-first runs with Luna, Sonnet corrected one case and Haiku introduced one error in replay. If judging is enabled, pin a model different from the matcher. Single-provider defaults can select the same ID.
 

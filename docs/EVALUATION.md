@@ -449,3 +449,15 @@ We scored all 14 saved API batches from the [distinct-model comparison](#distinc
 | Sonnet | Off | 48/50 | 49/50 | — | — |
 
 With rules and Luna, the Haiku judge introduced an error on INC-44663. The Sonnet judge corrected INC-37544 in its own run. Luna alone and Luna with Sonnet both scored 50/50. At uncached rates across both datasets, those configurations cost about $0.013 and $0.057 respectively. Prefer Luna with judging off for now. Independent holdout evaluation remains pending.
+
+## Tier 1 after the reviewed rule changes
+
+The [reviewed regression tests](../tests/rules-reviewed.test.ts) exercise the real offline workflow against both datasets. R18 added one Set 2 decision and the eight other variants added eight more. The API tables above use the earlier rule set. No model was called for this replay.
+
+| Dataset | Before | After | Incorrect decisions | Deferred known / unknown |
+|---|---:|---:|---:|---:|
+| Development | 29/34 | 29/34 | 0 | 1 / 4 |
+| Set 2 | 25/50 | 34/50 | 0 | 8 / 8 |
+| Combined | 54/84 | 63/84 | 0 | 9 / 12 |
+
+This reduces the number of tickets reaching the next tier from 30 to 21 on these inputs. It does not measure end-to-end accuracy on unseen tickets. Run `npm run eval -- --tiers 1` and `npm run eval -- --set challenge --tiers 1` to reproduce both sets without provider credentials.
