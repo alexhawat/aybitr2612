@@ -282,3 +282,7 @@ The fresh-clone job runs the rules-only offline resolver after the locked instal
 ## Manual and promotion reviews in [PR #80](https://github.com/alexhawat/aybitr2612/pull/80)
 
 [Review controls](../CONTRIBUTING.md#review) cover automatic reviews for both branches and owner dispatch by PR number. Pin DeepSeek Flash through OpenCode Go on main. Keep the existing test chain. Require an attributed verdict and complete coverage for a fresh approval, and reject a stale head. The existing branch protection settings are unchanged.
+
+### Promotion checks in FOLLOW_PR
+
+DeepSeek reviewed all 31 hunks on [PR #82](https://github.com/alexhawat/aybitr2612/pull/82) but exceeded the default token ceiling. Ask for focused context reads and allow a 3M token target only for main reviews. Keep the existing cost limit, timeout, coverage and verdict checks. Exercise the final live-PR guard and show all five outcome paths in the diagram.
