@@ -1,5 +1,5 @@
 # False positive, not a credential. One line in the subscription test notes set
 # three key variables to empty strings in a single export, and the scanner read
-# the text between the quotes as a key. That line now uses `unset`. This entry
+# the text between the quotes as a key. The exports are now one per line. This entry
 # covers the commit that still holds the old wording.
 c96e658134026e2013d941069eea52cf68890cc5:docs/SUBSCRIPTION_TESTS.md:generic-api-key:50
