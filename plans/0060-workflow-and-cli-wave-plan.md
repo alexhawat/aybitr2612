@@ -254,3 +254,7 @@ Dev scored 34/34 exact against the reviewed labels, including 30/30 articles and
 ## Defaults follow-up in [PR #57](https://github.com/alexhawat/aybitr2612/pull/57)
 
 Rules and verified matching are the provisional default. Prefer GPT-6 Luna, then Sonnet 5.6 for Anthropic alone. Tier 2 and judging require separate opt-ins. [Model selection](../docs/specs/07-cli-and-config.md#tier-3-defaults) requires a distinct judge when enabled.
+
+## Single-ticket input in PASTE_PR
+
+The [paste command](../README.md#paste-one-ticket) reads one ticket from standard input and uses the existing resolver, validation and paired output writer. The CLI accepts `-` in place of a file. Batch files still require JSON arrays. Tests cover quoted Markdown escapes, raw logs, invalid and multiple tickets, and INC-57931 through R20.

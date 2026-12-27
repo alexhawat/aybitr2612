@@ -204,7 +204,7 @@ function common(flags: Flags, env: Env, developmentModels: readonly string[] = [
 
 export function parseResolveArgs(argv: readonly string[], env: Env) {
   const { flags, paths } = parseFlags(argv, 'resolve');
-  const ticketsFile = resolve(paths[0]!);
+  const ticketsFile = paths[0] === '-' ? '-' : resolve(paths[0]!);
   const out = resolve(flags.out ?? DEFAULTS.outFile);
   const inputs = [ticketsFile, resolve(DEFAULTS.kbSnapshot), resolve(DEFAULTS.thresholdsFile)];
   requireConfig(

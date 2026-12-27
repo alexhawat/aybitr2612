@@ -19,13 +19,14 @@ make sample-offline
 make resolve
 ```
 
-This runs the exact inference command below. Rules run first, then GPT-6 Luna handles unresolved tickets with the recommended settings. Tier 2 and judging are off. Both `make resolve` and `make sample` can send ticket and KB content to the configured provider and incur charges.
+This runs the exact inference command below. Rules run first, then GPT-6 Luna handles unresolved tickets with the recommended settings. Tier 2 and judging are off. `make resolve`, `make paste` and `make sample` can send ticket and KB content to the configured provider and incur charges.
 
 | Command | What it does |
 |---|---|
 | `make` or `make help` | List shortcuts without running inference |
 | `make install` | Install locked dependencies only |
 | `make resolve` / `make offline` | Write `out/new-results.json` or rules-only `out/new-results-offline.json` |
+| `make paste` / `make paste-offline` | Read [one pasted ticket](#paste-one-ticket) with the recommended tiers or local rules only |
 | `make sample` / `make sample-offline` | Run the bundled tickets into `out/sample-results.json` or `out/sample-results-offline.json` |
 | `make eval-offline` | Score rules on development and Set 2 |
 | `make test`, `make lint`, `make typecheck` | Run individual checks |
@@ -33,6 +34,24 @@ This runs the exact inference command below. Rules run first, then GPT-6 Luna ha
 | `make kb` | Start the [local KB server](#test-a-new-kb-article-locally) |
 
 Each resolver command also writes a `.metrics.json` file next to the results. Repeating a command replaces its previous output.
+
+## Paste one ticket
+
+Run `make paste` after setup. Paste **one** ticket into the running command, press **Enter**, then **Ctrl+D** on an empty line (macOS or Linux). Paste the original multiline text or a quoted JSON string like this one, including both double quotes.
+
+```text
+"Ticket OPS-17\nMessage:\nInternalServerError executing request"
+```
+
+Read `out/pasted-result.json` for the full result. For rules only, run `make paste-offline` and read `out/pasted-result-offline.json`. The example resolves to KB-025. Each command reads until end of input. Start it again for another ticket.
+
+On macOS, `pbpaste | make paste` reads the clipboard directly. The equivalent npm command accepts the same standard input.
+
+```sh
+npm run resolve -- - --tiers 1,3 --judge off --offline-kb --out out/pasted-result.json
+```
+
+The dash reads one ticket in memory. There is no temporary input file. Results may include sensitive excerpts. Use the batch command below for multiple tickets.
 
 ## Resolve new tickets from the CLI
 
@@ -46,7 +65,7 @@ mkdir -p out
 
 Set `OPENAI_API_KEY` in `.env`. The copy command preserves an existing file. With the [recommended settings](.env.example), rules run first and GPT-6 Luna handles unresolved tickets. Tier 2 and judging stay off. Luna receives ticket content and KB information and can incur API charges.
 
-**2. Save your tickets** as a UTF-8 JSON array in `out/tickets.json`. Use one object per ticket. The CLI requires a single JSON array regardless of filename extension. It cannot read JSONL directly. Only `ticket_info` is required. A first line like `Ticket OPS-17` takes precedence over `id`.
+**2. Save your tickets** as a UTF-8 JSON array in `out/tickets.json`. Use one object per ticket. File input requires a single JSON array regardless of filename extension. It cannot read JSONL directly. Only `ticket_info` is required. A first line like `Ticket OPS-17` takes precedence over `id`.
 
 ```json
 [

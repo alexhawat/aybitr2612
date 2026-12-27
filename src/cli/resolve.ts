@@ -1,4 +1,6 @@
-/** npm run resolve -- <tickets.json> [flags]. See spec 07 for exit codes. */
+/** Resolve a JSON file or a single ticket from standard input. See spec 07 for exit codes. */
+import { text } from 'node:stream/consumers';
+import { pastedTicket } from '../lib/pasted-ticket.js';
 import { ConfigError, parseResolveArgs } from '../lib/config.js';
 import { formatSummaryTable, writeResults } from '../lib/results.js';
 import { InputError } from '../lib/tickets.js';
@@ -6,9 +8,14 @@ import { loadEnvironment, preflightSubscriptions } from './preflight.js';
 
 async function main(argv: string[]) {
   const config = parseResolveArgs(argv, loadEnvironment());
+  const rows = config.ticketsFile === '-' ? [pastedTicket(await text(process.stdin))] : undefined;
   await preflightSubscriptions(config);
   const { resolveTickets } = await import('../mastra/workflows/resolve-tickets.js');
-  const { output, metrics } = await resolveTickets(config.ticketsFile, config);
+  const { output, metrics } = await resolveTickets(
+    config.ticketsFile,
+    config,
+    rows ? { loadTickets: async () => rows } : {},
+  );
   try {
     await writeResults(config.out, output, metrics);
   } catch {

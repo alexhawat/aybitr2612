@@ -1,12 +1,14 @@
 # 02 Load and parse
 
-Target behavior for the loader and parser. [01](01-data-contracts.md) defines the records. The [KB loader](../../src/lib/kb.ts) is implemented. The [parser](../../src/lib/parse.ts) remains a stub.
+Target behavior for the loader and parser. [01](01-data-contracts.md) defines the records. The [KB loader](../../src/lib/kb.ts) is implemented. The [parser](../../src/lib/parse.ts) handles both file and pasted tickets.
 
 ## Load
 
 ### Tickets
 
-Read the CLI path as a JSON array. An unreadable file, invalid JSON or a non-array root ends the run with exit code 2. An empty array yields zero results.
+With `resolve -- -`, the [stdin adapter](../../src/lib/pasted-ticket.ts) converts one multiline ticket or a quoted JSON string to `ticket_info` at position 1. Strip one terminal line ending from plain text. Decode standard JSON first. If decoding fails, allow copied Markdown escapes before `:`, `_`, `<` and `>` inside the quoted string. Reject blank input, invalid quoted strings, JSON arrays or objects and multiple ticket headers before inference. ID resolution follows the same rules as file input.
+
+Read a CLI file path as a JSON array. An unreadable file, invalid JSON or a non-array root ends the run with exit code 2. An empty array yields zero results.
 
 Validate each element separately. Keep the **one-based input position** through processing and emit one result per position in input order. An invalid element, including a blank `ticket_info`, gets a `failed` result with ID `ticket-<position>`. Skip processing that element and continue.
 
