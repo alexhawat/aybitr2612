@@ -8,13 +8,22 @@ parallel_with: [0010, 0020, 0030, 0040]
 
 # Render and output: statuses, results file, measurements — wave plan
 
-**Status:** Draft. Awaiting 0001 on `test`.
+**Status:** DONE · [PR #35](https://github.com/alexhawat/aybi-ticket-resolver/pull/35) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0050-render-and-output` · one worktree, one PR into `test`
+**Base:** `test` @ `de0d0c8e81fd288672c95fac6021522d065be291` · **Branch:** `wave/0050-render-and-output` · one worktree, one PR into `test`
 **Source:** spec 06 (all), spec 01 §TicketResult, §Files
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W3.R`) · `wave-verifier` (WV)
 **Live gates:** none
+
+## Execution record
+
+- W0 started on the green foundation revision. The results contract records `tiers`, `judgePolicy`, `startedAt`, `ticketsFile`, KB source and size, resolved models, ordered results, counts, duplicate positions and primary logical calls.
+- Measurements record `startedAt`, `ticketsFile`, `elapsedMs`, `primaryElapsedMs`, `auditMs`, pricing version and rates, rows, totals and audit summary. Rows retain position, ticket ID, primary and stage timings, logical calls, costs by purpose and optional audit. Calls record purpose, stage, provider, requested and confirmed models, authentication, chat effort, elapsed time, attempts, token totals and per-attempt charges with sources. Totals separate purpose, role and authentication mode. Unknown totals retain known subtotals.
+- W1 reproduced 13 expected failures without wrappers at `2a65957`. Seven render tests reached the stage 4 stub. Six output and pricing tests lacked their modules. The intermediate CI runs stopped at the marker check with 13 markers in W1 and six after W2.
+- W2 implemented rendering in `7327525` and activated tests in `739e464`. Follow-up `0f9a82e` covered the INC-65642 wait timeout, implicit missing chat credentials and direct confidence flags.
+- W3 implemented ordered results, atomic replacement and measurement accounting in `e15ac7a`. Tests in `62e05f6` verify counts, failed renames, paired files, retries, cached token rates, missing prices and independent audit spend. Plan 0060 owns workflow timing, actual independent model requests and audit reuse.
+- WV evidence is local under `out/evidence/0050-render-and-output/`. The five-status fixture includes one result per status with combined counts. A valid run cannot both defer and reach tier 3. The write and terminal proofs therefore use a rules run and a matcher run covering those same five rows.
 
 ## Docs touched
 
@@ -83,12 +92,12 @@ Deciding which article wins (0020 to 0040). Calling render from a workflow (0060
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Statuses and provenance | spec 06 §Status and next action, §Field provenance | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | File, summary, usage | spec 06 §Results file, §Measurements and audit | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Statuses and provenance | spec 06 §Status and next action, §Field provenance | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | File, summary, usage | spec 06 §Results file, §Measurements and audit | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -98,7 +107,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Read spec 06 §Results file and §Measurements and audit in full; record the field lists for D8. **W0.3** List spec 06 §Required tests as test names.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Read spec 06 §Results file and §Measurements and audit in full; record the field lists for D8. **W0.3** List spec 06 §Required tests as test names.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -106,7 +115,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/render.test.ts` (`green after W2`), from hand-built trails:
+- [x] **W1.1** `tests/render.test.ts` (`green after W2`), from hand-built trails:
   - each status row; the order when two rows could apply
   - KB-009 on a pure wrapper gives `needs_child_error`; INC-38140 (KB-016) and INC-26226 (KB-010) give `matched` with the note
   - the KB-017 wait-timeout note; no note when the step is missing
@@ -115,13 +124,13 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
   - `nearest` only after an explicit rejection (INC-84115 citing KB-015); never with steps
   - a `deferred` result keeps the trail and has no decider, article or nearest
   - a `failed` result keeps completed trail entries; a planted secret is removed from `error`
-- [ ] **W1.2** `tests/results.test.ts` and `tests/measurements.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/results.test.ts` and `tests/measurements.test.ts` (`green after W3`):
   - result order equals input order; an invalid element still gets a row
   - summary counts equal the counts in `results`; duplicate IDs with all positions
   - run details: tiers, judge policy, KB source, model IDs with null for disabled roles
   - a simulated crash leaves no partial file; an output path equal to the input is rejected
   - usage totals per role; an unknown price stays unknown
-- [ ] **W1.3** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for render and output`.
+- [x] **W1.3** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for render and output`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -129,10 +138,10 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 06 §Status and next action, §Field provenance
 
-- [ ] **W2.1** `renderResult`, `renderFailure`, `needsChildError` (D1 to D5).
-- [ ] **W2.2** `sanitize` (D6).
+- [x] **W2.1** `renderResult`, `renderFailure`, `needsChildError` (D1 to D5).
+- [x] **W2.2** `sanitize` (D6).
 - **Implementation acceptance:** W1.1 passes. Commit `feat: render ticket results`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -140,10 +149,10 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 06 §Results file, §Measurements and audit
 
-- [ ] **W3.1** `buildRunOutput`, `summarize`, `writeResults` in `src/lib/results.ts` (D7).
-- [ ] **W3.2** `src/lib/measurements.ts` (D8) and `formatSummaryTable`.
+- [x] **W3.1** `buildRunOutput`, `summarize`, `writeResults` in `src/lib/results.ts` (D7).
+- [x] **W3.2** `src/lib/measurements.ts` (D8) and `formatSummaryTable`.
 - **Implementation acceptance:** W1.2 passes. Commit `feat: results file and measurements`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -151,23 +160,26 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0050-render-and-output/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0050-render-and-output/`, not committed):
   - one rendered result per status, as JSON
   - a results file built from five hand-made trails, with its summary
   - the terminal summary table for the same five
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - no model call in `src/lib/render.ts`
   - resolution steps are never altered or truncated
   - a rejected article never has its steps in the output
   - no key, header or raw response in any `error` field
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**PR review MC-6a9bb3.** [Spec 07](../docs/specs/07-cli-and-config.md#tier-selection) requires both tier 3 and an earlier decision tier for audit. The results tests verify that a rules-only run rejects audit records even when no request was possible, while a mixed run preserves a missing-credentials audit error. All 240 tests passed after integration with 0010.
+
+**Verdict:** PASS at `62e05f6cfe1fad8f51253f320d10e1ff7200f48a`. All 219 tests passed in `npm run ci` with 97.35% line and 94.51% branch coverage. No red markers, model calls in rendering or unresolved implementation findings. Tests verify unchanged KB steps, rejected article omissions and failure redaction.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
+| Missing local sign-in recovery instructions | Spec 07 implicit plan | Review | `0f9a82e` | W2 | PASS |
 
 **Acceptance:** `pass` against a verified SHA.
 
@@ -175,17 +187,17 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Render and output` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Render and output` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] Five statuses render as specified
-- [ ] Results are written atomically in input order
-- [ ] Measurements are recorded without guessing costs
-- [ ] WV `pass`; PR open
+- [x] Five statuses render as specified
+- [x] Results are written atomically in input order
+- [x] Measurements are recorded without guessing costs
+- [x] WV `pass`; PR open
 
 ## Traceability
 
