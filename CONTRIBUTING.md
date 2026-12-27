@@ -45,7 +45,8 @@ Apply `protect-test` only once `mergeCraft review` has passed on a pull request,
 
 mergeCraft reviews every pull request into `test` (`.github/workflows/mergecraft.yml`). It waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
 
-- It needs the `ANTHROPIC_API_KEY` repository secret. `OPENAI_API_KEY` is an optional fallback reviewer.
+- It needs the `ANTHROPIC_API_KEY` repository secret for Claude, the first reviewer.
+- `OPENCODE_GO_API_KEY` is an optional backup: DeepSeek flash through OpenCode Go, used only when Claude has no key or fails in a retryable way. `OPENAI_API_KEY` is a further optional fallback.
 - Without a credential it fails on purpose, so a required check can never pass on a pull request nobody reviewed.
 - It runs under `pull_request_target`, so GitHub takes the workflow from `main`. A change to the workflow takes effect after it reaches `main`.
 - It does not run again on `test` into `main`: everything there has already been reviewed.
