@@ -110,3 +110,7 @@ Adding an article never creates a rule or disables tier 1. Existing rules still 
 - INC-84115 reports an offline runtime, whereas KB-015 assumes a running runtime with a broken network path. It yields no hit. A matching R18 network error with an informative integration-runtime category yields a vetoed hint. Default and absent categories allow a decision. A Sink-side network error must never trigger R18. A Fetch ancestor with a failing `Log Pipeline Start` step and no Source marker must also yield no R18 hit. Cover INC-88374, INC-52132 and INC-94959 as positives.
 - R20 accepts INC-57931 and defers on `audit.FileRun`, `adm.Watermark` and single hashes under the same copy step. R22 defers for a Sink-side Oracle memory exception. R19 defers for a specific nonzero SQL error.
 - Test agreeing hits in reverse order, conflicting IDs, missing articles, simultaneous version change, veto and conflict, and every rule mode. In off mode show that a would-be conflict affects neither classifier nor matcher input nor verification. Every decision’s evidence must be a nonblank literal ticket span.
+
+## Reviewed Set 2 negatives
+
+The [eight confirmed no-match cases](../NEGATIVE_REGRESSIONS_SET2.md) must produce `{ "kind": "none" }` in both `decide` and `hint` modes. Check case membership against [reviewed labels](../../eval/golden-set2.json). A deferred ticket alone cannot prove that the engine produced no hint, veto or conflict.
