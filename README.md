@@ -140,3 +140,7 @@ The [50 synthetic tickets](data/tickets-set2.json) have [proposed labels](eval/g
 ## Development
 
 Pull requests go into `test`; only `test` is merged into `main`. Run all checks locally with `npm run ci`. The branch flow, the checks, the size limits and how to request an exemption are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Offline checks
+
+Run `npm run ci` after a locked install. Its coverage gate applies to `src/lib/**/*.ts` only. Run `npm run coverage:all` for a separate, informational report over all TypeScript under `src/`. See [the contributor guide](CONTRIBUTING.md) for the release checks.
