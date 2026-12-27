@@ -1,12 +1,45 @@
 # Evaluation results
 
-**Current configuration.** The provisional defaults are rules and GPT-6 Luna at 0.80, with Sonnet 5.6 for Anthropic-only matching. Tier 2 and judging require opt-in. Historical results below include same-model pairs that are no longer accepted. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. The initial three-model API comparison stopped for insufficient credits. The [new API runs](#distinct-model-api-comparison) used explicit model pairs and separate credentials for each provider.
+**Current configuration.** The defaults are rules and GPT-6 Luna at 0.80, with Sonnet 5.6 for Anthropic-only matching. Tier 2 and judging require opt-in. Historical results below include same-model pairs that are no longer accepted. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. The initial three-model API comparison stopped for insufficient credits. The [new API runs](#distinct-model-api-comparison) used explicit model pairs and separate credentials for each provider.
 
-**Independent score pending.** Development tickets informed the rules. Set 2 also influenced rule design. Neither estimates performance on unseen tickets. The [evaluation protocol](specs/08-evaluation.md) defines the metrics and the order of experiments.
+## Frozen API evaluation
+
+**60/64 exact on the independent holdout (93.75%).** The resolver selected an accepted article on all 54 known cases and correctly abstained on all ten unknowns. Four tickets needed a child error before the engineer could proceed. The resolver returned `matched` for all four, so it omitted the instruction to fetch the underlying error. Counting article IDs alone would hide this failure.
+
+[PR #64](https://github.com/alexhawat/aybitr2612/pull/64) froze the [manifest](../eval/FREEZE.json) before scoring. On 2026-12-27 the operator verified the hashes and ran development, Set 2 and then the private holdout once each at [`19d2d09`](https://github.com/alexhawat/aybitr2612/commit/19d2d0993bc93d0a7253cb705e9f70dba9e8c4e6). The first two sets informed the rules. Only the third measures independent performance. The private set combines 54 eligible original reviews and ten fresh reviews, excluding the ten retired cases. Its synthetic case mix may differ from production.
+
+| Dataset | Exact | Correct article | Correct no match | Exact via rules | Exact via Luna | False matches |
+|---|---:|---:|---:|---:|---:|---:|
+| Development | 34/34 | 30/30 | 4/4 | 29/29 | 5/5 | 0 |
+| Set 2 | 49/50 | 42/42 | 7/8 | 34/34 | 15/16 | 1 |
+| Independent | 60/64 | 54/54 | 10/10 | 3/3 | 57/61 | 0 |
+
+All tickets received a decision. No requests needed a second attempt, and no ticket failed processing. Tier 1 decided 63/84 regression cases (75%) but only 3/64 independent cases (4.69%). Budgeting from regression traffic would substantially understate how often Luna was needed here.
+
+**Why only three Tier 1 decisions?** All 64 tickets went through the [rule engine](../src/lib/rule-engine.ts) in `decide` mode. Each of the 61 remaining trails recorded `none` with zero hits. There were no vetoes or conflicts. Ten were correct abstentions by Luna and six selected articles outside the 24 targeted by rules. The other 45 selected a correct article with a rule, yet no rule satisfied all required patterns and guards. Among 48 cases resolved to a rule-covered article, only 3 triggered a rule (6.25%). The saved trails cannot distinguish a failed pattern from a failed guard. Earlier sets informed rule design, so their higher coverage may reflect familiar wording and log formats.
+
+**Where errors occurred.** On Set 2, Luna selected KB-017 for [INC-37544](NEGATIVE_REGRESSIONS_SET2.md#3-inc-37544--timeout-waiting-for-an-approval-file), an approval-file wait. Tier 1 correctly deferred. The earlier saved run scored 50/50. Both the rule version and model responses can vary across runs. On the holdout, all 50 ordinary matches had the correct status, but child-error recall was 0/4. The [parser](../src/lib/parse.ts) checks for a literal wrapper message after unwrapping. The [renderer](../src/lib/render.ts) uses that flag to set status even when Luna supplies the article. Test wrapper recognition on new development examples before changing the matcher. Any change based on these results needs a fresh independent test.
+
+| Dataset | Luna API calls | Input tokens | Output tokens | Batch seconds | Estimated USD |
+|---|---:|---:|---:|---:|---:|
+| Development | 5 | 17,883 | 1,281 | 4.815 | 0.00243 |
+| Set 2 | 16 | 55,810 | 2,759 | 7.782 | 0.00696 |
+| Independent | 61 | 205,689 | 8,116 | 23.446 | 0.02463 |
+
+All 82 calls confirmed `gpt-6-luna` via the OpenAI API with low effort. Reported cached input was zero. Using the [comparison rates](#distinct-model-api-comparison) of $0.10 per million input tokens and $0.50 per million output tokens gives about $0.03402 in total, excluding review costs. This estimate uses recorded usage and does not establish invoice charges.
+
+**Run settings.** Each invocation used `OPENAI_AUTH=api`, `DECISION_PROVIDER=off` and the following arguments after the set name. The matcher threshold was 0.80 with no overrides. The public sets can be rerun with an OpenAI API key.
+
+```sh
+npm run eval -- --set dev --tiers 1,3 --judge off --matcher-model openai/gpt-6-luna --concurrency 4
+npm run eval -- --set challenge --tiers 1,3 --judge off --matcher-model openai/gpt-6-luna --concurrency 4
+```
+
+The operator used the same CLI entry point with `--set heldout` in a private working directory. The [aggregate record](frozen-results.json) includes the private report digests for verification. The holdout has already been scored. Keep it out of routine CI and tuning.
 
 ## Anthropic API development runs
 
-**All 34 reviewed development tickets matched their expected outcomes in the default run.** That includes 30 correct articles, three of which required a child error, and four correct abstentions. These tickets informed rule design. An independent estimate still requires the reviewed holdout.
+**All 34 reviewed development tickets matched their expected outcomes in the default run.** That includes 30 correct articles, three of which required a child error, and four correct abstentions. These tickets informed rule design. See the [independent result](#frozen-api-evaluation) for the later Luna run.
 
 ### Qualification and setup
 
@@ -450,7 +483,7 @@ We scored all 14 saved API batches from the [distinct-model comparison](#distinc
 | Haiku | Sonnet | 43/50 | 49/50 | 1 / 1 | 1 / 0 |
 | Sonnet | Off | 48/50 | 49/50 | — | — |
 
-With rules and Luna, the Haiku judge introduced an error on INC-44663. The Sonnet judge corrected INC-37544 in its own run. Luna alone and Luna with Sonnet both scored 50/50. At uncached rates across both datasets, those configurations cost about $0.013 and $0.057 respectively. Prefer Luna with judging off for now. Independent holdout evaluation remains pending.
+With rules and Luna, the Haiku judge introduced an error on INC-44663. The Sonnet judge corrected INC-37544 in its own run. Luna alone and Luna with Sonnet both scored 50/50. At uncached rates across both datasets, those configurations cost about $0.013 and $0.057 respectively. Prefer Luna with judging off for now. The [frozen run](#frozen-api-evaluation) used Luna without judging.
 
 ## Tier 1 after the reviewed rule changes
 

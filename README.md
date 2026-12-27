@@ -17,9 +17,9 @@ Use Node.js 22.x (22.13 or newer in that series) and npm. The current review bra
 
 **Automation.** Use [exit codes](docs/specs/07-cli-and-config.md#exit-codes) to distinguish processing or publication failures (1) from invalid configuration or input (2). Verify that `run.generationId` in the results matches `generationId` in the metrics before combining them. See [output publication and recovery](docs/specs/06-render-and-output.md#measurements-and-audit) for interrupted writes.
 
-### Provisional low-cost choice
+### Frozen evaluation and defaults
 
-The [development comparison](docs/EVALUATION.md#distinct-model-api-comparison) supports rules followed by GPT-6 Luna with judging off. This is the default when OpenAI is available, including with both keys. For Anthropic alone the default is rules followed by Sonnet 5.6 with judging off. Independent evaluation is pending.
+The [development comparison](docs/EVALUATION.md#distinct-model-api-comparison) supports rules followed by GPT-6 Luna with judging off. This is the default when OpenAI is available, including with both keys. For Anthropic alone the default is rules followed by Sonnet 5.6 with judging off. The [frozen API evaluation](docs/EVALUATION.md#frozen-api-evaluation) scored **60/64 (93.75%)** on independent tickets. All four errors had the correct article but missed the need to request a child error. Tier 1 handled three tickets and Luna handled 61.
 
 ```sh
 npm run resolve -- data/tickets.json --tier2 off --judge off --matcher-model openai/gpt-6-luna
@@ -147,7 +147,7 @@ Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts
 
 The [KB snapshot](data/kb-articles.json) contains 27 articles. The [34 original tickets](data/tickets.json) have [reviewed labels](eval/golden.json) and a [review table](eval/golden.md). The [initial proposals](eval/expected.json) and [human review records](hitl/) document how the labels were obtained.
 
-The [50 synthetic tickets](data/tickets-set2.json) have [reviewed labels](eval/golden-set2.json) and a [review table](eval/golden-set2.md). The reviewer confirmed all 50 [initial proposals](eval/golden-set2-proposed.json). They have already informed rule design and belong to regression testing. A fresh, independently reviewed holdout is still pending.
+The [50 synthetic tickets](data/tickets-set2.json) have [reviewed labels](eval/golden-set2.json) and a [review table](eval/golden-set2.md). The reviewer confirmed all 50 [initial proposals](eval/golden-set2-proposed.json). They have already informed rule design and belong to regression testing. The [freeze manifest](eval/FREEZE.json) pins 64 private, independently reviewed cases. Only the operator has the inputs needed for full hash verification.
 
 ## Development
 

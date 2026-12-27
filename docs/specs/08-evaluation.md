@@ -24,6 +24,8 @@ Fingerprint [the static role prompts](../ARCHITECTURE.md#prompt-files) with SHA-
 
 Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest. Publish [the manifest](../../eval/FREEZE.json) and aggregate metrics only. Public CI checks the KB hash, prompt versions, thresholds and pinned settings. The operator verifies both private hashes before scoring. The evaluated configuration uses Tier 1 decisions, then `openai/gpt-6-luna` over the API at 0.80 with concurrency four. Tier 2 and the judge are off.
 
+The [frozen report](../EVALUATION.md#frozen-api-evaluation) closes the single independent run at `19d2d09`. Preserve the exact status requirement independently of article acceptance. Include child-error recall and per-stage case counts when interpreting the result. A new experiment informed by these findings requires fresh independent cases. Public [aggregate counts](../frozen-results.json) retain each metric’s numerator and denominator. A zero denominator means unavailable.
+
 ## Scoring
 
 ```text

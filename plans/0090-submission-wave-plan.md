@@ -8,7 +8,7 @@ parallel_with: []
 
 # Submission: design document, README, repository hygiene — wave plan
 
-**Status:** In progress · [PR #43](https://github.com/alexhawat/aybitr2612/pull/43) into `test`. Design and offline instructions ready. Frozen results and operator verification pending.
+**Status:** In progress · [PR #43](https://github.com/alexhawat/aybitr2612/pull/43) into `test`. Design and offline instructions ready. [PR #65](https://github.com/alexhawat/aybitr2612/pull/65) added the [frozen results](../docs/EVALUATION.md#frozen-api-evaluation). The fresh-machine operator check remains pending.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `7d3b4abf6c00b20419e487f90ba2bf962ed9516a` · **Branch:** `wave/0090-submission` · one worktree, one PR into `test`
@@ -82,7 +82,7 @@ Any change to behaviour, rules, prompts or thresholds. Anything found here that 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
 | W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `wave-plan-executor` | `DESIGN.md` | `DESIGN.md` | [ ] |
+| W1 | `wave-plan-executor` | `DESIGN.md` | `DESIGN.md` | [x] |
 | W2 | `wave-plan-executor` · operator (gate `fresh-clone`) | README and fresh-clone run | `README.md` | [ ] |
 | W3 | `wave-plan-executor` | Repository hygiene | — | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
@@ -111,7 +111,7 @@ Baseline CI passed. [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) de
 **Owner:** `wave-plan-executor` · **Docs:** `DESIGN.md`
 
 - [x] **W1.1** Draft `DESIGN.md` to the structure in D2, within the length in D1.
-- [ ] **W1.2** Check every number against `docs/EVALUATION.md` and every claim against the code at this SHA.
+- [x] **W1.2** Check every number against `docs/EVALUATION.md` and every claim against the code at this SHA.
 - [x] **W1.3** Commit `docs: design document`.
 
 **Acceptance:** `DESIGN.md` exists, is at most four pages, and every number traces to a report.
@@ -190,6 +190,6 @@ Kept the optional transport isolated for development and removed subscription ex
 
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
-Under [wave 0080 D8](0080-data-and-freeze-wave-plan.md#decisions), labelled Claude Code subscription results qualify for development comparisons only. Identify the transport with each result. Keep the reviewer walkthrough on the default API path. Independent results still require human review and a frozen API run.
+Under [wave 0080 D8](0080-data-and-freeze-wave-plan.md#decisions), labelled Claude Code subscription results qualify for development comparisons only. Identify the transport with each result. Keep the reviewer walkthrough on the default API path. The independent API run at `19d2d09` scored 60/64 after human review. Only this run estimates independent accuracy.
 
 The design records the experimental Haiku matcher and the [evaluation appendix](../docs/EVALUATION.md#subscription-reruns) distinguishes unconfirmed ChatGPT diagnostics from qualified model results. The [six mixed subscription runs](../docs/EVALUATION.md#cross-provider-subscription-results) are development checks only. The perfect ChatGPT and Opus run matched its judge-off replay.
