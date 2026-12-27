@@ -147,7 +147,7 @@ Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts
 
 The [KB snapshot](data/kb-articles.json) contains 27 articles. The [34 original tickets](data/tickets.json) have [reviewed labels](eval/golden.json) and a [review table](eval/golden.md). The [initial proposals](eval/expected.json) and [human review records](hitl/) document how the labels were obtained.
 
-The [50 synthetic tickets](data/tickets-set2.json) have [proposed labels](eval/golden-set2-proposed.json) and a [review table](eval/golden-set2-proposed.md). They have already informed rule design and belong to regression testing. A fresh, independently reviewed holdout is still pending.
+The [50 synthetic tickets](data/tickets-set2.json) have [reviewed labels](eval/golden-set2.json) and a [review table](eval/golden-set2.md). The reviewer confirmed all 50 [initial proposals](eval/golden-set2-proposed.json). They have already informed rule design and belong to regression testing. A fresh, independently reviewed holdout is still pending.
 
 ## Development
 
@@ -155,4 +155,4 @@ Pull requests go into `test`; only `test` is merged into `main`. Run all checks 
 
 ## Offline checks
 
-Run `npm run ci` after a locked install. Its coverage gate applies to `src/lib/**/*.ts` only. Run `npm run coverage:all` for a separate, informational report over all TypeScript under `src/`. See [the contributor guide](CONTRIBUTING.md) for the release checks.
+Run `npm run ci` after a locked install. Its coverage gate applies to `src/lib/**/*.ts` only. Run `npm run coverage:all` for a separate, informational report over all TypeScript under `src/`. Check the [reviewed regression results](docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) locally with `npm run eval -- --tiers 1` and `npm run eval -- --set challenge --tiers 1`. See [the contributor guide](CONTRIBUTING.md) for the release checks.
