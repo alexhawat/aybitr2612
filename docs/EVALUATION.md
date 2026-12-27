@@ -192,6 +192,20 @@ Codex CLI 0.146.0 rejected both configured API candidates on the tested ChatGPT 
 
 HTTP 429 interrupted the initial parallel runs. In the automatic comparison 31 and 32 tickets failed in the off and enabled arms. In the always-on comparison 31 and 34 failed. Neither enabled arm reached the judge. Serial calls without pacing still failed on 29 tickets and reached judging on seven. Those batches measure availability under load and cannot establish model quality.
 
+The paced run at `fbeaf53` used `npm run batch:chatgpt -- --judge always`, one worker, low effort and a 16-second minimum between logical calls. All 34 tickets reached the matcher. There were 38 matcher calls including four repairs, 38 judge calls across 32 tickets and no reported 429s. The 1,204.43 seconds include deliberate waiting. Do not compare this timing with four-worker Claude batches.
+
+| Diagnostic | Result |
+|---|---:|
+| Raw choice under the scoring protocol, counting processing failures as wrong | 32/34 |
+| Verified results replayed without the judge | 31/34 |
+| Final exact with all eligible answers judged | 30/34 |
+| Correct articles | 27/30 |
+| Correct abstentions | 3/4 |
+| False matches | 0/34 |
+| Failed evidence verification | 2/34 |
+
+The initial answer field agreed with the labels on every ticket. That alone cannot authorize an answer. INC-52445 and INC-18108 had no verified candidates after repair. On INC-16328 the proposed KB-014 did not survive verification. The judge rejected the remaining KB-009 alternative, changing one wrong outcome to another. On INC-26226 the judge rejected a correct KB-010 proposal. The [paired replay](../src/lib/eval/judge-replay.ts) on the same saved proposals showed one regression and no corrections. The 31/34 figure is a replay, with no separate live timing. No model ID was confirmed by the CLI in any of the 76 calls.
+
 ## Development baseline with rules only
 
 Run `npm run eval -- --tiers 1` from the repository root. This uses the pinned 27-article snapshot, excludes the classifier and chat stages, and makes zero provider calls. The report in `out/eval/` records the source revision, file hashes, settings, per-ticket predictions and timings.

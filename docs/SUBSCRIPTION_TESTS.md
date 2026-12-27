@@ -6,11 +6,11 @@ Use these commands from the repository root with dependencies installed. The dev
 
 1. Run `codex --version` and `codex login status`. If needed, run `codex login` and choose ChatGPT. See [Codex authentication](https://developers.openai.com/codex/auth/) and [noninteractive execution](https://developers.openai.com/codex/noninteractive/).
 2. Run `npm run smoke:chatgpt` for one synthetic matcher case and one synthetic judge case. If the CLI refuses the requested model or authentication fails, stop and check access.
-3. For a single pass, run `npm run batch:chatgpt -- --judge always`. This asks the judge about every eligible ticket. Omit the judge flag for automatic checks.
+3. To reproduce the [paced diagnostic](EVALUATION.md#chatgpt-subscription-diagnostics) in a single pass, run `npm run batch:chatgpt -- --judge always`. This asks the judge about every eligible ticket. Omit the judge flag for automatic checks.
 4. Run `npm run eval:chatgpt` for two independent passes over development tickets. The first runs the matcher alone. The second uses automatic judging. Both skip rules and the classifier.
 5. To compare checking every eligible answer against an independent baseline, run `npm run eval:chatgpt -- --judge always`. This includes a fresh matcher-only baseline. Tickets without verified candidates can still bypass the judge.
 
-Run only one batch at a time. The launcher uses one worker and spaces successive chat calls by at least 16 seconds after rate limits interrupted faster runs. Budget roughly 20 minutes for a single pass with 34 matcher calls and 40 candidate checks. This local pacing is an estimate, not a service guarantee. Batch time includes waits. On HTTP 429, allow the subscription to recover before another run. Check failed counts and judge availability before interpreting scores.
+Run only one batch at a time. The launcher uses one worker and spaces successive chat calls by at least 16 seconds after rate limits interrupted faster runs. Budget roughly 20 minutes for a single pass with 34 matcher calls and 40 candidate checks. The interval is a local choice and subscription limits can vary. Batch time includes waits. On HTTP 429, allow the subscription to recover before another run. Check failed counts and judge availability before interpreting scores.
 
 The [launcher](../scripts/chatgpt.ts) sets subscription mode for this process only, disables API keys and pins both roles to `openai/gpt-5.6-luna`. No ChatGPT token belongs in `.env`. The two OpenAI API candidates were unavailable on the tested ChatGPT account. The resolver never substitutes another model on failure.
 
@@ -39,7 +39,7 @@ The full matrix runs nine independent batches. Haiku 5.5 alone uses the [compone
 
 ## Reading the results
 
-Open the `Report` path printed by the command. In comparison reports, inspect each arm’s `score.exact`, `failures`, `roles.judge.reached` (tickets), `roles.judge.calls` (candidate checks), `prompts` and `replay`. Independent runs can yield different matcher outputs. The replay isolates the judge’s effect on the same verified proposals.
+Open the `Report` path printed by the command. For a single batch inspect `scores.exact`, `output.summary.byStatus` and `metrics.rows`. A successful command can include individual ticket failures. In comparison reports, inspect each arm’s `score.exact`, `failures`, `roles.judge.reached` (tickets), `roles.judge.calls` (candidate checks), `prompts` and `replay`. Independent runs can yield different matcher outputs. The replay isolates the judge’s effect on the same verified proposals.
 
 ## Tier 2 remains separate
 
