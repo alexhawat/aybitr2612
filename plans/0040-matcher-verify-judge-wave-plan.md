@@ -23,7 +23,7 @@ parallel_with: [0020, 0030, 0050]
 - W2 restored the first exact raw span through normalization and offset tracking in `b5e335f`. Tests in `0935b58` cover quote conversion, whitespace, case and character counts.
 - W3 implemented votes, evidence filtering and policy routing in `61ce8a6` with the policy matrix activated in `4d303ac`.
 - W4 implemented judge ordering, failure handling and the shared repair budget in `535f559`. Tests in `223aa1e` verify withheld data, matcher-only audit, malformed replies, refusals, timeouts, final credit and confidence. The single-line parameter exemption preserves D8's five-argument public interface. The workflow supplies callers bound to the shared structured transport in 0060.
-- WV produced `routes.md` and `judges.md` in the ignored `out/evidence/0040-matcher-verify-judge/` directory. Nine routing cases and seven ordered judge scenarios passed. The optional live INC-84115 and INC-85642 smoke was not run during offline verification. Mock responses do not qualify a live model.
+- WV produced `routes.md` and `judges.md` in the ignored `out/evidence/0040-matcher-verify-judge/` directory. Nine routing cases and seven ordered judge scenarios passed. After offline verification, the live smoke used Anthropic `claude-sonnet-5-6` for both roles with judging always enabled. INC-84115 had two explicit rejections and INC-85642 had three. Both ended in no match. Sanitized outputs are in the same local directory in `live.json`. This smoke does not replace plan 0080 qualification.
 
 ## Docs touched
 

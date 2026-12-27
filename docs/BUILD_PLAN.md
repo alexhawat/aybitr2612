@@ -28,6 +28,8 @@ The resolver and evaluator currently exit with code 1. The checks below describe
 
 ## Stage 4 baseline
 
+[Render and output](../plans/0050-render-and-output-wave-plan.md) now covers all five terminal statuses, KB field provenance, ordered results, atomic file replacement and measurement records. The workflow supplies timing, model usage and independent audit responses in plan 0060. Pricing requires deployment rates or provider-reported spend. Incomplete costs remain unknown.
+
 Use `--tiers 3 --judge off` with full evidence verification and the shared repair budget. Preserve this configuration as the standalone baseline after stage 6. Label matcher-only measurements with the effective judge policy. Keep the matcher and judge models fixed across retries and repairs.
 
 Optional experiments in [08](specs/08-evaluation.md) follow a working one-key path. They do not block the submission.
