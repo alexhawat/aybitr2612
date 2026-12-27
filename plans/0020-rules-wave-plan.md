@@ -22,7 +22,7 @@ parallel_with: [0030, 0040, 0050]
 - W1 proved 31 failing tests against the empty table and stub engine. At W1, W2 and W3 the final marker check rejected 31, 27 and 14 temporary expected failures respectively. Lint, formatting, types and the wrapped test suite passed at each step. W4 removed all markers.
 - The engine supplies no outcome or votes in off mode. With the local KB-028 added, the heartbeat symptom produces no hit and R01 still selects KB-003. Plan 0060 owns the downstream routing and model call assertions for these cases.
 
-### R18 follow-up in PR_LINK
+### R18 follow-up in [PR #56](https://github.com/alexhawat/aybitr2612/pull/56)
 
 A Fetch ancestor can include a failing target logging step. R18 now requires an explicit source marker or a [source-specific final operation](../docs/specs/03-rules.md#rule-table). Sink and category vetoes still apply. The regression tests cover INC-88374, INC-52132 and INC-94959 and reject the synthetic `Fetch source table` → `Log Pipeline Start` counterexample.
 
