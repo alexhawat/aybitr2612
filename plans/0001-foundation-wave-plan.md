@@ -8,7 +8,7 @@ parallel_with: []
 
 # Foundation: contracts, configuration, shared utilities — wave plan
 
-**Status:** Verified locally.
+**Status:** DONE · [PR #32](https://github.com/alexhawat/aybi-ticket-resolver/pull/32) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `9fda13a4e80e1e12fcf6a6860d0679b154317c71` · **Branch:** `wave/0001-foundation` · one worktree, one PR into `test`
@@ -110,7 +110,7 @@ Parsing ticket text (0010). Any tier logic (0020 to 0040). Rendering (0050). Wor
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | Flags, tier plan, providers, thresholds | spec 07, spec 08 | [x] |
 | W4 | `wave-plan-executor` · `test-creator` (W4.R) | Retry wrapper, policy split, storage, fixtures | — | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -230,7 +230,7 @@ Serial within. Nothing runs in parallel with this plan; every other plan depends
 - [x] Schemas match spec 01, including `deferred`
 - [x] One validated `RunConfig` covers every flag and rejection in spec 07
 - [x] Threshold lookup and the retry wrapper exist with tests
-- [ ] WV `pass`; PR open
+- [x] WV `pass`; PR open
 
 ## Traceability
 
