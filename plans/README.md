@@ -14,7 +14,7 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 | [0060](0060-workflow-and-cli-wave-plan.md) | Workflows and the resolve command | `docs/ARCHITECTURE.md` | 0010, 0020, 0030, 0040, 0050 | — | DONE |
 | [0070](0070-evaluation-wave-plan.md) | Evaluation: scorer, eval command, tuning, comparisons | `docs/specs/08-evaluation.md` | 0060 | — | DONE |
 | [0080](0080-data-and-freeze-wave-plan.md) | Data, live qualification and freeze | `docs/specs/08-evaluation.md` | 0070 | — | DONE · [subscription trials](https://github.com/alexhawat/aybitr2612/pull/45) and [distinct-model API tests](https://github.com/alexhawat/aybitr2612/pull/54), [freeze](https://github.com/alexhawat/aybitr2612/pull/64) and [PR #65](https://github.com/alexhawat/aybitr2612/pull/65) for independent results |
-| [0090](0090-submission-wave-plan.md) | Submission: design document, README, repository hygiene | `docs/BUILD_PLAN.md` | 0080 | — | PARTIAL · independent results recorded, operator checks pending |
+| [0090](0090-submission-wave-plan.md) | Submission: design document, README, repository hygiene | `docs/BUILD_PLAN.md` | 0080 | — | DONE · [PR #67](https://github.com/alexhawat/aybitr2612/pull/67) verified the one-key quick start and offline examples |
 
 ## Order
 
