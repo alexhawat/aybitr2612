@@ -49,6 +49,12 @@ function check(id: string, { signals, steps = [], duration }: Fixture, positive 
   }
   expect(result, text).toMatchObject({ kind: 'decided', ruleId: id });
   if (result?.kind === 'decided') {
+    expect(rule!.conditionNames).toHaveLength(rule!.all.length);
+    expect(result.explanation?.reasoning).toBe(rule!.reasoning);
+    const checks = result.explanation!.matchedConditions;
+    expect(checks.length).toBeGreaterThanOrEqual(2);
+    expect(checks.slice(0, rule!.all.length).map((c) => c.condition)).toEqual(rule!.conditionNames);
+    for (const c of checks) if (c.evidence) expect(text).toContain(c.evidence);
     expect(result.evidence.trim()).not.toBe('');
     expect(text).toContain(result.evidence);
     if (id === 'R14') expect(result.evidence).toBe(wrapper);

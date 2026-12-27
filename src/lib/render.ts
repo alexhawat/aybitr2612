@@ -126,10 +126,20 @@ function provenance({ trail, ticket }: RenderInput, article: Article) {
       decidedBy: 'rule',
       ruleId: rules.ruleId,
       evidence: rules.evidence,
+      ...rules.explanation,
       summary: earlySummary(article, ticket),
     };
   if (classifier?.kind === 'decided')
-    return { decidedBy: 'classifier', summary: earlySummary(article, ticket) };
+    return {
+      decidedBy: 'classifier',
+      summary: earlySummary(article, ticket),
+      reasoning:
+        'The classifier ranked ' +
+        article.id +
+        ' first with probability ' +
+        classifier.top[0]!.probability +
+        '. The decision passed the configured selection checks.',
+    };
   const verified = verify?.candidates.find((c) => c.articleId === article.id);
   if (!verified || !matcher) throw new Error('Missing verified candidate');
   return {

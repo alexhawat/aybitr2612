@@ -578,6 +578,16 @@ describe('contract invariants', () => {
     };
 
     expect(() => checkTicketResult(TicketResultSchema.parse(row), ticket, articles)).not.toThrow();
+    const explanation = {
+      reasoning: 'Wrapper failed',
+      matchedConditions: [{ condition: 'Wrapper', evidence: 'invented' }],
+    };
+    const explained = { ...row, ...explanation, trail: { rules: { ...rules, explanation } } };
+    expect(() => checkTicketResult(TicketResultSchema.parse(explained), ticket, articles)).toThrow(
+      'Missing rule condition evidence',
+    );
+    expect(TicketResultSchema.safeParse({ ...explained, reasoning: 'Different reason' }).success).toBe(false);
+    expect(TicketResultSchema.safeParse({ ...explained, matchedConditions: [] }).success).toBe(false);
     for (const patch of [
       { articleId: 'KB-010' },
       { articleTitle: 'Wrong' },

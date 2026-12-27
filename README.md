@@ -53,6 +53,18 @@ npm run resolve -- - --tiers 1,3 --judge off --offline-kb --out out/pasted-resul
 
 The dash reads one ticket in memory. There is no temporary input file. Results may include sensitive excerpts. Use the batch command below for multiple tickets.
 
+### What a match shows
+
+Both paste commands print the selected article and three sections after the summary. File-based runs keep the compact table, even for one row. Both paths save the same detailed JSON.
+
+| Section | What to check | JSON fields |
+|---|---|---|
+| Evidence | Exact ticket excerpts. Rules list each matched condition, including activity names. Absence checks have no quote. | `evidence`, `matchedConditions` for rules |
+| Reasoning | The rule author’s explanation or the final verified candidate’s model rationale. | `reasoning` |
+| Resolution | The selected article’s steps in their original order. Check any next action first, especially for a missing child error. | `resolutionSteps`, optional `action` |
+
+For example, R20 combines a sink-side SQL 2627 error, the duplicate key and the lake copy activity. Its explanation identifies a staging business-key collision without a model call. A judge’s acceptance reason is shown separately if available. The optional Tier 2 classifier returns scores only, so its explanation reports the winning probability without inventing a ticket quote. When there is no selection, the CLI shows a summary and next action instead of a fix.
+
 ## Resolve new tickets from the CLI
 
 **1. Set up once.** Use Node.js 22.x (22.13 or newer) and npm. Run these commands from the repository root.

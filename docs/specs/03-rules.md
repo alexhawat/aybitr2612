@@ -16,6 +16,8 @@ Use the parsed ticket from [02](02-load-and-parse.md) and the validated KB for t
 
 For evidence, take the earliest match of each required expression, then return the contiguous original `rawText` span from the earliest start through the latest end. Preserve original whitespace and line endings via source offsets. For R14 quote the terminal wrapper sentence. For R16 quote the original duration line. Every decision has nonblank evidence.
 
+Each built-in rule also defines a short `reasoning` string and one condition name per expression. Retain the first match of each expression as a separate quote, preserving the original line endings. Guards return the checks that passed, including literal activity names and applicable error markers. Checks for absent signals have a label only. Record an informative category when it passes an applicable category check. Use only the deciding rule’s conditions, never blocked hits. The explanation is deterministic and requires no provider call.
+
 ## What tier 1 looks at
 
 Tier 1 never reads the whole ticket as free text. It reads four things the parser ([02](02-load-and-parse.md)) has already pulled out:
