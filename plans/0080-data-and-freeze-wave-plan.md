@@ -8,7 +8,7 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Human review, model comparison, tuning and freeze remain open.
+**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Human review, model comparison, tuning and freeze remain open. Live results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `8c0d05fb18ec5171df98f1cbce2e330ace0f77f1` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`

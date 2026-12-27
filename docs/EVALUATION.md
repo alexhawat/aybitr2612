@@ -20,7 +20,7 @@ The baseline used the 27-article snapshot, concurrent processing of up to four t
 
 | Run in execution order | Exact | Matcher calls | Judge calls | Input tokens | Output tokens | Batch seconds | Mean ms | p50 ms | p95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Default | 34/34 | 5 | 8 | 40,518 | 3,145 | 8.631 | 827.2 | 0.6 | 6,564.9 |
+| Default | 34/34 | 5 | 8 | 40,518 | 3,145 | 8.631 | 827.2 | 0.5 | 6,564.9 |
 | `--tiers 1` | 29/34 | 0 | 0 | 0 | 0 | 0.019 | 0.7 | 0.3 | 2.7 |
 | `--tiers 3` | 34/34 | 34 | 9 | 220,361 | 14,265 | 31.348 | 3,336.5 | 2,843.6 | 7,585.6 |
 | `--tiers 1,3` | 34/34 | 5 | 8 | 40,518 | 3,370 | 9.211 | 886.9 | 0.5 | 7,551.7 |
