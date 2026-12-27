@@ -352,7 +352,7 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 3. Commit the data hashes. Select the API configuration after review. For automatic judging, set `MATCHER_MODEL` and `JUDGE_MODEL` to different qualified model IDs. For example, with tiers 1 and 3 use `OPENAI_AUTH=api ANTHROPIC_AUTH=api node --env-file=.env --import tsx scripts/freeze.ts config --tiers 1,3 --judge auto --matcher-model "$MATCHER_MODEL" --judge-model "$JUDGE_MODEL"`. For matcher-only scoring use `--judge off` and omit the judge model. Use the same environment override and evaluation flags for each subsequent run. The manifest excludes credentials.
 4. Commit the completed manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same flags and authentication modes for one held-out evaluation. A mismatched freeze stops evaluation before model calls. A change informed by its result retires the set to regression use.
 
-Independent holdout review, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.
+The [frozen settings](../eval/FREEZE.json) select rules first and OpenAI Luna only for deferrals. The 64 independently reviewed cases had zero ID and zero near-text overlaps with development, Set 2 or the retired fixtures. Private review files and row reports stay with the operator. Public CI checks the KB and settings. Full verification requires the private inputs. The optional decision-provider comparison requires both decision APIs.
 
 ## Distinct-model API comparison
 
