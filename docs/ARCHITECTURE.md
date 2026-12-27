@@ -34,8 +34,7 @@ Use [01](specs/01-data-contracts.md) for the target schemas. Keep network and mo
 | Role | Static instructions | Runtime input |
 | --- | --- | --- |
 | Classifier | [classifier.json](../src/prompts/classifier.json) | Parsed ticket fields, KB choices and the fixed `none` criterion |
-| Haiku 5.5 matcher | [matcher-haiku.json](../src/prompts/matcher-haiku.json) | Same inputs, stricter cause and literal quote instructions |
-| Other matchers | [matcher.json](../src/prompts/matcher.json) | Ticket, article descriptions and optional hints |
+| Matcher | [matcher.json](../src/prompts/matcher.json) | Ticket, article descriptions and optional hints |
 | Judge | [judge.json](../src/prompts/judge.json) | Ticket and one candidate’s symptoms and root cause |
 
 [The prompt loader](../src/prompts/index.ts) imports JSON at build time and joins each instruction array with one newline between entries. Keep examples, secrets, ticket data and dynamic KB choices out of static instructions. Both Mastra agents and the optional CLI transport use these strings. The classifier still uses a decision API. Schemas, evidence checks and routing remain in code.

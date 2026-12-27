@@ -1,5 +1,4 @@
 /** Controlled comparisons. Never share responses between arms or modify the threshold file. */
-import { promptVersions } from '../../prompts/versions.js';
 import { decisionModels, type RunConfig, type Tier } from '../config.js';
 import type { Measurements } from '../measurements.js';
 import type { TicketResult } from '../schemas.js';
@@ -189,7 +188,6 @@ function describe(observed: Observation, config: RunConfig, dataset: Dataset, or
     costs.roles.matcher.confirmed && (config.judgePolicy === 'off' || costs.roles.judge.confirmed);
   return {
     order,
-    prompts: promptVersions(config.matcherModel),
     output,
     metrics,
     rulesMode: config.rulesMode,

@@ -251,24 +251,3 @@ it('records the first schema-valid prediction before evidence repair', async () 
   expect(result.trail.matcher?.answer).toBe('none');
   expect(onFirstAnswer.mock.calls).toEqual([[answer]]);
 });
-
-it('paces each matcher, repair and judge call before starting its timeout', async () => {
-  vi.useFakeTimers();
-  const events: string[] = [];
-  const beforeChatCall = async () => {
-    events.push('wait');
-    await new Promise((done) => setTimeout(done, 31000));
-  };
-  const match = vi.fn().mockImplementation(async () => {
-    events.push('match');
-    return { output: events.length === 2 ? unverified : matcher };
-  });
-  const judge = async () => {
-    events.push('judge');
-    return ok;
-  };
-  const pending = runTier3(ticket, articles, advice, config, { beforeChatCall, match, judge });
-  await vi.runAllTimersAsync();
-  expect((await pending).failure).toBeUndefined();
-  expect(events).toEqual(['wait', 'match', 'wait', 'match', 'wait', 'judge']);
-});

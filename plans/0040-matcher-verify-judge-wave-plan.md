@@ -233,4 +233,4 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
-The agents import [matcher.json](../src/prompts/matcher.json) and [judge.json](../src/prompts/judge.json). Only the Haiku 5.5 matcher uses [the second experimental prompt](../src/prompts/matcher-haiku.json), selected by exact model ID. Sonnet, Opus, OpenAI matchers, all judges and the evidence checks retain their original behavior. The [cross-provider replay](../docs/EVALUATION.md#cross-provider-subscription-results) separates evidence rejected before judging from a judge overriding a correct abstention.
+All matchers import [matcher.json](../src/prompts/matcher.json) and all judges import [judge.json](../src/prompts/judge.json). The [Haiku experiment](../docs/EVALUATION.md#haiku-evidence-experiments) remains outside runtime selection.

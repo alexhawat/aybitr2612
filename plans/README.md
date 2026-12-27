@@ -60,7 +60,7 @@ Plan 0000 set this up. Both rulesets in `.github/rulesets/` are active.
 | `repo-admin` | 0000 | operator | Admin rights to create rulesets and add a secret |
 | `mergecraft-setup` | 0000 | operator | The `ANTHROPIC_API_KEY` repository secret and the mergeCraft workflow from `alexhawat/my-ci` |
 | `github-plan` | 0000 | operator | A GitHub plan that enforces rulesets on a private repository |
-| `chat-key` | 0060 (WV), 0080; optional in 0040 | operator | One Anthropic or OpenAI API key, or explicitly selected Claude Code subscription for 0080 under D8 |
+| `chat-key` | 0060 (WV), 0080, optional in 0040 | operator | Anthropic or OpenAI API key for final scoring. Subscription runs are development evidence only under D8. |
 | `decision-key` | optional in 0030, 0060, 0080 | operator | An OpenAI Decisions or TypeSafe key for tier 2 |
 | `label-review` | 0080 | operator | Review of the 50 set-2 label proposals |
 | `holdout-author` | 0080 | operator | An independent writer and reviewer for the holdout |

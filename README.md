@@ -123,7 +123,7 @@ See [projected API costs and judge value](docs/EVALUATION.md#api-cost-projection
 
 ## Editing the prompts
 
-Edit the [classifier](src/prompts/classifier.json), [default matcher](src/prompts/matcher.json), [Haiku 5.5 matcher](src/prompts/matcher-haiku.json) or [judge](src/prompts/judge.json) in its own JSON file. Each instruction array is joined with newlines. The classifier file also supplies the abstention criterion. Restart the command to load changes. [Development tuning](docs/EVALUATION.md#haiku-confidence-tuning) selected 0.70 for Haiku matching. Sonnet and Opus keep the 0.80 default. See [prompt versioning and tests](docs/ARCHITECTURE.md#prompt-files) and the [labelled subscription comparison](docs/EVALUATION.md#claude-code-subscription-results).
+Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts/matcher.json) or [judge](src/prompts/judge.json) in its own JSON file. Each instruction array is joined with newlines. The classifier file also supplies the abstention criterion. Restart the command to load changes. All matchers use 0.80. See [prompt versioning and tests](docs/ARCHITECTURE.md#prompt-files) and the [experimental results](docs/EVALUATION.md#haiku-confidence-tuning).
 
 ## Reading guide
 

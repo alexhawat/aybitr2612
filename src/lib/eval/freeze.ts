@@ -17,12 +17,12 @@ const model = z
 const chatAuth = z
   .strictObject({
     provider: z.enum(['openai', 'anthropic']),
-    mode: z.enum(['api', 'subscription']),
+    mode: z.literal('api'),
   })
   .nullable();
 const complete = dataOnly.extend({
   prompts: z.strictObject({ classifier: digest, matcher: digest, judge: digest }),
-  localSubscription: z.boolean(),
+  localSubscription: z.literal(false),
   concurrency: z.int().positive(),
   auth: z.strictObject({
     classifier: z
@@ -40,17 +40,12 @@ const complete = dataOnly.extend({
   rulesMode: z.enum(['decide', 'hint', 'off']),
   thresholds: ThresholdsFileSchema,
 });
-function consistentAuth({ auth, models, localSubscription }: z.infer<typeof complete>) {
+function consistentAuth({ auth, models }: z.infer<typeof complete>) {
   for (const role of ['classifier', 'matcher', 'judge'] as const) {
     const access = auth[role];
     if (access?.provider !== models[role]?.split('/')[0]) return false;
-    if (access?.mode === 'subscription' && !localSubscription) return false;
   }
-  return consistentChat(auth.matcher, auth.judge);
-}
-
-function consistentChat(a: z.infer<typeof chatAuth>, b: z.infer<typeof chatAuth>) {
-  return a?.provider !== b?.provider || a?.mode === b?.mode;
+  return true;
 }
 
 function consistent(entry: z.infer<typeof complete>) {
@@ -86,6 +81,7 @@ export async function frozenSettings(
   hashes: Hashes,
 ) {
   const { tier2, matcherModel, judgeModel, judgePolicy, rulesMode, tiers } = config;
+  if (config.localSubscription) throw new ConfigError('Frozen evaluation requires the API path');
   if (tiers.includes(3) && !matcherModel) throw new Error('Expected an available matcher');
   const models = {
     classifier: tier2 ? tier2.provider + '/' + tier2.modelId : null,
@@ -94,7 +90,7 @@ export async function frozenSettings(
   };
   return verified.parse({
     hashes,
-    prompts: promptVersions(config.matcherModel),
+    prompts: promptVersions,
     tiers: tiers.filter((tier) => tier !== 2 || tier2 !== null),
     models,
     concurrency: config.concurrency,

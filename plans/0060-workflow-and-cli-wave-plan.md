@@ -249,4 +249,4 @@ Dev scored 34/34 exact against the reviewed labels, including 30/30 articles and
 
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
-[Local subscription diagnostics](../docs/SUBSCRIPTION_TESTS.md) pin both ChatGPT roles and disable API credentials for the command. Serial [cross-provider runs](../docs/SUBSCRIPTION_TESTS.md#cross-provider-comparisons) pace only Codex calls, in either role, before the attempt timer starts. The reviewer defaults are unchanged.
+[Local subscription diagnostics](../docs/SUBSCRIPTION_TESTS.md) remain separate from the resolver. The [mixed-role results](../docs/EVALUATION.md#cross-provider-subscription-results) are development evidence only.

@@ -1,5 +1,7 @@
 # Local subscription tests
 
+> Historical development commands for [revision 46a504d](https://github.com/alexhawat/aybitr2612/tree/46a504d). The Codex launcher is separate from the prompt and freeze changes. The current matcher uses shared instructions at 0.80. Do not use subscriptions for final scoring.
+
 Use these commands from the repository root with dependencies installed. The development set contains 34 reviewed tickets and the snapshot has 27 articles. The commands send ticket and article content to the selected provider. They use subscription quota. They never send review labels. Keep the detailed reports in the ignored `out/` directory.
 
 ## ChatGPT through Codex
@@ -12,7 +14,7 @@ Use these commands from the repository root with dependencies installed. The dev
 
 Run only one batch at a time. The launcher uses one worker and spaces successive chat calls by at least 16 seconds after rate limits interrupted faster runs. Budget roughly 20 minutes for a single pass with 34 matcher calls and 40 candidate checks. The interval is a local choice and subscription limits can vary. Batch time includes waits. On HTTP 429, allow the subscription to recover before another run. Check failed counts and judge availability before interpreting scores.
 
-The [launcher](../scripts/chatgpt.ts) sets subscription mode for this process only, disables API keys and pins both roles to `openai/gpt-5.6-luna`. No ChatGPT token belongs in `.env`. The two OpenAI API candidates were unavailable on the tested ChatGPT account. The resolver never substitutes another model on failure.
+The [launcher](https://github.com/alexhawat/aybitr2612/blob/46a504d/scripts/chatgpt.ts) sets subscription mode for this process only, disables API keys and pins both roles to `openai/gpt-5.6-luna`. No ChatGPT token belongs in `.env`. The two OpenAI API candidates were unavailable on the tested ChatGPT account. The resolver never substitutes another model on failure.
 
 A valid reply with no served model ID verifies the output format and task behavior only. The probe prints a warning and the comparison records `rankEligible: false`. Leave these results out of model rankings, tuning and frozen selection. A conflicting ID is an error. The strict qualification checks still require a served ID.
 
@@ -35,7 +37,7 @@ npm run eval -- --local-subscription --tiers 1,3 --rules hint --matcher-model "$
 npm run eval -- --local-subscription --compare audit --tier2 off --matcher-model "$S" --judge-model "$S"
 ```
 
-The full matrix runs nine independent batches. Haiku 5.5 alone uses the [component and quote instructions](../src/prompts/matcher-haiku.json) for matching. All judges use the [same instructions](../src/prompts/judge.json). See [development results](EVALUATION.md#subscription-reruns) for the controls and limitations. Run tuning in an isolated copy because a successful sweep writes thresholds.
+The full matrix runs nine independent batches. Haiku 5.5 alone used the [component and quote instructions](experiments/matcher-haiku.json) for matching. All judges use the [same instructions](../src/prompts/judge.json). See [development results](EVALUATION.md#subscription-reruns) for the controls and limitations. Run tuning in an isolated copy because a successful sweep writes thresholds.
 
 ## Cross-provider comparisons
 

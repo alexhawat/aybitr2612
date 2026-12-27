@@ -228,4 +228,4 @@ Temporary expected failures were verified with focused test runs. The repository
 
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
-Evaluation reports and configuration freezes record [effective prompt hashes](../src/prompts/versions.ts). Each comparison arm records its own effective prompt hashes. Treat different matcher prompts as a comparison of model and prompt together. Haiku’s 0.70 override applies outside the model sweep. The sweep holds all arms at 0.80. The [cross-provider comparison](../docs/EVALUATION.md#cross-provider-subscription-results) fixes one role per sweep, checks both authentication modes and excludes unconfirmed models from rankings. Record the authentication mode per role and use the same settings for frozen scoring.
+Reports and freezes record [shared prompt hashes](../src/prompts/versions.ts). All matchers use 0.80. The [cross-provider comparison](../docs/EVALUATION.md#cross-provider-subscription-results) excludes unconfirmed models from rankings. Frozen scoring requires API authentication.

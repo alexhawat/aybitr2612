@@ -43,10 +43,6 @@ function run(provider: Provider, args: string[], cwd: string, input = ''): Promi
       args,
       { cwd, env, timeout: 30_000, maxBuffer: 2 ** 20 },
       (err, stdout, stderr) => {
-        if (err && command === 'codex' && /429 Too Many Requests/i.test(stdout + stderr)) {
-          console.error('Codex subscription rate limited (429). Pause before another batch.');
-          return reject(new Error('Codex rate limited'));
-        }
         if (err) return reject(new Error(`${command} failed. Check installation, login and model access.`));
         resolve(args[0] === 'login' ? stdout + stderr : stdout);
       },

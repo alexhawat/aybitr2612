@@ -20,24 +20,20 @@ export const cases = (['openai', 'anthropic'] as const).flatMap((provider) =>
   models[provider].flatMap((id) => (['matcher', 'judge'] as const).map((role) => ({ id, role, provider }))),
 );
 
-export async function probeRole({ id, role, provider }: (typeof cases)[number]) {
+export async function checkRole({ id, role, provider }: (typeof cases)[number]) {
   const model = provider + '/' + id;
   if (role === 'matcher') {
     const { output, modelId } = await requestMatch(createMatcherAgent(model), {
       articles: [article],
       ticket,
     });
+    assert.equal(modelId, id);
     assert.equal(output.answer, article.id);
     const quote = output.candidates[0]!.evidence;
     assert.ok(quote.trim().length >= 12 && ticket.rawText.includes(quote));
-    return modelId;
   } else {
     const { output, modelId } = await requestJudgment(createJudgeAgent(model), ticket, article);
+    assert.equal(modelId, id);
     assert.equal(output.explains, true);
-    return modelId;
   }
-}
-
-export async function checkRole(test: (typeof cases)[number]) {
-  assert.equal(await probeRole(test), test.id);
 }

@@ -1,5 +1,7 @@
 # Evaluation results
 
+**Current configuration.** Sonnet 5.6 remains the default at 0.80. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. Only Sonnet completed the API benchmark. The three-model API comparison stopped for insufficient credits.
+
 **Independent score pending.** Development tickets informed the rules. Set 2 also influenced rule design. Neither estimates performance on unseen tickets. The [evaluation protocol](specs/08-evaluation.md) defines the metrics and the order of experiments.
 
 ## Anthropic API development runs
@@ -45,7 +47,7 @@ The three-model matcher comparison stopped yielding valid responses after four S
 
 ## Claude Code subscription results
 
-Wave 0080 accepts explicitly labelled subscription measurements under [decision D8](../plans/0080-data-and-freeze-wave-plan.md#decisions). These runs used the registered Mastra workflow with Claude Code handling the chat calls. The API baseline above exercises the Mastra agent integration. Compare models within the same transport. CLI timing includes process startup. Subscription cost and token totals were unavailable in the reports.
+Wave 0080 accepts explicitly labelled subscription development measurements under [decision D8](../plans/0080-data-and-freeze-wave-plan.md#decisions). These runs used the registered Mastra workflow with Claude Code handling the chat calls. The API baseline above exercises the Mastra agent integration. Compare models within the same transport. CLI timing includes process startup. Subscription cost and token totals were unavailable in the reports.
 
 ### Matcher comparison
 
@@ -92,7 +94,7 @@ Two exploratory Claude Code runs used separate copies of the original matcher on
 | Prefer one continuous 12–60 character span from one line, verify it occurs literally and put the explanation in reasoning | 33/34 | 1/34 | 0/34 | 34 | 60.31 |
 | Also require a cause that explains the specific component and operation, abstaining on superficial similarity | 33/34 | 0/34 | 0/34 | 34 | 59.48 |
 
-The shorter-quote run chose KB-015 for INC-84115, confusing an offline integration runtime with a database network error. The second version avoided that error but abstained on INC-61993, a yard-discrepancy report covered by KB-026. After explicit approval the second variant became the Haiku 5.5 matcher prompt. All other models retain the shared matcher prompt. A change to the verifier would require its own evaluation.
+The shorter-quote run chose KB-015 for INC-84115, confusing an offline integration runtime with a database network error. The second version avoided that error but abstained on INC-61993, a yard-discrepancy report covered by KB-026. Both variants remain experimental.
 
 ## Subscription reruns
 
@@ -102,7 +104,7 @@ The isolated Claude source matches `9b95d2a` with the local token adapter from `
 
 ### Matcher only
 
-Every ticket reached tier 3 without rules, classifier or judge. Raw is the pre-verification choice count. Exact includes verification and rendering. Both counts are out of 34. Haiku 5.5 uses [its own instructions](../src/prompts/matcher-haiku.json). Sonnet 5.6 and Opus 5.6 use the original prompt. This compares deployed combinations of model and prompt. The earlier shared-prompt trial remains above.
+Every ticket reached tier 3 without rules, classifier or judge. Raw is the pre-verification choice count. Exact includes verification and rendering. Both counts are out of 34. Haiku 5.5 used [experimental instructions](experiments/matcher-haiku.json). Sonnet 5.6 and Opus 5.6 use the original prompt. This compares historical combinations of model and prompt. The earlier shared-prompt trial remains above.
 
 | Matcher | Judge | Exact | Raw | False matches | Failed | Matcher calls | Tickets judged | Judge calls | Batch s | Mean / p50 / p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -175,7 +177,7 @@ Live tier 2 remains pending by operator choice. The complete nine-arm tier compa
 
 ### Haiku confidence tuning
 
-With Sonnet judging automatically, the classifier disabled and rules off, all three trials passed the development gates with zero false matches and zero failures. The rules-enabled recheck passed. Only the Haiku matcher override changed in [thresholds.json](../eval/thresholds.json). The winning confidence of 0.70 is specific to this sweep. Each setting made fresh calls, so small differences may reflect sampling.
+With Sonnet judging automatically, the classifier disabled and rules off, all three trials passed the development gates with zero false matches and zero failures. The rules-enabled recheck passed. The 0.70 override was experimental and has been removed. Each setting made fresh calls, so small differences may reflect sampling.
 
 | Confidence | Exact | Matcher calls | Judge calls | Batch s |
 |---|---:|---:|---:|---:|
@@ -184,7 +186,7 @@ With Sonnet judging automatically, the classifier disabled and rules off, all th
 | 0.90 | 32/34 | 34 | 28 | 77.39 |
 | 0.70 with rules | 34/34 | 5 | 10 | 23.78 |
 
-A fresh tier 3 run loaded the published override from `eb971f9` with the token adapter from PR #46. It scored 33/34 in 67.01 seconds with no failures or false matches. Haiku made 34 calls. Sonnet checked seven tickets in twelve calls and rejected the correct KB-009 proposal on INC-92238. This independent execution uses the same development cases. It illustrates the variation between runs.
+A fresh tier 3 run loaded the experimental override from `eb971f9` with the token adapter from PR #46. It scored 33/34 in 67.01 seconds with no failures or false matches. Haiku made 34 calls. Sonnet checked seven tickets in twelve calls and rejected the correct KB-009 proposal on INC-92238. This independent execution uses the same development cases. It illustrates the variation between runs.
 
 ### ChatGPT subscription diagnostics
 
@@ -345,7 +347,7 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 
 1. Keep the 50 Set 2 proposals separate from the human review export. Convert a complete export with `node --import tsx scripts/review-to-labels.ts eval/golden-set2-proposed.json hitl/aybi-set2-review.raw.jsonl eval/golden-set2.json`. Check the reported changes and the review table before scoring. The converter refuses to replace an existing file.
 2. After independent authorship and human review, place the fresh tickets and labels at the paths in the protocol. Run `node --import tsx scripts/freeze.ts data`. The check compares IDs and normalized text with development and Set 2. It reports counts and rejects overlap. The near-duplicate heuristic uses a Jaccard similarity of at least 0.8 on contiguous three-token sequences after removing header and URL lines. It can miss paraphrases.
-3. Commit the data hashes. Freeze the selected transport, models, tiers, judge policy, concurrency, prompt fingerprints and thresholds. Run `node --env-file=.env --import tsx scripts/freeze.ts config` with the selected evaluation flags. For the Claude Code path use `ANTHROPIC_AUTH=subscription` and append `--local-subscription --tiers 1,3 --judge auto --matcher-model anthropic/claude-sonnet-5-6 --judge-model anthropic/claude-sonnet-5-6`. The freeze stores modes and model IDs without credentials.
+3. Commit the data hashes. Freeze the API configuration with `ANTHROPIC_AUTH=api node --env-file=.env --import tsx scripts/freeze.ts config --tiers 1,3 --judge auto --matcher-model anthropic/claude-sonnet-5-6 --judge-model anthropic/claude-sonnet-5-6`. Use the same environment override and evaluation flags for each subsequent run. The manifest excludes credentials.
 4. Commit the completed manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same flags and authentication modes for one held-out evaluation. A mismatched freeze stops evaluation before model calls. A change informed by its result retires the set to regression use.
 
 Human reviews, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.

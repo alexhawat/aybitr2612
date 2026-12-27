@@ -95,10 +95,7 @@ export async function verifyFreeze(root: string) {
   const entry = record.parse(JSON.parse(await readFile(join(root, manifest), 'utf8')));
   const { hashes } = await readInputs(root);
   if (JSON.stringify(hashes) !== JSON.stringify(entry.hashes)) throw new Error('Frozen data hash mismatch');
-  if (
-    'prompts' in entry &&
-    JSON.stringify(entry.prompts) !== JSON.stringify(promptVersions(entry.models.matcher))
-  )
+  if ('prompts' in entry && JSON.stringify(entry.prompts) !== JSON.stringify(promptVersions))
     throw new Error('Frozen prompts differ');
   if ('thresholds' in entry && JSON.stringify(await thresholds(root)) !== JSON.stringify(entry.thresholds))
     throw new Error('Frozen thresholds differ');

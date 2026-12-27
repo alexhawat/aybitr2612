@@ -275,13 +275,3 @@ it('retains first answers, excludes inherited keys and counts processing failure
   expect(report.arms[1]!.rawMatcher).toMatchObject({ numerator: 1, denominator: 4 });
   expect(report.arms[1]!.firstAnswers).toMatchObject({ timeout: 'KB-001', unchanged: 'KB-001' });
 });
-
-it('reports the effective matcher prompt for each comparison arm independently', async () => {
-  const ids = ['anthropic/claude-opus-5-6', 'anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-6'];
-  const plan = config('models', '--matcher-models', ids.join(','), '--judge', 'off');
-  const { arms } = await compare(plan, (config) => judged(config), sample);
-  const [opus, haiku, sonnet] = arms.map((arm) => arm.prompts);
-  expect(opus).toEqual(sonnet);
-  expect(haiku?.matcher).not.toBe(sonnet?.matcher);
-  expect(haiku?.judge).toBe(sonnet?.judge);
-});

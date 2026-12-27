@@ -44,10 +44,3 @@ describe('thresholds', () => {
     ).toBe(false);
   });
 });
-
-it('applies the selected confidence only to the Haiku 5.5 matcher', () => {
-  expect(lookupThresholds('matcher', 'anthropic', 'claude-haiku-5-5')).toEqual({ minConfidence: 0.7 });
-  for (const id of ['claude-sonnet-5-6', 'claude-opus-5-6']) {
-    expect(lookupThresholds('matcher', 'anthropic', id)).toEqual({ minConfidence: 0.8 });
-  }
-});

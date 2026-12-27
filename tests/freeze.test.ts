@@ -98,64 +98,28 @@ describe('synthetic freeze', () => {
     await put(manifest, frozen);
     await expect(verifyFreeze(root)).rejects.toThrow();
   });
-  it('requires explicit subscription opt-in and freezes only active chat modes', async () => {
+  it('keeps subscriptions available on dev but refuses them for the final freeze', async () => {
     await freezeData(root);
-    const env = {
-      ANTHROPIC_AUTH: 'subscription',
-      CLAUDE_CODE_OAUTH_TOKEN: 'synthetic-secret',
-      ANTHROPIC_API_KEY: 'synthetic-secret',
-    };
-    await expect(freezeConfig(root, [], env)).rejects.toThrow(/local-subscription/);
-    await freezeConfig(root, ['--local-subscription', '--judge', 'off', '--concurrency', '2'], env);
-    const text = await read();
-    expect(text).not.toContain('synthetic-secret');
-    expect(JSON.parse(text)).toMatchObject({
-      tiers: [1, 3],
-      localSubscription: true,
-      concurrency: 2,
-      auth: { classifier: null, matcher: { provider: 'anthropic', mode: 'subscription' }, judge: null },
-    });
-    await verifyFreeze(root);
-  });
-  it('distinguishes API decisions from subscription chat on the same provider', async () => {
-    await freezeData(root);
-    await freezeConfig(
-      root,
-      ['--local-subscription', '--tier2', 'openai', '--matcher-model', 'openai/gpt-6-luna'],
-      {
-        OPENAI_AUTH: 'subscription',
-        OPENAI_API_KEY: 'synthetic-secret',
-        ANTHROPIC_API_KEY: 'synthetic-secret',
-      },
+    const original = await read();
+    const env = { ANTHROPIC_AUTH: 'subscription' };
+    const args = ['--local-subscription', '--tiers', '1,3'];
+    expect(parseEvalArgs(args, env).localSubscription).toBe(true);
+    await expect(freezeConfig(root, args, env)).rejects.toThrow(/API path/);
+    await expect(freezeConfig(root, ['--local-subscription', '--tiers', '1'], {})).rejects.toThrow(
+      /API path/,
     );
-    const text = await read();
-    expect(text).not.toContain('synthetic-secret');
-    expect(JSON.parse(text).auth).toEqual({
-      classifier: { provider: 'openai', mode: 'api' },
-      matcher: { provider: 'openai', mode: 'subscription' },
-      judge: { provider: 'anthropic', mode: 'api' },
-    });
-    await verifyFreeze(root);
-  });
-  it('checks the prompt hash of the frozen matcher rather than the default', async () => {
-    await freezeData(root);
-    const args = ['--local-subscription', '--matcher-model', 'anthropic/claude-haiku-5-5'];
-    await freezeConfig(root, args, { ANTHROPIC_AUTH: 'subscription' });
-    await verifyFreeze(root);
-    const saved = JSON.parse(await read());
-    await put(manifest, { ...saved, models: { ...saved.models, matcher: 'anthropic/claude-opus-5-6' } });
-    await expect(verifyFreeze(root)).rejects.toThrow(/prompt/i);
+    expect(await read()).toBe(original);
   });
   it('rejects inconsistent frozen role modes, providers and concurrency', async () => {
     await freezeData(root);
-    await freezeConfig(root, ['--local-subscription'], { OPENAI_AUTH: 'subscription' });
+    await freezeConfig(root, ['--tiers', '1,3'], { OPENAI_API_KEY: 'synthetic-secret' });
     const saved = JSON.parse(await read());
     for (const bad of [
-      { localSubscription: false },
+      { localSubscription: true },
       { concurrency: 0 },
       { auth: { ...saved.auth, judge: null } },
-      { auth: { ...saved.auth, judge: { provider: 'openai', mode: 'api' } } },
-      { auth: { ...saved.auth, matcher: { provider: 'anthropic', mode: 'subscription' } } },
+      { auth: { ...saved.auth, judge: { provider: 'openai', mode: 'subscription' } } },
+      { auth: { ...saved.auth, matcher: { provider: 'anthropic', mode: 'api' } } },
       { auth: { ...saved.auth, classifier: { provider: 'openai', mode: 'api' } } },
     ]) {
       await put(manifest, { ...saved, ...bad });
@@ -163,8 +127,8 @@ describe('synthetic freeze', () => {
     }
   });
   it('requires a complete freeze with matching data, settings, modes and thresholds before scoring', async () => {
-    const env = { ANTHROPIC_AUTH: 'subscription' };
-    const args = ['--local-subscription', '--tiers', '1,3'];
+    const env = { ANTHROPIC_API_KEY: 'synthetic-secret' };
+    const args = ['--tiers', '1,3'];
     const config = parseEvalArgs(['--set', 'heldout', ...args], env);
     const missing = { tickets: '', labels: '', kb: '' };
     await expect(assertFrozenConfig(root, config, env, missing)).rejects.toThrow(ConfigError);
@@ -173,6 +137,9 @@ describe('synthetic freeze', () => {
     await expect(assertFrozenConfig(root, config, env, hashes)).rejects.toThrow(ConfigError);
     await freezeConfig(root, args, env);
     await assertFrozenConfig(root, config, env, hashes);
+    await expect(
+      assertFrozenConfig(root, { ...config, localSubscription: true }, env, hashes),
+    ).rejects.toThrow(ConfigError);
     const original = JSON.parse(await read());
     expect(original.prompts.matcher).toMatch(/^[a-f0-9]{64}$/);
     await put(manifest, { ...original, prompts: { ...original.prompts, matcher: '0'.repeat(64) } });
@@ -190,9 +157,9 @@ describe('synthetic freeze', () => {
     await expect(assertFrozenConfig(root, { ...config, judgePolicy: 'always' }, env, hashes)).rejects.toThrow(
       ConfigError,
     );
-    await expect(assertFrozenConfig(root, config, { ANTHROPIC_AUTH: 'api' }, hashes)).rejects.toThrow(
-      ConfigError,
-    );
+    await expect(
+      assertFrozenConfig(root, config, { ANTHROPIC_AUTH: 'subscription' }, hashes),
+    ).rejects.toThrow(ConfigError);
     await put('eval/thresholds.json', {
       ...thresholds,
       default: { ...thresholds.default, matcher: { minConfidence: 0.6 } },
