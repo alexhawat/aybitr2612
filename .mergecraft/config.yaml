@@ -6,6 +6,12 @@ models:
 - anthropic/claude-sonnet-5-5
 - opencode-go/deepseek-v4.1-flash
 
+# The OpenCode Go reviewer uses the workflow credential at slot 9.
+providers:
+- label: opencode-go
+  harness: opencode
+  envIndex: 9
+
 # Review-only: the reviewer may not push, run repo commands, approve or merge.
 push: disabled
 shell: disabled

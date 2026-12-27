@@ -437,7 +437,10 @@ jobs:
           # mismatch. Keep it equal to the `uses:` ref.
           MERGECRAFT_ACTION_SHA: c63574a2e92b8f4692b9b1a956d940f99bc1babb
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Keep the flat credential for legacy detection. The registered
+          # OpenCode harness reads slot 9 from .mergecraft/config.yaml.
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          LLM_PROVIDER_9_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
 
       - name: mergeCraft review incomplete (non-fatal)
         if: env.HAS_AUTH == 'true' && steps.mergecraft.outcome != 'success'
