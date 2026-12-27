@@ -2,7 +2,38 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The default path uses rules and verified matching. The classifier and judge are opt-in. [API comparisons](docs/EVALUATION.md#distinct-model-api-comparison) cover both chat providers and a separate OpenAI Decisions trial. TypeSafe Jev remains untested live.
+## Resolve new tickets from the CLI
+
+**1. Set up once.** Use Node.js 22.x (22.13 or newer) and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+cp -n .env.example .env
+mkdir -p out
+```
+
+Set `OPENAI_API_KEY` in `.env`. The copy command preserves an existing file. With the [recommended settings](.env.example), rules run first and GPT-6 Luna handles unresolved tickets. Tier 2 and judging stay off. Luna receives ticket content and KB information and can incur API charges.
+
+**2. Save your tickets** as a UTF-8 JSON array in `out/tickets.json`. Use one object per ticket. Only `ticket_info` is required. A first line like `Ticket OPS-17` takes precedence over `id`.
+
+```json
+[
+  {
+    "id": "OPS-17",
+    "ticket_info": "Message:\nInternalServerError executing request"
+  }
+]
+```
+
+**3. Run inference** with the bundled KB and read the results.
+
+```sh
+npm run resolve -- out/tickets.json --tiers 1,3 --judge off --offline-kb --out out/new-results.json
+```
+
+Open `out/new-results.json` for the status, suggested article and resolution steps in input order. The example matches KB-025. Timing and model usage are in `out/new-results.json.metrics.json`. Change `--out` to keep previous batches. If the status is `needs_child_error`, retrieve the underlying child error before applying a fix.
+
+For a **fully offline** run without an API key, change `--tiers 1,3` to `--tiers 1`. Unresolved tickets return `deferred`. The `--offline-kb` flag alone selects the snapshot and still allows model calls.
 
 ## Reviewer quick start
 
@@ -10,7 +41,7 @@ Use Node.js 22.x (22.13 or newer in that series) and npm. The current review bra
 
 1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
 2. Install the locked dependencies with `npm ci`.
-3. Run `cp .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. An API key alone leaves the classifier off. The example uses the KB endpoint with a local fallback.
+3. Run `cp -n .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. An API key alone leaves the classifier off. The example uses the bundled KB. Set `KB_URL` to use an endpoint instead.
 4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. A failed row makes `resolve` exit 1 after writing both files. Deferrals and empty batches count as successful processing.
 
 **No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
@@ -27,22 +58,7 @@ npm run resolve -- data/tickets.json --tier2 off --judge off --matcher-model ope
 
 To enable the classifier, choose `--tier2 openai`, `--tier2 typesafe`, a plan containing tier 2 or an explicit `DECISION_PROVIDER`. To enable judging, use `--judge auto` or `--judge always`. A judge must use a different model. With Luna matching and only an OpenAI key, explicitly select a different judge with `--judge-model`. With Anthropic available, the judge for Luna or Sonnet defaults to Haiku 5.5. See [model selection](docs/specs/07-cli-and-config.md#tier-3-defaults).
 
-## Use your own tickets
-
-Save a UTF-8 JSON array as `my-tickets.json`. Each entry needs nonblank `ticket_info`. An optional `id` identifies the result unless the first line already contains a ticket header.
-
-```json
-[
-  {
-    "id": "OPS-17",
-    "ticket_info": "Message:\nInternalServerError executing request"
-  }
-]
-```
-
-Try `npm run resolve -- my-tickets.json --tiers 1 --offline-kb --out out/my-results.json` without a key. The example matches KB-025. With a configured provider, run `npm run resolve -- my-tickets.json --out out/my-results.json`. Use a separate output path for each batch you want to keep. A deferred ticket needs further investigation. For `needs_child_error`, inspect the failing child run before applying a fix.
-
-**Data handling.** Enabled models send ticket content and KB information to the configured providers and may incur charges. Use approved inputs. The `--offline-kb` flag selects the local KB snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
+[API comparisons](docs/EVALUATION.md#distinct-model-api-comparison) cover both chat providers and a separate OpenAI Decisions trial. TypeSafe Jev remains untested live.
 
 ## Check the current checkout
 
