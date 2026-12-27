@@ -2,6 +2,38 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
+## Quick start with Make
+
+With GNU Make, Node.js 22.x (22.13 or newer) and npm, run these commands from the repository root. You can also [use npm directly](#resolve-new-tickets-from-the-cli).
+
+```sh
+make setup
+make sample-offline
+```
+
+`make setup` runs `npm ci`, creates `out/` and copies `.env.example` only if `.env` is missing. The offline sample needs no key.
+
+**For new tickets**, set `OPENAI_API_KEY` in `.env`, save the [JSON input](#resolve-new-tickets-from-the-cli) as `out/tickets.json`, then run
+
+```sh
+make resolve
+```
+
+This runs the exact inference command below. Rules run first, then GPT-6 Luna handles unresolved tickets with the recommended settings. Tier 2 and judging are off. Both `make resolve` and `make sample` can send ticket and KB content to the configured provider and incur charges.
+
+| Command | What it does |
+|---|---|
+| `make` or `make help` | List shortcuts without running inference |
+| `make install` | Install locked dependencies only |
+| `make resolve` / `make offline` | Write `out/new-results.json` or rules-only `out/new-results-offline.json` |
+| `make sample` / `make sample-offline` | Run the bundled tickets into `out/sample-results.json` or `out/sample-results-offline.json` |
+| `make eval-offline` | Score rules on development and Set 2 |
+| `make test`, `make lint`, `make typecheck` | Run individual checks |
+| `make ci` | Run local CI and check documentation links |
+| `make kb` | Start the [local KB server](#test-a-new-kb-article-locally) |
+
+Each resolver command also writes a `.metrics.json` file next to the results. Repeating a command replaces its previous output.
+
 ## Resolve new tickets from the CLI
 
 **1. Set up once.** Use Node.js 22.x (22.13 or newer) and npm. Run these commands from the repository root.
@@ -14,7 +46,7 @@ mkdir -p out
 
 Set `OPENAI_API_KEY` in `.env`. The copy command preserves an existing file. With the [recommended settings](.env.example), rules run first and GPT-6 Luna handles unresolved tickets. Tier 2 and judging stay off. Luna receives ticket content and KB information and can incur API charges.
 
-**2. Save your tickets** as a UTF-8 JSON array in `out/tickets.json`. Use one object per ticket. Only `ticket_info` is required. A first line like `Ticket OPS-17` takes precedence over `id`.
+**2. Save your tickets** as a UTF-8 JSON array in `out/tickets.json`. Use one object per ticket. The CLI requires a single JSON array regardless of filename extension. It cannot read JSONL directly. Only `ticket_info` is required. A first line like `Ticket OPS-17` takes precedence over `id`.
 
 ```json
 [
