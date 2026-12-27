@@ -8,7 +8,7 @@ parallel_with: [0020, 0040, 0050]
 
 # Tier 2: decision-model classifier — wave plan
 
-**Status:** DONE · [PR #37](https://github.com/alexhawat/aybi-ticket-resolver/pull/37) into `test`.
+**Status:** DONE · [PR #37](https://github.com/alexhawat/aybitr2612/pull/37) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0030-classifier` · one worktree, one PR into `test`
