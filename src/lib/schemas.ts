@@ -518,6 +518,7 @@ export const RunOutputSchema = z.object({
       .refine((t) => t.every((v, i) => !i || t[i - 1]! < v)),
     judgePolicy: z.enum(['auto', 'always', 'off']),
     startedAt: z.iso.datetime(),
+    generationId: z.uuid().optional(),
     ticketsFile: z.string(),
     kbSource: z.enum(['endpoint', 'snapshot']),
     kbArticleCount: z.number().int().nonnegative(),
