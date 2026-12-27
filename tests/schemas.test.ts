@@ -15,6 +15,9 @@ import {
   TicketResultSchema,
   VerifyOutcomeSchema,
   makeMatcherOutputSchema,
+  checkTicketResult,
+  checkVerifyOutcome,
+  type VerifyOutcome,
 } from '../src/lib/schemas.js';
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
@@ -57,7 +60,13 @@ const matched = {
   evidence: 'cannot be formatted to date',
   flags,
   trail: {
-    rules: { kind: 'decided', articleId: 'KB-011', ruleId: 'R09', evidence: 'cannot be formatted to date' },
+    rules: {
+      kind: 'decided',
+      articleId: 'KB-011',
+      ruleId: 'R09',
+      hits: [{ ruleId: 'R09', articleId: 'KB-011', reasons: [] }],
+      evidence: 'cannot be formatted to date',
+    },
   },
 };
 
@@ -144,8 +153,14 @@ describe('ParsedTicket', () => {
 describe('RuleOutcome', () => {
   it('accepts each kind', () => {
     const outcomes = [
-      { kind: 'decided', articleId: 'KB-003', ruleId: 'R01', evidence: 'Sql error number: 40197' },
-      { kind: 'hint', hints: [{ ruleId: 'R01', articleId: 'KB-003', reason: 'article_changed' }] },
+      {
+        kind: 'decided',
+        articleId: 'KB-003',
+        ruleId: 'R01',
+        hits: [{ ruleId: 'R01', articleId: 'KB-003', reasons: [] }],
+        evidence: 'Sql error number: 40197',
+      },
+      { kind: 'hint', hits: [{ ruleId: 'R01', articleId: 'KB-003', reasons: ['article_changed'] }] },
       { kind: 'none' },
     ];
     for (const outcome of outcomes) expect(RuleOutcomeSchema.safeParse(outcome).success).toBe(true);
@@ -158,7 +173,7 @@ describe('RuleOutcome', () => {
   });
 
   it('rejects a hint outcome with no hints', () => {
-    expect(RuleOutcomeSchema.safeParse({ kind: 'hint', hints: [] }).success).toBe(false);
+    expect(RuleOutcomeSchema.safeParse({ kind: 'hint', hits: [] }).success).toBe(false);
   });
 });
 
@@ -261,13 +276,13 @@ describe('MatcherOutput', () => {
 });
 
 describe('VerifyOutcome', () => {
-  it('routes to render only when there are no reasons', () => {
-    expect(VerifyOutcomeSchema.safeParse({ route: 'render', reasons: [], candidates: [] }).success).toBe(
-      true,
-    );
-    expect(VerifyOutcomeSchema.safeParse({ route: 'judge', reasons: ['none'], candidates: [] }).success).toBe(
-      true,
-    );
+  it('permits an empty render for none and requires survivors for judging', () => {
+    expect(
+      VerifyOutcomeSchema.safeParse({ route: 'render', reasons: ['none'], candidates: [] }).success,
+    ).toBe(true);
+    expect(
+      VerifyOutcomeSchema.safeParse({ route: 'judge', reasons: ['none'], candidates: [candidate] }).success,
+    ).toBe(true);
     expect(
       VerifyOutcomeSchema.safeParse({ route: 'render', reasons: ['low_confidence'], candidates: [] }).success,
     ).toBe(false);
@@ -280,8 +295,8 @@ describe('VerifyOutcome', () => {
 describe('JudgeOutcome', () => {
   it('accepts verdicts with an accepted article', () => {
     const outcome = {
-      verdicts: [{ articleId: 'KB-015', explains: false, reason: 'Runtime is down, not the network.' }],
-      accepted: null,
+      verdicts: [{ articleId: 'KB-015', outcome: 'accepted', reason: 'Network issue.' }],
+      accepted: 'KB-015',
       unavailable: false,
     };
     expect(JudgeOutcomeSchema.safeParse(outcome).success).toBe(true);
@@ -300,7 +315,7 @@ describe('TicketResult', () => {
   });
 
   it('requires an action for needs_child_error', () => {
-    const result = { ...matched, status: 'needs_child_error', articleId: 'KB-009' };
+    const result = { ...matched, status: 'needs_child_error' };
     expect(TicketResultSchema.safeParse(result).success).toBe(false);
     expect(TicketResultSchema.safeParse({ ...result, action: 'Open the child run.' }).success).toBe(true);
   });
@@ -313,7 +328,21 @@ describe('TicketResult', () => {
       decidedBy: 'matcher+judge',
       action: 'Escalate to an engineer.',
       flags,
-      trail: {},
+      trail: {
+        matcher: { ...matcher, answer: 'none', candidates: [{ ...candidate, articleId: 'KB-015' }] },
+        verify: { ...verify, reasons: ['none'], candidates: [{ ...candidate, articleId: 'KB-015' }] },
+        judge: {
+          accepted: null,
+          unavailable: false,
+          verdicts: [
+            {
+              ...rejected,
+              articleId: 'KB-015',
+              reason: 'The runtime itself is down, not the network path to the source.',
+            },
+          ],
+        },
+      },
       nearest: {
         articleId: 'KB-015',
         articleTitle: 'Cannot reach the on-premises source database',
@@ -331,7 +360,11 @@ describe('TicketResult', () => {
       decidedBy: 'matcher+judge',
       action: 'Escalate to an engineer.',
       flags,
-      trail: {},
+      trail: {
+        matcher: { ...matcher, answer: 'none' },
+        verify: { ...verify, reasons: ['none'] },
+        judge: { accepted: null, unavailable: false, verdicts: [rejected] },
+      },
     };
     expect(TicketResultSchema.safeParse(result).success).toBe(true);
   });
@@ -340,7 +373,7 @@ describe('TicketResult', () => {
     const result = {
       ticketId: 'INC-3',
       status: 'failed',
-      summary: '',
+      summary: 'Invalid input.',
       action: 'Fix the input.',
       flags,
       trail: {},
@@ -358,6 +391,8 @@ describe('RunOutput', () => {
   it('accepts a complete results file', () => {
     const output = {
       run: {
+        tiers: [1, 2],
+        judgePolicy: 'off',
         startedAt: '2026-12-25T10:00:00Z',
         ticketsFile: 'data/tickets.json',
         kbSource: 'endpoint',
@@ -366,7 +401,8 @@ describe('RunOutput', () => {
       },
       summary: {
         total: 1,
-        byStatus: { matched: 1, needs_child_error: 0, no_match: 0, failed: 0 },
+        duplicateIds: [],
+        byStatus: { deferred: 0, matched: 1, needs_child_error: 0, no_match: 0, failed: 0 },
         byDecider: { rule: 1, classifier: 0, matcher: 0, 'matcher+judge': 0 },
         lowConfidence: 0,
         modelCalls: 0,
@@ -398,7 +434,7 @@ const hint = { ...classifier, kind: 'hint', reason: 'veto' };
 const decided = { ...classifier, kind: 'decided', articleId: hit.articleId };
 const candidate = { articleId: hit.articleId, evidence, reasoning: 'No detail' };
 const matcher = { candidates: [candidate], answer: hit.articleId, summary: 'Wrapper', confidence: 1 };
-const verify = { candidates: [candidate], route: 'judge', reasons: [] };
+const verify: VerifyOutcome = { candidates: [candidate], route: 'judge', reasons: [] };
 const accepted = { articleId: hit.articleId, outcome: 'accepted', reason: 'Wrapper' };
 const rejected = { ...accepted, outcome: 'rejected' };
 const unavailable = { articleId: 'KB-010', outcome: 'unavailable', reason: 'Timeout' };
@@ -419,7 +455,7 @@ describe('contract invariants', () => {
     }
   });
 
-  it.fails('rejects whitespace-only inputs and inconsistent parsed flags [green after W2]', () => {
+  it('rejects whitespace-only inputs and inconsistent parsed flags', () => {
     expect(RawTicketSchema.safeParse({ ticket_info: ' ' }).success).toBe(false);
     expect(RawTicketSchema.safeParse({ ticket_info: 'x', id: ' ' }).success).toBe(false);
     expect(ParsedTicketSchema.safeParse({ ...parsedTicket, durationSeconds: 1.2 }).success).toBe(false);
@@ -429,7 +465,7 @@ describe('contract invariants', () => {
     ).toBe(false);
   });
 
-  it.fails('requires the first eligible hit and ordered reasons [green after W2]', () => {
+  it('requires the first eligible hit and ordered reasons', () => {
     expect(RuleOutcomeSchema.safeParse({ ...rules, ruleId: 'R15' }).success).toBe(false);
     expect(RuleOutcomeSchema.safeParse({ ...rules, articleId: 'KB-011' }).success).toBe(false);
     expect(RuleOutcomeSchema.safeParse({ ...rules, hits: [hit, hit] }).success).toBe(false);
@@ -456,7 +492,7 @@ describe('contract invariants', () => {
     }
   });
 
-  it.fails('rejects invalid classifier rankings and votes [green after W2]', () => {
+  it('rejects invalid classifier rankings and votes', () => {
     for (const patch of [
       { articleId: 'KB-010' },
       { top: [] },
@@ -468,21 +504,21 @@ describe('contract invariants', () => {
     }
   });
 
-  it.fails('checks verification routes against survivors and policy [green after W2]', async () => {
+  it('checks verification routes against survivors and policy', () => {
     for (const route of ['retry', 'failed']) {
       const row = { route, reasons: ['evidence_rejected', 'no_verified_candidates'], candidates: [] };
       expect(VerifyOutcomeSchema.parse(row)).toEqual(row);
       expect(VerifyOutcomeSchema.safeParse({ ...row, reasons: undefined }).success).toBe(false);
     }
-    const check = Reflect.get(await import('../src/lib/schemas.js'), 'checkVerifyOutcome');
-    const render = { ...verify, route: 'render', reasons: ['low_confidence'] };
-    expect(() => check(render, matcher, 'off', false)).not.toThrow();
-    expect(() => check(render, matcher, 'auto', false)).toThrow();
-    expect(() => check(verify, matcher, 'always', false)).not.toThrow();
-    expect(() => check({ ...render, candidates: [] }, matcher, 'off', false)).toThrow();
+
+    const render: VerifyOutcome = { ...verify, route: 'render', reasons: ['low_confidence'] };
+    expect(() => checkVerifyOutcome(render, matcher, 'off', false)).not.toThrow();
+    expect(() => checkVerifyOutcome(render, matcher, 'auto', false)).toThrow();
+    expect(() => checkVerifyOutcome(verify, matcher, 'always', false)).not.toThrow();
+    expect(() => checkVerifyOutcome({ ...render, candidates: [] }, matcher, 'off', false)).toThrow();
   });
 
-  it.fails('validates verdict order, acceptance and unavailable flags [green after W2]', () => {
+  it('validates verdict order, acceptance and unavailable flags', () => {
     const row = { verdicts: [unavailable, accepted], accepted: hit.articleId, unavailable: true };
     for (const valid of [
       row,
@@ -504,7 +540,7 @@ describe('contract invariants', () => {
     }
   });
 
-  it.fails('allows deferrals without a fix, nearest or credit [green after W2]', () => {
+  it('allows deferrals without a fix, nearest or credit', () => {
     expect(TicketResultSchema.parse(deferred)).toEqual(deferred);
     expect(TicketResultSchema.safeParse({ ...deferred, trail: { rules: { kind: 'none' } } }).success).toBe(
       true,
@@ -520,7 +556,7 @@ describe('contract invariants', () => {
     }
   });
 
-  it.fails('validates KB-009 wrapper provenance [green after W2]', async () => {
+  it('validates KB-009 wrapper provenance', () => {
     const articles = ArticlesSchema.parse(readJson('data/kb-articles.json'));
     const article = articles.find((a) => a.id === hit.articleId)!;
     const ticket = {
@@ -540,8 +576,8 @@ describe('contract invariants', () => {
       evidence,
       trail: { rules },
     };
-    const check = Reflect.get(await import('../src/lib/schemas.js'), 'checkTicketResult');
-    expect(() => check(TicketResultSchema.parse(row), ticket, articles)).not.toThrow();
+
+    expect(() => checkTicketResult(TicketResultSchema.parse(row), ticket, articles)).not.toThrow();
     for (const patch of [
       { articleId: 'KB-010' },
       { articleTitle: 'Wrong' },
@@ -549,11 +585,13 @@ describe('contract invariants', () => {
       { evidence: 'invented' },
       { trail: { rules: { kind: 'none' } } },
     ]) {
-      expect(() => check(TicketResultSchema.parse({ ...row, ...patch }), ticket, articles)).toThrow();
+      expect(() =>
+        checkTicketResult(TicketResultSchema.parse({ ...row, ...patch }), ticket, articles),
+      ).toThrow();
     }
   });
 
-  it.fails('retains the trail on late failure and forbids fixes on abstentions [green after W2]', () => {
+  it('retains the trail on late failure and forbids fixes on abstentions', () => {
     const trail = {
       matcher,
       verify,
@@ -580,5 +618,118 @@ describe('contract invariants', () => {
     expect(TicketResultSchema.parse(abstained)).toEqual(abstained);
     for (const patch of [{ action: undefined }, { articleId: hit.articleId }, { resolutionSteps: ['bad'] }])
       expect(TicketResultSchema.safeParse({ ...abstained, ...patch }).success).toBe(false);
+  });
+});
+
+describe('boundary checks', () => {
+  const articles = ArticlesSchema.parse(readJson('data/kb-articles.json'));
+  const article = articles.find((a) => a.id === hit.articleId)!;
+  const ticket = { ...parsedTicket, rawText: evidence };
+  const selection = {
+    ...base,
+    status: 'matched',
+    articleId: article.id,
+    articleTitle: article.title,
+    resolutionSteps: article.resolution_steps,
+  };
+  const direct = {
+    ...selection,
+    ...candidate,
+    decidedBy: 'matcher',
+    trail: { matcher, verify: { ...verify, route: 'render' } },
+  };
+  const judged = {
+    ...direct,
+    decidedBy: 'matcher+judge',
+    trail: { matcher, verify, judge: { verdicts: [accepted], accepted: hit.articleId, unavailable: false } },
+  };
+  const classified = { ...selection, decidedBy: 'classifier', trail: { classifier: decided } };
+  const check = (row: unknown) => checkTicketResult(TicketResultSchema.parse(row), ticket, articles);
+  it('requires local dates with calendar and clock validity', () => {
+    for (const start of ['2025-02-29 10:00:00', '2024-02-29 24:00:00', 'garbage'])
+      expect(ParsedTicketSchema.safeParse({ ...ticket, start }).success).toBe(false);
+    expect(ParsedTicketSchema.safeParse({ ...ticket, start: '2024-02-29 23:59:59' }).success).toBe(true);
+  });
+  it('requires distinct ranked classifier options with a unique maximum', () => {
+    const options = [
+      { articleId: 'KB-009', probability: 0.6 },
+      { articleId: 'none', probability: 0.2 },
+      { articleId: 'KB-003', probability: 0.2 },
+    ];
+    expect(ClassifierOutcomeSchema.safeParse({ ...hint, top: options }).success).toBe(true);
+    expect(ClassifierOutcomeSchema.safeParse({ ...hint, top: options.slice(1) }).success).toBe(false);
+    expect(ClassifierOutcomeSchema.safeParse({ ...hint, top: [...options].reverse() }).success).toBe(false);
+  });
+  it('permits only verified and correctly credited choices', () => {
+    for (const row of [classified, direct, judged, deferred]) expect(() => check(row)).not.toThrow();
+    for (const row of [
+      { ...direct, ticketId: 'wrong' },
+      { ...direct, reasoning: 'bad' },
+      { ...direct, trail: { matcher, verify } },
+      {
+        ...direct,
+        trail: { matcher, verify: { ...verify, route: 'render', candidates: [], reasons: ['none'] } },
+      },
+      {
+        ...judged,
+        trail: {
+          matcher,
+          verify,
+          judge: {
+            ...judged.trail.judge,
+            verdicts: [{ ...accepted, articleId: 'KB-001' }],
+            accepted: 'KB-001',
+          },
+        },
+      },
+      { ...judged, trail: { matcher, verify: direct.trail.verify, judge: judged.trail.judge } },
+      { ...classified, trail: { classifier: decided, matcher } },
+      { ...classified, trail: { rules, classifier: decided } },
+      { ...classified, articleId: 'KB-001' },
+      { ...classified, evidence },
+      { ...classified, status: 'needs_child_error' },
+      { ...deferred, trail: { classifier: { ...hint, top: [{ articleId: 'KB-999', probability: null }] } } },
+    ])
+      expect(() => check(row)).toThrow();
+    expect(() => checkTicketResult(TicketResultSchema.parse(direct), parsedTicket, articles)).toThrow();
+  });
+  it('requires nearest to agree with the rejection and KB', () => {
+    const nearest = { articleId: article.id, articleTitle: article.title, rejectedBecause: rejected.reason };
+    const row = {
+      ...base,
+      status: 'no_match',
+      decidedBy: 'matcher+judge',
+      nearest,
+      trail: { matcher, verify, judge: { verdicts: [rejected], accepted: null, unavailable: false } },
+    };
+    expect(() => check(row)).not.toThrow();
+    expect(() => check({ ...row, nearest: { ...nearest, articleTitle: 'bad' } })).toThrow();
+    expect(() => check({ ...row, nearest: { ...nearest, rejectedBecause: 'other' } })).toThrow();
+    expect(() => check({ ...row, trail: judged.trail })).toThrow();
+  });
+  it('validates repair eligibility, dropped winners and empty proposals', () => {
+    const exhausted = VerifyOutcomeSchema.parse({
+      route: 'retry',
+      reasons: ['no_verified_candidates', 'evidence_rejected'],
+      candidates: [],
+    });
+    expect(() => checkVerifyOutcome(exhausted, matcher, 'auto', true)).not.toThrow();
+    expect(() => checkVerifyOutcome({ ...exhausted, route: 'failed' }, matcher, 'off', false)).not.toThrow();
+    expect(() => checkVerifyOutcome(exhausted, matcher, 'always', false)).toThrow();
+    const second = { ...candidate, articleId: 'KB-010' };
+    const dropped = VerifyOutcomeSchema.parse({
+      route: 'failed',
+      reasons: ['evidence_rejected'],
+      candidates: [second],
+    });
+    const proposed = { ...matcher, candidates: [candidate, second] };
+    expect(() => checkVerifyOutcome(dropped, proposed, 'off', false)).not.toThrow();
+    expect(() => checkVerifyOutcome({ ...dropped, route: 'render' }, proposed, 'off', false)).toThrow();
+    expect(() => checkVerifyOutcome(dropped, matcher, 'off', false)).toThrow();
+    expect(() => checkVerifyOutcome({ ...verify, route: 'render' }, matcher, 'auto', false)).not.toThrow();
+    const empty = VerifyOutcomeSchema.parse({ route: 'render', reasons: ['none'], candidates: [] });
+    expect(() =>
+      checkVerifyOutcome(empty, { ...matcher, answer: 'none', candidates: [] }, 'always', false),
+    ).not.toThrow();
   });
 });
