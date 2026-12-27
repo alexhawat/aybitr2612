@@ -195,7 +195,7 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 
 All five pinned chat models passed separate matcher and judge smoke checks. The [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison) uses seven configurations with and without Tier 1. Whenever judging is enabled, explicitly select a different model from the matcher. Apply this selection rule to the final configuration too. [PR #57](https://github.com/alexhawat/aybitr2612/pull/57) enforces distinct IDs and disables judging by default. No configuration is frozen.
 
-The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. [PR #56](https://github.com/alexhawat/aybitr2612/pull/56) and VARIANT_PR subsequently raised [offline Tier 1 coverage](../docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) to 63/84. Recheck the final configuration before freezing. Do not rank incomplete model confirmations or use the holdout for tuning.
+The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. [PR #56](https://github.com/alexhawat/aybitr2612/pull/56) and [PR #60](https://github.com/alexhawat/aybitr2612/pull/60) subsequently raised [offline Tier 1 coverage](../docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) to 63/84. Recheck the final configuration before freezing. Do not rank incomplete model confirmations or use the holdout for tuning.
 
 ## Wave W6 — Freeze and holdout
 

@@ -26,7 +26,7 @@ parallel_with: [0030, 0040, 0050]
 
 A Fetch ancestor can include a failing target logging step. R18 now requires an explicit source marker or a [source-specific final operation](../docs/specs/03-rules.md#rule-table). Sink and category vetoes still apply. The regression tests cover INC-88374, INC-52132 and INC-94959 and reject the synthetic `Fetch source table` → `Log Pipeline Start` counterexample.
 
-### Reviewed Set 2 follow-up in VARIANT_PR
+### Reviewed Set 2 follow-up in [PR #60](https://github.com/alexhawat/aybitr2612/pull/60)
 
 R02, R08, R11, R13, R14, R20, R21 and R23 now recognize the [documented variants](../docs/specs/03-rules.md#rule-table). The [offline resolver regression](../tests/rules-reviewed.test.ts) checks all 84 reviewed inputs against the snapshot with no model calls. All 29 development decisions and 34 Set 2 decisions match the reviewed status and article. The 12 unknowns and nine cases for KB-013, KB-026 or KB-027 defer. Both sets informed the rules.
 
