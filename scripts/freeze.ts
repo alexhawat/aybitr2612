@@ -4,6 +4,7 @@ import { link, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { z } from 'zod';
+import { HOLDOUT_NEGATIVES } from '../tests/fixtures/holdout-negatives.js';
 import { promptVersions } from '../src/prompts/versions.js';
 import { parseEvalArgs } from '../src/lib/config.js';
 import { ArticlesSchema, RawTicketSchema } from '../src/lib/schemas.js';
@@ -29,9 +30,9 @@ function shingles(text: string) {
     .filter((line, i) => {
       const value = line.trim();
       return (
-        !(i === 0 && /^Ticket\s+\S+$/.test(value)) &&
+        !(i === 0 && /^Ticket\s+\S+$/i.test(value)) &&
         !/^https?:\/\//i.test(value) &&
-        !['Message:', 'Description:'].includes(value)
+        !/^(message|description):$/i.test(value)
       );
     })
     .join(' ');
@@ -69,6 +70,19 @@ async function publish(root: string, entry: z.infer<typeof record>, initial: boo
   }
 }
 
+async function overlapCounts(root: string, fresh: ReturnType<typeof rows>) {
+  const prior = [
+    ...rows(await readFile(join(root, 'data/tickets.json'))),
+    ...rows(await readFile(join(root, 'data/tickets-set2.json'))),
+    // Public regression cases from PR #61 are permanently ineligible, even after relabeling.
+    ...HOLDOUT_NEGATIVES.map(({ id, raw }) => ({ id, text: shingles(raw) })),
+  ];
+  const priorIds = new Set(prior.map((row) => row.id));
+  const idOverlap = fresh.filter((t) => priorIds.has(t.id)).length;
+  const textOverlap = fresh.filter((t) => prior.some((p) => similar(t.text, p.text))).length;
+  return { idOverlap, textOverlap };
+}
+
 /** Counts refer to holdout rows, irrespective of how many earlier examples they resemble. */
 export async function freezeData(root: string) {
   const { tickets, labels, kb, hashes } = await readInputs(root);
@@ -79,13 +93,7 @@ export async function freezeData(root: string) {
     JSON.parse(labels.toString('utf8')),
     new Set(articles.map((a) => a.id)),
   );
-  const prior = [
-    ...rows(await readFile(join(root, 'data/tickets.json'))),
-    ...rows(await readFile(join(root, 'data/tickets-set2.json'))),
-  ];
-  const priorIds = new Set(prior.map((row) => row.id));
-  const idOverlap = fresh.filter((t) => priorIds.has(t.id)).length;
-  const textOverlap = fresh.filter((t) => prior.some((p) => similar(t.text, p.text))).length;
+  const { idOverlap, textOverlap } = await overlapCounts(root, fresh);
   if (!idOverlap && !textOverlap) await publish(root, { hashes }, true);
   return { tickets: fresh.length, idOverlap, textOverlap };
 }

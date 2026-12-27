@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseEvalArgs, ConfigError } from '../src/lib/config.js';
 import { assertFrozenConfig } from '../src/lib/eval/freeze.js';
 import { freezeData, freezeConfig, verifyFreeze } from '../scripts/freeze.js';
+import { HOLDOUT_NEGATIVES } from './fixtures/holdout-negatives.js';
 const manifest = 'eval/FREEZE.json';
 const tickets = 'data/tickets-heldout.json';
 const labels = 'eval/golden-heldout.json';
@@ -185,6 +186,33 @@ describe('synthetic freeze', () => {
     await put('data/tickets.json', [row('fresh', 'unrelated')]);
     await put('data/tickets-set2.json', [row('another', fresh.toUpperCase() + ' today!')]);
     expect(await freezeData(root)).toEqual({ tickets: 1, idOverlap: 1, textOverlap: 1 });
+    expect(existsSync(join(root, manifest))).toBe(false);
+  });
+  it('blocks every retired ID even with unrelated text and valid review metadata', async () => {
+    await put(
+      tickets,
+      HOLDOUT_NEGATIVES.map(({ id }) => row(id, fresh)),
+    );
+    await put(
+      labels,
+      HOLDOUT_NEGATIVES.map(({ id }) => ({ ...label, ticket_id: id })),
+    );
+    expect(await freezeData(root)).toEqual({ tickets: 10, idOverlap: 10, textOverlap: 0 });
+    expect(existsSync(join(root, manifest))).toBe(false);
+  });
+  it('blocks retired text reused under new IDs without exposing any cases', async () => {
+    const ids = HOLDOUT_NEGATIVES.map((_, i) => 'new-' + i);
+    await put(
+      tickets,
+      HOLDOUT_NEGATIVES.map(({ raw }, i) => ({
+        ticket_info: raw.toUpperCase().replace(/^TICKET .+/, 'Ticket ' + ids[i]),
+      })),
+    );
+    await put(
+      labels,
+      ids.map((ticket_id) => ({ ...label, ticket_id })),
+    );
+    expect(await freezeData(root)).toEqual({ tickets: 10, idOverlap: 0, textOverlap: 10 });
     expect(existsSync(join(root, manifest))).toBe(false);
   });
   it('rejects unmatched and unreviewed labels', async () => {

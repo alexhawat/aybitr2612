@@ -78,7 +78,7 @@ The approved D8 revision and prompt extraction cover `scripts/freeze.ts`, `src/l
 | # | Topic | Decision |
 |---|-------|----------|
 | D1 | Review ingest | `scripts/review-to-labels.ts` converts a raw review file (the format of `hitl/aybi-ground-truth-review.raw.jsonl`) into a label file with `reviewed_by` and `reviewed_at`, keeps the proposal fields when a label changed, and fails on a missing or duplicate ID. The first golden set is reproduced byte for byte as its test. |
-| D2 | Holdout authorship | The holdout is written by an agent or person who has not seen `docs/specs/03-rules.md`, `src/` or the challenge set, and its labels are reviewed by a person. This session does not read it. Overlap with dev and challenge tickets is checked by ID and by near-duplicate text. |
+| D2 | Holdout authorship | The holdout is written by an agent or person who has not seen `docs/specs/03-rules.md`, `src/` or the challenge set, and its labels are reviewed by a person. This session does not read it. Check IDs and near-duplicate text against dev, challenge and all ten retired fixtures. |
 | D3 | Freeze by hash | `eval/FREEZE.json` records SHA-256 hashes of the holdout tickets, labels and KB snapshot, plus prompt fingerprints, authentication modes, concurrency, frozen tiers, models, judge policy and thresholds. `tests/freeze.test.ts` fails if a frozen file changes. |
 | D4 | Live qualification | Run `npm run smoke:models` for the available providers. Pin only model IDs that return a confirmed model ID and valid structured output. An unconfirmed ID is excluded from rankings and recorded. |
 | D5 | Order of experiments | Dev baseline with defaults; `--compare tiers`; `--compare judge`; `--compare models` if two or more models are available; `--compare providers` only with both decision keys; then `--tune`. Each report is kept. |
@@ -158,6 +158,8 @@ At initial verification on 2026-12-27, baseline CI passed and both review gates 
 ## Wave W3 — Holdout
 
 **Owner:** operator (gate `holdout-author`) · `wave-plan-executor` (freeze only)
+
+[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. The original review remains useful. After its export arrives, keep the 54 independent answers and present only ten fresh cases for [separate review](../docs/EVALUATION.md#review-and-freeze-procedure). W3 remains open until both exports are validated and the independent set is frozen.
 
 - [ ] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
 - [ ] **W3.2** Run the overlap check by script and record only its counts.
