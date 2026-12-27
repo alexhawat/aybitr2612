@@ -12,7 +12,7 @@ function parse(ticket_info: string) {
   return parseTicket({ ticket_info }, 7);
 }
 
-it.fails('parses all 84 IDs with untouched raw text [green after W3]', () => {
+it('parses all 84 IDs with untouched raw text', () => {
   const rows = [...samples, ...challenge];
   expect(rows).toHaveLength(84);
   for (const [index, row] of rows.entries()) {
@@ -22,14 +22,14 @@ it.fails('parses all 84 IDs with untouched raw text [green after W3]', () => {
     expect('Ticket ' + parsed.id).toBe(row.ticket_info.split('\n')[0]);
   }
 });
-it.fails('separates the description from the SQL message [green after W3]', () => {
+it('separates the description from the SQL message', () => {
   const result = sample('41544');
   expect(result.description).toMatch(/^PROD and TEST full load is failing/);
   expect(result.innermostError).toContain('Error Message: Could not find stored procedure');
   expect(result.innermostError).not.toContain('Description:');
   expect(result.flags.hasDescription).toBe(true);
 });
-it.fails('keeps description-only tickets with a bare category [green after W3]', () => {
+it('keeps description-only tickets with a bare category', () => {
   expect(sample('61993')).toMatchObject({
     title: 'PROD - Yard volume wrong data',
     jobName: null,
@@ -44,7 +44,7 @@ it.fails('keeps description-only tickets with a bare category [green after W3]',
     flags: { hasDescription: true, defaultCategory: false },
   });
 });
-it.fails('distinguishes informative, default and missing categories [green after W3]', () => {
+it('distinguishes informative, default and missing categories', () => {
   expect(sample('84115')).toMatchObject({
     category: 'Integration runtime > Unavailable (rule: ir_offline)',
     categoryArea: 'Integration runtime',
@@ -65,7 +65,7 @@ it.fails('distinguishes informative, default and missing categories [green after
   expect(parse('Category: Other')).toMatchObject({ flags: { defaultCategory: true } });
   expect(parse('Category: A > B (rule: default)')).toMatchObject({ flags: { defaultCategory: true } });
 });
-it.fails('validates local calendar values and duration without deriving times [green after W3]', () => {
+it('validates local calendar values and duration without deriving times', () => {
   expect(parse('Start: 2026-02-29 12:01:00\nEnd: 2026-02-28 24:00:00\nDuration: -3')).toMatchObject({
     start: null,
     end: null,
@@ -79,7 +79,7 @@ it.fails('validates local calendar values and duration without deriving times [g
   for (const value of ['2.5', '2e4', '9007199254740992', ''])
     expect(parse('Duration: ' + value).durationSeconds).toBeNull();
 });
-it.fails('reads only first header occurrences, before the first block [green after W3]', () => {
+it('reads only first header occurrences, before the first block', () => {
   const description = 'Job name: New\nMessage:\nEnvironment: test';
   expect(parse('\n Title \n Job name:  \nJob name: ignored\n Description: \n' + description)).toMatchObject({
     title: 'Title',
@@ -100,7 +100,7 @@ it.fails('reads only first header occurrences, before the first block [green aft
     innermostError: 'error \nMessage:\nnext',
   });
 });
-it.fails('normalizes CR and CRLF only on the working copy [green after W3]', () => {
+it('normalizes CR and CRLF only on the working copy', () => {
   const original = sample('41544');
   for (const eol of ['\r', '\r\n']) {
     const rawText = original.rawText.replaceAll('\n', eol);
