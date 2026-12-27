@@ -28,47 +28,41 @@ const result = renderResult({ ...base, trail: { rules } });
 const input = { row, kb, config, result };
 const candidate = { articleId, evidence: quote, reasoning: 'Example' };
 const output = { answer: articleId, candidates: [candidate], confidence: 0.1, summary: 'Failure' };
-it.fails(
-  'independently audits rules without hints, judge, fixes or changed results [green after W4]',
-  async () => {
-    const original = structuredClone(result);
-    const match = vi.fn<Tier3Deps['match']>().mockResolvedValue({ output });
-    const judge = vi.fn();
-    const audit = await auditDecision(input, { match, judge });
-    expect(audit).toEqual({ decidedBy: 'rule', articleId, matcherAnswer: articleId, agrees: true });
-    const request = match.mock.calls[0]![0];
-    expect(request).not.toHaveProperty('advice');
-    expect(request.articles.map((a) => a.id)).toEqual(kb.articles.map((a) => a.id));
-    expect(JSON.stringify(request)).not.toContain('resolution_steps');
-    expect(judge).not.toHaveBeenCalled();
-    expect(result).toEqual(original);
-  },
-);
-it.fails(
-  'counts repaired classifier disagreements without changing primary credit [green after W4]',
-  async () => {
-    const classifier = {
-      kind: 'decided' as const,
-      provider: 'openai' as const,
-      modelId: 'example',
-      articleId,
-      top: [{ articleId, probability: 1 }],
-    };
-    const primary = renderResult({ ...base, trail: { classifier } });
-    const match = vi
-      .fn()
-      .mockResolvedValueOnce({ output: { ...output, answer: 'UNKNOWN' } })
-      .mockResolvedValueOnce({ output: { ...output, answer: 'none', candidates: [] } });
-    expect(await auditDecision({ ...input, result: primary }, { match })).toEqual({
-      decidedBy: 'classifier',
-      articleId,
-      matcherAnswer: 'none',
-      agrees: false,
-    });
-    expect(match).toHaveBeenCalledTimes(2);
-  },
-);
-it.fails('isolates missing credentials, failed evidence and provider errors [green after W4]', async () => {
+it('independently audits rules without hints, judge, fixes or changed results', async () => {
+  const original = structuredClone(result);
+  const match = vi.fn<Tier3Deps['match']>().mockResolvedValue({ output });
+  const judge = vi.fn();
+  const audit = await auditDecision(input, { match, judge });
+  expect(audit).toEqual({ decidedBy: 'rule', articleId, matcherAnswer: articleId, agrees: true });
+  const request = match.mock.calls[0]![0];
+  expect(request).not.toHaveProperty('advice');
+  expect(request.articles.map((a) => a.id)).toEqual(kb.articles.map((a) => a.id));
+  expect(JSON.stringify(request)).not.toContain('resolution_steps');
+  expect(judge).not.toHaveBeenCalled();
+  expect(result).toEqual(original);
+});
+it('counts repaired classifier disagreements without changing primary credit', async () => {
+  const classifier = {
+    kind: 'decided' as const,
+    provider: 'openai' as const,
+    modelId: 'example',
+    articleId,
+    top: [{ articleId, probability: 1 }],
+  };
+  const primary = renderResult({ ...base, trail: { classifier } });
+  const match = vi
+    .fn()
+    .mockResolvedValueOnce({ output: { ...output, answer: 'UNKNOWN' } })
+    .mockResolvedValueOnce({ output: { ...output, answer: 'none', candidates: [] } });
+  expect(await auditDecision({ ...input, result: primary }, { match })).toEqual({
+    decidedBy: 'classifier',
+    articleId,
+    matcherAnswer: 'none',
+    agrees: false,
+  });
+  expect(match).toHaveBeenCalledTimes(2);
+});
+it('isolates missing credentials, failed evidence and provider errors', async () => {
   const match = vi
     .fn()
     .mockRejectedValueOnce(new Error('planted-secret'))
@@ -85,7 +79,7 @@ it.fails('isolates missing credentials, failed evidence and provider errors [gre
   expect(input).toEqual(before);
   expect(match).toHaveBeenCalledTimes(3);
 });
-it.fails('skips disabled audits, failed rows and matcher decisions [green after W4]', async () => {
+it('skips disabled audits, failed rows and matcher decisions', async () => {
   const match = vi.fn();
   const verified = { route: 'render' as const, reasons: [], candidates: [candidate] };
   const direct = renderResult({
@@ -100,4 +94,24 @@ it.fails('skips disabled audits, failed rows and matcher decisions [green after 
     expect(await auditDecision(current, { match })).toBeUndefined();
   }
   expect(match).not.toHaveBeenCalled();
+});
+
+it('accounts for audit repair calls after the primary batch without adding primary stages', async () => {
+  const { resolveTickets } = await import('../src/mastra/workflows/resolve-tickets.js');
+  const match = vi
+    .fn()
+    .mockResolvedValueOnce({ output: { ...output, answer: 'UNKNOWN' } })
+    .mockResolvedValueOnce({ output });
+  const { output: batch, metrics } = await resolveTickets(config.ticketsFile, config, {
+    loadTickets: async () => [row],
+    loadArticles: async () => kb,
+    rules: () => rules,
+    match,
+  });
+  expect(batch.results).toEqual([result]);
+  expect(batch.summary.modelCalls).toBe(0);
+  expect(metrics.rows[0]?.stageMs).not.toHaveProperty('matcher');
+  expect(metrics.rows[0]?.audit).toMatchObject({ agrees: true });
+  expect(metrics.totals.audit.calls).toBe(2);
+  expect(metrics.totals.primary.calls).toBe(0);
 });
