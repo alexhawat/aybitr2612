@@ -79,3 +79,60 @@ it('rejects invalid role responses without coercion', () => {
     false,
   );
 });
+
+it.each(['matcher', 'judge'] as const)(
+  'forwards attempt cancellation and rejects substitutions for %s',
+  async (role) => {
+    const { Agent } = await import('@mastra/core/agent');
+    const { tier3Deps } = await import('../src/mastra/workflows/resolve-ticket.js');
+    const { parseResolveArgs } = await import('../src/lib/config.js');
+    const { parseTicket } = await import('../src/lib/parse.js');
+    vi.stubEnv('OPENAI_AUTH', 'api');
+    const config = parseResolveArgs(['tickets.json', '--tiers', '3'], { OPENAI_API_KEY: 'mock' });
+    const deps = tier3Deps(
+      config,
+      {},
+      { position: 1, ticketId: 'T', primaryMs: 0, stageMs: {}, calls: [] },
+      'primary',
+    );
+    const ticket = parseTicket({ ticket_info: 'worker disk is full' }, 1);
+    const article = {
+      id: 'TEST-1',
+      title: 'Disk',
+      category: 'Storage',
+      symptoms: 'No space',
+      root_cause: 'Full disk',
+    };
+    const controller = new AbortController();
+    const call = () =>
+      role === 'matcher'
+        ? deps.match({ ticket, articles: [article] }, controller.signal)
+        : deps.judge!(
+            { ticket, symptoms: article.symptoms, root_cause: article.root_cause },
+            controller.signal,
+          );
+    const object = role === 'matcher' ? match : { explains: true, reason: 'Disk full.' };
+    const generate = vi.spyOn(Agent.prototype, 'generate');
+    try {
+      for (const modelId of [
+        'gpt-6-luna-2026-01-30',
+        'gpt-6-luna-20260130',
+        'gpt-6-luna',
+        'different-model',
+        'gpt-6-luna-preview',
+      ]) {
+        generate.mockResolvedValueOnce({ finishReason: 'stop', object, response: { modelId } } as never);
+        if (modelId === 'different-model' || modelId.endsWith('preview'))
+          await expect(call()).rejects.toThrow(/model/i);
+        else expect((await call()).modelId).toBe(modelId);
+      }
+      const firstCall: readonly unknown[] = generate.mock.calls[0]!;
+      const { abortSignal: signal } = firstCall[1] as { abortSignal: AbortSignal };
+      expect(signal?.aborted).toBe(false);
+      controller.abort();
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      generate.mockRestore();
+    }
+  },
+);

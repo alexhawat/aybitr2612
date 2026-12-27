@@ -25,6 +25,7 @@ export function requestMatch(
     ticket: unknown;
     advice?: MatcherAdvice;
   },
+  signal?: AbortSignal,
 ) {
   const articles = input.articles.map(({ id, title, category, symptoms, root_cause }) => ({
     id,
@@ -39,5 +40,6 @@ export function requestMatch(
     { articles, ticket: input.ticket, advice: input.advice },
     makeMatcherRequestSchema(ids),
     makeMatcherOutputSchema(ids),
+    signal,
   );
 }

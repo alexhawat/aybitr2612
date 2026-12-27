@@ -23,6 +23,13 @@ export function requestJudgment(
     symptoms: string;
     root_cause: string;
   },
+  signal?: AbortSignal,
 ) {
-  return generateStructured(agent, { ticket, symptoms, root_cause }, JudgeRequestSchema, JudgeResponseSchema);
+  return generateStructured(
+    agent,
+    { ticket, symptoms, root_cause },
+    JudgeRequestSchema,
+    JudgeResponseSchema,
+    signal,
+  );
 }
