@@ -166,15 +166,30 @@ it('R17 scopes database availability to the target', () => {
     check('R17', { signals: [connection, unavailable, sink, reason] }, false);
   check('R17', { signals: [connection, unavailable, sink], steps: ['Copy Source'] }, false);
 });
-it('R18 requires a source or fetch network failure and excludes Sink', () => {
-  for (const step of ['fetch', copy, 'copy_data_to_lake']) minimal('R18', [network], [step]);
+it('R18 requires a source marker or a source-specific leaf and always excludes Sink', () => {
+  for (const step of [
+    'fetch',
+    'Fetch source table',
+    'Fetch Raw <SOURCE_TABLE> Incremental',
+    'Read source schema',
+    'Lookup last change on source',
+    'Lookup source columns',
+    copy,
+    'copy_data_to_lake',
+  ]) {
+    minimal('R18', [network], [step]);
+    check('R18', { signals: [network, sink], steps: [step] }, false);
+  }
   for (const error of [
     network,
     'network-related or instance-specific error occurred',
     'instance-specific error occurred',
   ])
     minimal('R18', [error, source]);
-  check('R18', { signals: [network, sink], steps: ['fetch'] }, false);
+  check('R18', { signals: [network, source, sink] }, false);
+  for (const leaf of ['Lookup target schema', 'Fetch target table', 'Fetch internal state', 'Prefetch']) {
+    check('R18', { signals: [network], steps: ['Fetch source table', leaf] }, false);
+  }
 });
 it('R19 requires a lone zero SQL number', () => {
   for (const code of [sql + '0', 'SqlErrorNumber=0']) minimal('R19', [severe, code]);
