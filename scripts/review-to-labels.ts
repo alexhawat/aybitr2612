@@ -2,6 +2,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
+import originalProposals from '../eval/expected.json';
+import set2Proposals from '../eval/golden-set2-proposed.json';
 import { ArticlesSchema, ExpectedLabelsSchema, type ExpectedLabel } from '../src/lib/schemas.js';
 
 class ReviewError extends Error {}
@@ -9,7 +11,7 @@ class ReviewError extends Error {}
 const nonblank = z.string().regex(/\S/);
 const responseSchema = z.object({
   source_id: z.enum(['aybi-ground-truth-review', 'aybi-set2-review']),
-  workflow_id: z.literal('aybi-ticket-label'),
+  workflow_id: z.enum(['aybi-ticket-label', 'aybi-set2-ticket-label']),
   workflow_version: z.literal(1),
   item_revision: z.literal(1),
   external_id: nonblank,
@@ -26,6 +28,19 @@ const responseSchema = z.object({
 });
 type Response = z.output<typeof responseSchema>;
 
+// The offline Set 2 exporter shares the original workflow ID. Check ticket
+// membership independently so relabelling an export cannot swap the two sources.
+const originalIds = new Set(originalProposals.map((item) => item.ticket_id));
+const set2Ids = new Set(set2Proposals.map((item) => item.ticket_id));
+
+function validateSource(record: Response) {
+  const original = record.source_id === 'aybi-ground-truth-review';
+  if (original && record.workflow_id !== 'aybi-ticket-label')
+    throw new ReviewError('Set 2 workflow does not belong to the original source');
+  if ((original ? set2Ids : originalIds).has(record.external_id))
+    throw new ReviewError('Ticket belongs to a different source');
+}
+
 function parseLine(text: string, line: number): Response {
   try {
     return responseSchema.parse(JSON.parse(text));
@@ -36,12 +51,15 @@ function parseLine(text: string, line: number): Response {
 
 function readResponses(jsonl: string) {
   const responses = new Map<string, Response>();
-  let source: Response['source_id'] | undefined;
+  let first: Response | undefined;
   for (const [i, line] of jsonl.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     const record = parseLine(line, i + 1);
-    source ??= record.source_id;
-    if (record.source_id !== source) throw new ReviewError('Review file contains multiple sources');
+    validateSource(record);
+    first ??= record;
+    if (record.source_id !== first.source_id) throw new ReviewError('Review file contains multiple sources');
+    if (record.workflow_id !== first.workflow_id)
+      throw new ReviewError('Review file contains multiple workflows');
     if (responses.has(record.external_id)) throw new ReviewError('Duplicate review ID');
     responses.set(record.external_id, record);
   }
