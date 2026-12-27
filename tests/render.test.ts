@@ -92,13 +92,18 @@ it('renders named failures and the SQL leaf as matches', () => {
   }
 });
 it('uses the export check only on a wait timeout when present', () => {
-  const t = { ...parsed(), targetChain: ['Wait for non-empty file'], innermostError: 'Activity timed out' };
-  const input = { ...base, ticket: t, trail: rule('KB-017', quote) };
+  const raw = parsed('INC-65642');
+  const t = {
+    ...raw,
+    targetChain: ['Wait for non-empty file'],
+    innermostError: raw.rawText.split('failed: ').at(-1)!.trim(),
+  };
+  const input = { ...base, ticket: t, trail: rule('KB-017', t.innermostError) };
   expect(renderResult(input)).toHaveProperty('action', articles[16]!.resolution_steps[2]);
   expect(
     renderResult({ ...input, articles: [{ ...articles[16]!, resolution_steps: ['Try again'] }] }),
   ).not.toHaveProperty('action');
-  expect(renderResult({ ...input, ticket: parsed() })).not.toHaveProperty('action');
+  expect(renderResult({ ...input, ticket: { ...t, targetChain: [] } })).not.toHaveProperty('action');
 });
 it('summarizes classifier decisions from descriptions and defers unresolved hints', () => {
   const articleId = 'KB-026';
@@ -187,4 +192,37 @@ it('fails before selection, preserves the trail and never echoes provider data',
   expect(
     renderResult({ ...base, tiers: [2], trail: { classifier: { kind: 'error', reason: 'Timeout' } } }),
   ).toHaveProperty('status', 'failed');
+});
+
+it('explains both chat access paths when an implicit matcher is unavailable', () => {
+  const input = { ...base, trail: { rules: { kind: 'none' } as const } };
+  const row = renderResult(input);
+  expect(row).toMatchObject({
+    status: 'failed',
+    action: expect.stringMatching(/API key.*sign in locally.*--local-subscription/),
+  });
+  expect(
+    renderResult({ ...input, failure: { stage: 'matcher', error: new Error('Missing credentials') } }),
+  ).toMatchObject({
+    status: 'failed',
+    error: 'Missing credentials',
+    action: expect.stringContaining('API key'),
+  });
+});
+it('limits direct warnings to disabled judging and handles exhausted evidence', () => {
+  const trail: Trail = {
+    matcher: { ...matcher, answer: 'none', candidates: [] },
+    verify: { route: 'render', reasons: ['none', 'low_confidence'], candidates: [] },
+  };
+  expect(renderResult({ ...base, trail, judgePolicy: 'auto' }).flags.lowConfidence).toBe(false);
+  expect(renderResult({ ...base, trail, judgePolicy: 'off' }).flags.lowConfidence).toBe(true);
+  const failed: Trail = {
+    matcher,
+    verify: { route: 'failed', reasons: ['evidence_rejected', 'no_verified_candidates'], candidates: [] },
+  };
+  expect(renderResult({ ...base, trail: failed })).toMatchObject({
+    status: 'failed',
+    error: 'No verified candidates',
+    trail: failed,
+  });
 });

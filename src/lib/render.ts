@@ -12,12 +12,15 @@ const recovery = {
   input: ['The input row failed validation.', 'Supply a nonblank ticket_info string and retry.'],
   rules: ['Rule evaluation failed.', 'Review the ticket and rule configuration before retrying.'],
   classifier: ['Classification failed.', 'Check decision model access and retry.'],
-  matcher: ['Matching failed.', 'Check chat model access and retry.'],
+  matcher: [
+    'Matching failed.',
+    'Check the OpenAI or Anthropic API key, or sign in locally with Codex or Claude Code and use --local-subscription. Retry matching.',
+  ],
   verify: ['Verification failed.', 'Check the original error text and retry verification.'],
   judge: ['A required judge check was unavailable.', 'Retry the unavailable judge check.'],
   render: ['Result assembly failed.', 'Check the selected article and retry.'],
   processing: ['Ticket processing failed.', 'Review the input and retry this ticket.'],
-};
+} as const;
 export type FailureStage = keyof typeof recovery;
 export interface RenderInput {
   ticket: ParsedTicket;
@@ -25,6 +28,7 @@ export interface RenderInput {
   trail: Trail;
   tiers: readonly number[];
   kbFromSnapshot: boolean;
+  judgePolicy?: 'off' | 'auto' | 'always';
   lowConfidence?: boolean;
   failure?: { stage: FailureStage; error: unknown };
 }
@@ -54,7 +58,7 @@ export function renderFailure(
 ): TicketResult {
   const cause = sanitize(error);
   const stage = options.stage ?? (cause === 'Missing ticket_info' ? 'input' : 'processing');
-  const [summary, action] = recovery[stage]!;
+  const [summary, action] = recovery[stage];
   const trail = options.trail ?? {};
   const lowConfidence = Boolean(trail.judge?.unavailable && !trail.judge.accepted);
   return TicketResultSchema.parse({
@@ -72,9 +76,13 @@ export function needsChildError(ticket: ParsedTicket): boolean {
   return ticket.flags.wrapperOnly;
 }
 
-const notes: Record<string, number> = { 'KB-010': 0, 'KB-016': 0, 'KB-017': 2 };
+const notes = new Map([
+  ['KB-010', 0],
+  ['KB-016', 0],
+  ['KB-017', 2],
+]);
 function operationalNote(article: Article, ticket: ParsedTicket) {
-  const index = notes[article.id];
+  const index = notes.get(article.id);
   if (index === undefined) return;
   if (
     index === 2 &&
@@ -192,10 +200,11 @@ function failure({ trail, tiers, failure }: RenderInput): RenderInput['failure']
   if (tiers.includes(3) && selection(trail) === undefined) return { stage: 'matcher', error: 'Unavailable' };
 }
 
-function warning({ trail, lowConfidence }: RenderInput) {
+function warning({ trail, lowConfidence, judgePolicy }: RenderInput) {
   const { judge, matcher, verify } = trail;
   if (!matcher) return false;
   if (judge) return judge.unavailable || (judge.accepted ?? 'none') !== matcher.answer;
+  if (judgePolicy && judgePolicy !== 'off') return false;
   return lowConfidence ?? Boolean(verify?.reasons.some((r) => r !== 'none'));
 }
 
