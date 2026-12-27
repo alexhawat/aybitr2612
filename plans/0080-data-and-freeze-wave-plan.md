@@ -86,6 +86,10 @@ The approved D8 revision and prompt extraction cover `scripts/freeze.ts`, `src/l
 | D7 | One holdout score | After the freeze, score the holdout exactly once. If its result changes any rule, prompt, model or threshold, the holdout is retired to regression use and a new one is needed. That is recorded, not hidden. |
 | D8 | Subscription results | Revised after [review of #45](https://github.com/alexhawat/aybitr2612/pull/45#issuecomment-8120069651). Accept labelled subscription runs for development comparisons and tuning only. Keep API evidence and cost separate. Require the API path for the final freeze and held-out scoring. |
 
+### Local subscription testing
+
+[PR #46](https://github.com/alexhawat/aybitr2612/pull/46) into `test` adds optional setup-token support to the local Claude Code adapter. Keep `CLAUDE_CODE_OAUTH_TOKEN` in the ignored `.env` with `ANTHROPIC_AUTH=subscription`. For a local chat-only run use `npm run eval -- --local-subscription --tiers 1,3`. The smoke script reads exported variables, so use `ANTHROPIC_AUTH=subscription node --env-file=.env --import tsx scripts/smoke-models.ts anthropic` to load the file explicitly. Both commands consume subscription usage. D8 still applies.
+
 ## Out of scope
 
 Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after repeated comparisons on separate reviewed development tickets that did not inform the rules. Never tune on the holdout.
