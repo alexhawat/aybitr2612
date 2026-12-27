@@ -3,17 +3,51 @@
  * Questions are built at run time and passed to classifier.decide() per call.
  * Specification: docs/specs/04-classifier.md
  */
-import type { ChoiceQuestion } from '@mastra/core/classifier';
-import { NO_ARTICLE } from '../../lib/schemas.js';
-import type { Article, DecisionProvider, ParsedTicket } from '../../lib/schemas.js';
-import type { ClassifierAnswer } from '../../lib/policy.js';
-import { NotImplementedError } from '../../lib/not-implemented.js';
+import { openai } from '@ai-sdk/openai';
+import { typeSafeAi } from '@ai-sdk/typesafe-ai';
+import { Classifier, type ChoiceQuestion, type ClassifierUsage } from '@mastra/core/classifier';
+import type { RunConfig } from '../../lib/config.js';
+import { decideFromClassifier } from '../../lib/policy.js';
+import { withRetries, type RetryResult } from '../../lib/retry.js';
+import {
+  NO_ARTICLE,
+  type Article,
+  type ClassifierOutcome,
+  type ParsedTicket,
+  type ThresholdSet,
+} from '../../lib/schemas.js';
+import { lookupThresholds } from '../../lib/thresholds.js';
 
 export const ARTICLE_CLASSIFIER_ID = 'article-classifier';
 
-/** The fields of the parsed ticket sent to the decision model. */
-export function buildClassifierState(_ticket: ParsedTicket): Record<string, unknown> {
-  throw new NotImplementedError('buildClassifierState', 'stage 8');
+interface ClassifierOptions {
+  ruleVotes?: readonly string[];
+  thresholds?: ThresholdSet['classifier'];
+  signal?: AbortSignal;
+  onCall?: (usage: {
+    attempts: number;
+    elapsedMs: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
+  }) => void;
+}
+
+export function buildClassifierState(ticket: ParsedTicket) {
+  const { title, jobName, environment, durationSeconds, targetChain, innermostError, description, flags } =
+    ticket;
+  return {
+    title,
+    jobName,
+    environment,
+    durationSeconds,
+    targetChain,
+    innermostError,
+    description,
+    category: flags.defaultCategory ? null : ticket.category,
+    emptyError: flags.emptyError,
+    wrapperOnly: flags.wrapperOnly,
+    truncated: flags.truncated,
+  };
 }
 
 /** One option per article, plus the escape option. */
@@ -31,11 +65,56 @@ export function buildArticleQuestion(articles: readonly Article[]): ChoiceQuesti
   };
 }
 
+function makeClassifier({ provider, modelId }: NonNullable<RunConfig['tier2']>) {
+  switch (provider) {
+    case 'openai':
+      return new Classifier({ id: ARTICLE_CLASSIFIER_ID, model: openai.decisionModel(modelId) });
+    case 'typesafe':
+      return new Classifier({ id: ARTICLE_CLASSIFIER_ID, model: typeSafeAi.decisionModel(modelId) });
+    default:
+      throw new Error('Unsupported decision provider');
+  }
+}
+
+function measurement(result: RetryResult<{ usage: ClassifierUsage }>, started: number) {
+  // A failed attempt can incur unreported usage. Never present a partial total.
+  const usage = result.ok && result.attempts === 1 ? result.value.usage : undefined;
+  return {
+    attempts: result.attempts,
+    elapsedMs: Date.now() - started,
+    inputTokens: usage?.inputTokens ?? null,
+    outputTokens: usage?.outputTokens ?? null,
+  };
+}
+
 export async function classifyTicket(
-  _ticket: ParsedTicket,
-  _articles: readonly Article[],
-  _provider: DecisionProvider,
-  _modelId: string,
-): Promise<ClassifierAnswer> {
-  throw new NotImplementedError('classifyTicket', 'stage 8');
+  ticket: ParsedTicket,
+  articles: readonly Article[],
+  tier2: RunConfig['tier2'],
+  { ruleVotes = [], thresholds, signal, onCall }: ClassifierOptions = {},
+): Promise<ClassifierOutcome> {
+  if (!tier2) return { kind: 'skipped', reason: 'No decision provider configured' };
+  const state = buildClassifierState(ticket);
+  const questions = { article: buildArticleQuestion(articles) };
+  const started = Date.now();
+  const result = await withRetries(
+    (abortSignal) => makeClassifier(tier2).decide({ state, questions, abortSignal, maxRetries: 0 }),
+    { signal },
+  );
+  onCall?.(measurement(result, started));
+  if (!result.ok) return { kind: 'error', reason: 'Decision request failed' };
+  if (result.value.response.modelId !== tier2.modelId)
+    return { kind: 'error', reason: 'Unexpected decision model' };
+  const answer = result.value.answers.article;
+  if (answer.type === 'refusal') return { kind: 'error', reason: 'Decision request refused' };
+  return decideFromClassifier(
+    {
+      ...tier2,
+      choice: answer.choice,
+      probabilities: answer.probabilities,
+      options: [...articles.map((a) => a.id), NO_ARTICLE],
+    },
+    ruleVotes,
+    thresholds ?? lookupThresholds('classifier', tier2.provider, tier2.modelId),
+  );
 }
