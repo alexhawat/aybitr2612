@@ -176,6 +176,7 @@ it('resolves one pasted ticket in memory with the same workflow and metadata', (
   expect(result.stdout).toContain('Primary key constraint — Violation of PRIMARY KEY');
   expect(result.stdout).toContain('Lake copy activity — Copy data from Data Lake to DWH');
   expect(result.stdout).toMatch(/Evidence[\s\S]+Reasoning[\s\S]+Resolution/);
+  expect(result.stdout).not.toContain('Hints');
   expect(result.stdout).toContain('SQL 2627 on the sink');
   expect(result.stdout).toContain('3. Rerun the incremental load.');
 }, 25000);
@@ -195,4 +196,18 @@ it('keeps a single-row file compact but records the explanation in JSON', () => 
     reasoning: expect.stringContaining('duplicate business key'),
     matchedConditions: expect.arrayContaining([{ condition: 'SQL error', evidence: 'SqlErrorNumber=2627' }]),
   });
+}, 25000);
+
+it('shows a deferred hint only for stdin, keeping file output compact', () => {
+  const pasted =
+    "Ticket TEST-HINT\nCategory: Integration runtime\nMessage:\nFailure happened on 'Source' side network-related error occurred";
+  const result = invoke(undefined, ['--tiers', '1'], {}, pasted);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain(
+    'Hints\n  Tier 1 · R18 → KB-015\n    Ticket category is outside the rule’s allowed categories. No final decision (deferred).',
+  );
+  const batch = invoke([{ ticket_id: 'TEST-HINT', ticket_info: pasted }]);
+  expect(batch.status, batch.stderr).toBe(0);
+  expect(output().results[0]?.trail.rules?.kind).toBe('hint');
+  expect(batch.stdout).not.toContain('Hints');
 }, 25000);

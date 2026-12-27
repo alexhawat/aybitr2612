@@ -2,6 +2,14 @@
 
 See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup and current implementation status. Run commands from the project root. `npm test` requires neither network nor credentials. `npm run dev` starts Mastra Studio.
 
+## Setup and shortcuts
+
+The [Makefile](../../Makefile) defaults to help. `make setup` runs `npm ci`, creates `out/` and copies [.env.example](../../.env.example) only when `.env` is absent. A single OpenAI API key selects Luna with the template defaults. Blank `KB_URL` uses the bundled snapshot.
+
+- `make resolve` reads `out/tickets.json` and writes `out/new-results.json`. `make sample` reads the development array. `make paste` reads one ticket on stdin. All three explicitly select `--tiers 1,3 --judge off --offline-kb`. The matcher can incur API costs.
+- `make offline`, `make sample-offline` and `make paste-offline` select rules only with separate outputs. `make eval-offline` scores rules on dev and challenge.
+- Both paste shortcuts print [details and any hints](06-render-and-output.md). Use stdin with explicit tiers and a configured decision provider to see Tier 2 hints. Batch files accept JSON arrays only.
+
 ## Commands and flags
 
 `npm run resolve -- <tickets.json> [flags]` takes one JSON array file or `-` for [one ticket on standard input](../../README.md#paste-one-ticket). Standard input is read to EOF before KB or model calls. The result and measurements identify the input as `-`. Only this mode appends [match details](../../README.md#what-a-match-shows) to the terminal summary. Invalid pasted input exits 2 without publishing files. `npm run eval -- [flags]` uses the paths in [08](08-evaluation.md). Resolve relative paths from the working directory.
@@ -103,7 +111,7 @@ Select [native decision models](04-classifier.md#request) independently of the t
 | Neither | Unavailable | Unavailable |
 
 - Judging defaults to off. Resolve all matchers first. With judging enabled, prefer an available judge outside that list in order of Haiku 5.5, Luna and Sonnet 5.6. If none qualifies, require an explicit different judge. Never implicitly select Astra or Opus.
-- The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Verify the [decision model IDs](04-classifier.md#request) with each provider separately. Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. When judging is enabled, only chat judging is supported. Reject legacy `JUDGE_MODE` values other than `llm`.
+- Pin concrete IDs for active roles in the [freeze](../../eval/FREEZE.json). Disabled roles have null model IDs. Record resolved IDs in the run. Test each chat provider with its key alone and verify optional [decision model IDs](04-classifier.md#request) separately before recommending them. When judging is enabled, only chat judging is supported. Reject legacy `JUDGE_MODE` values other than `llm`.
 - For the implicit plan without an authenticated chat provider and with valid auto or off settings, keep rule decisions. Every ticket still requiring tier 3 becomes `failed` with an action explaining API and local login options. An audit that lacks a model reports an audit error.
 
 ## Request limits and data handling

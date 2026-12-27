@@ -262,3 +262,7 @@ The [paste command](../README.md#paste-one-ticket) reads one ticket from standar
 ## Match explanations in [PR #70](https://github.com/alexhawat/aybitr2612/pull/70)
 
 Both paste commands print the detailed explanation and original resolution steps. File runs keep their compact summary and save the detailed results in JSON. See the [output guide](../README.md#what-a-match-shows).
+
+## Paste hints in HINT_PR
+
+Both stdin shortcuts now explain rule hints and compare each suggestion with the final selection. The same formatter handles the optional Tier 2 vote when enabled through the CLI. [Spec 06](../docs/specs/06-render-and-output.md) covers agreement, no match and unresolved outcomes. Batch display, saved results and inference settings are unchanged.

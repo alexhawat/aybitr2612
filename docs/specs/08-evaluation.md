@@ -18,6 +18,8 @@ Validate the [01](01-data-contracts.md) contracts and require nonempty evaluatio
 
 ### Frozen settings and prompt provenance
 
+The [frozen run](../EVALUATION.md#frozen-api-evaluation) used tiers 1 and 3, rules in `decide`, API matcher `openai/gpt-6-luna`, confidence 0.80, concurrency 4, classifier and judge off. The independent set was scored once. Its four correct article selections with the wrong wrapper status count as exact failures. Use dev and challenge for routine regressions.
+
 [Wave 0080 D8](../../plans/0080-data-and-freeze-wave-plan.md#decisions) permits labelled subscription results for development comparisons and tuning. Final scoring requires API authentication for every active model and rejects `--local-subscription`.
 
 Fingerprint [the static role prompts](../ARCHITECTURE.md#prompt-files) with SHA-256 over UTF-8. For matcher and judge, hash the exact joined instructions. For the classifier, hash the JSON serialization of the ordered pair of instructions and `none` criterion. The separate KB hash covers dynamic choices. Include all three digests in reports and the frozen configuration.

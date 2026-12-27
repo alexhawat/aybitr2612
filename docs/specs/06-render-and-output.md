@@ -22,7 +22,7 @@ For a matched KB-010 or KB-016, copy the first resolution step into `action` to 
 - Rules give the primary rule ID and the raw evidence span defined in [03](03-rules.md). Rule explanations carry named expression matches and guard checks. Classifier decisions report the top probability and omit evidence because the classifier supplies scores only. On the matcher path use the **final selected** verified candidate's original ticket span and reasoning, including when a later candidate wins. Never emit blank evidence.
 - For a rule or classifier, use the article title as the summary. When available, append a dash and up to 200 characters from the first nonblank line of the inner error, falling back to the description. Use the matcher's factual summary when its answer stands. If the judge changes it, use the selected title for an acceptance. For a rejection, use “No candidate explained this ticket.”
 - Only a `no_match` with an explicit rejection gets `nearest`. Use the first rejected ID in verified order, its KB title and the judge's reason. For example, INC-84115 can cite KB-015 as rejected because the runtime itself was offline. A dropped quote or timed-out check cannot supply a rejection.
-- For `deferred`, summarize why the selected tiers stopped. Preserve rule hits and classifier hints in the trail only. Set `lowConfidence: false`. A failed final classifier call is a processing failure.
+- For `deferred`, summarize why the selected tiers stopped. In JSON keep rule hits and classifier hints in the trail only. Set `lowConfidence: false`. A failed final classifier call is a processing failure.
 - For `failed`, summarize the failed stage and store a sanitized cause in `error`. Omit `decidedBy` and any selected or nearest article. Preserve completed trail entries, including unsuccessful checks. Use `lowConfidence: false` unless [05](05-matcher-verify-judge.md) sets it. Set `kbFromSnapshot` from the run source on every row.
 
 ## Results file
@@ -89,6 +89,12 @@ Print one terminal row per position with ticket ID, status, article, decider, ru
 
 For standard input only, append the selected title, Evidence, Reasoning, any next action and the numbered Resolution. Display each rule condition and its original excerpt where available. Print the final verified matcher quote and rationale for chat selections. Label the accepted judge verdict separately. For a classifier selection state that only scores were supplied. Without a selection show the summary, optional rejected alternative and next action. Escape terminal controls in displayed values without altering JSON. File-based commands retain the compact display.
 
+For standard input, show **Hints** only for `kind: hint` in the primary trail. Place it before any next action or resolution. Derive the display from the recorded result without changing JSON, votes, routing or usage.
+
+- Tier 1 lists every rule ID, target ID and all recorded [reasons](03-rules.md#evaluation) in order. Mark missing articles as diagnostic only. If a hit has no reason of its own, explain that another hit blocked the decision.
+- Tier 2 lists provider/model, only the [first choice](04-classifier.md), its probability when present and the recorded reason. A skipped or errored classifier supplies no hint.
+- Compare each suggestion with the **final** ID for `matched` and `needs_child_error`, including a judge's alternative. Only `none` agrees with `no_match`. For `deferred` and `failed`, state that no final decision exists. Agreement refers to article selection alone.
+
 ## Required tests
 
 - Validate the complete example and fixtures for the other four statuses. Assert exact KB steps, no fix on failure or abstention, and correct action for all three special articles.
@@ -97,3 +103,4 @@ For standard input only, append the selected title, Evidence, Reasoning, any nex
 - Force out-of-order completion, duplicates, an invalid row and an empty batch. Reconcile all totals and positions. Simulate a write failure with an existing valid output.
 - Verify that deferrals count toward total inputs but never toward deciders or failures. Check stage timings under concurrency, cached pricing, missing rates and retry costs.
 - Compare audit on and off with fixed primary responses. Check hint isolation, disagreement, missing key, timeout, reuse, retry accounting and unknown token counts.
+- Check stdin hint agreement against a judge alternative and final `none`. Cover multiple rule reasons, missing articles, absent probabilities, failure and deferral. Omit the section for a direct decision without hints and for file input.
