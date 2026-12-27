@@ -16,7 +16,15 @@
     "kb:serve": "tsx src/cli/kb-server.ts",
     "smoke:claude": "tsx scripts/smoke-models.ts anthropic",
     "smoke:openai": "tsx scripts/smoke-models.ts openai",
-    "smoke:models": "tsx scripts/smoke-models.ts all"
+    "smoke:models": "tsx scripts/smoke-models.ts all",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "coverage": "vitest run --coverage",
+    "check:markers": "tsx scripts/ci/check-markers.ts",
+    "check:coverage": "tsx scripts/ci/check-coverage-ratchet.ts",
+    "check:links": "tsx scripts/ci/check-links.ts",
+    "ci": "npm run lint && npm run format:check && npm run typecheck && npm run coverage && npm run check:markers && npm run check:coverage"
   },
   "dependencies": {
     "@mastra/core": "^1.91.0",

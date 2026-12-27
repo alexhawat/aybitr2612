@@ -57,39 +57,46 @@ export async function checkLogin(provider: Provider) {
   }
 }
 
-export async function localResponse(agent: LocalAgent, input: unknown, schema: z.ZodObject) {
+type LocalResult = { object: unknown; modelId?: string; usage?: unknown };
+
+async function askClaude(id: string, json: string, cwd: string, prompt: string): Promise<LocalResult> {
+  const result = JSON.parse(await run('anthropic', [
+    '-p', '--effort', CHAT_EFFORT, '--safe-mode', '--no-session-persistence', '--tools', '', '--disable-slash-commands',
+    '--model', id, '--output-format', 'json', '--json-schema', json,
+  ], cwd, prompt));
+  if (result.is_error || result.subtype !== 'success') throw new Error('Claude Code failed');
+  const models = Object.keys(result.modelUsage ?? {});
+  // The tool may report a dated ID such as <id>-20261001.
+  if (!models.some((m) => m === id || m.startsWith(id + '-'))) throw new Error('Unconfirmed Claude model');
+  return { object: result.structured_output, modelId: id, usage: result.usage };
+}
+
+async function askCodex(id: string, json: string, cwd: string, prompt: string): Promise<LocalResult> {
+  await writeFile(join(cwd, 'schema.json'), json, { mode: 0o600 });
+  const output = await run('openai', [
+    'exec', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check',
+    '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'unified_exec',
+    '--disable', 'plugins', '--disable', 'multi_agent', '-c', 'web_search="disabled"',
+    '-c', `model_reasoning_effort="${CHAT_EFFORT}"`, '-c', 'forced_login_method="chatgpt"',
+    '--model', id, '--output-schema', 'schema.json', '--json', '-',
+  ], cwd, prompt);
+  const events = output.trim().split('\n').map(line => JSON.parse(line));
+  const last = events.at(-1);
+  const messages = events.filter(e => e.type === 'item.completed' && e.item?.type === 'agent_message');
+  if (last?.type !== 'turn.completed' || messages.length !== 1) throw new Error('Incomplete Codex response');
+  const modelId = last.model ?? events.find(e => e.type === 'thread.started')?.model;
+  if (modelId && modelId !== id) throw new Error('Unexpected Codex model');
+  return { object: JSON.parse(messages[0].item.text), modelId, usage: last.usage };
+}
+
+export async function localResponse(agent: LocalAgent, input: unknown, schema: z.ZodObject): Promise<LocalResult> {
   const { provider, id, instructions } = agent;
   await checkLogin(provider);
   const cwd = await mkdtemp(join(tmpdir(), 'aybi-'));
   try {
     const json = JSON.stringify(z.toJSONSchema(schema, { target: 'draft-7' }));
     const prompt = instructions + '\nInput data:\n' + JSON.stringify(input);
-    if (provider === 'anthropic') {
-      const result = JSON.parse(await run(provider, [
-        '-p', '--effort', CHAT_EFFORT, '--safe-mode', '--no-session-persistence', '--tools', '', '--disable-slash-commands',
-        '--model', id, '--output-format', 'json', '--json-schema', json,
-      ], cwd, prompt));
-      if (result.is_error || result.subtype !== 'success') throw new Error('Claude Code failed');
-      const models = Object.keys(result.modelUsage ?? {});
-      // The tool may report a dated ID such as <id>-20261001.
-      if (!models.some((m) => m === id || m.startsWith(id + '-'))) throw new Error('Unconfirmed Claude model');
-      return { object: result.structured_output, modelId: id, usage: result.usage };
-    }
-    await writeFile(join(cwd, 'schema.json'), json, { mode: 0o600 });
-    const output = await run(provider, [
-      'exec', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check',
-      '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'unified_exec',
-      '--disable', 'plugins', '--disable', 'multi_agent', '-c', 'web_search="disabled"',
-      '-c', `model_reasoning_effort="${CHAT_EFFORT}"`, '-c', 'forced_login_method="chatgpt"',
-      '--model', id, '--output-schema', 'schema.json', '--json', '-',
-    ], cwd, prompt);
-    const events = output.trim().split('\n').map(line => JSON.parse(line));
-    const last = events.at(-1);
-    const messages = events.filter(e => e.type === 'item.completed' && e.item?.type === 'agent_message');
-    if (last?.type !== 'turn.completed' || messages.length !== 1) throw new Error('Incomplete Codex response');
-    const modelId = last.model ?? events.find(e => e.type === 'thread.started')?.model;
-    if (modelId && modelId !== id) throw new Error('Unexpected Codex model');
-    return { object: JSON.parse(messages[0].item.text), modelId, usage: last.usage };
+    return await (provider === 'anthropic' ? askClaude : askCodex)(id, json, cwd, prompt);
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

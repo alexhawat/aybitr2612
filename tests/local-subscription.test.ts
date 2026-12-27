@@ -114,13 +114,3 @@ it('accepts a dated model ID reported by Claude Code', async () => {
   const result = await requestJudgment(createJudgeAgent('anthropic/claude-haiku-5-5'), {}, { symptoms: 's', root_cause: 'r' });
   expect(result.output.explains).toBe(true);
 });
-
-it('keeps the resolver free of imports from src/local', async () => {
-  const { readdir, readFile } = await import('node:fs/promises');
-  const files = (await readdir('src', { recursive: true }))
-    .filter((f) => f.endsWith('.ts') && !f.startsWith('local'));
-  for (const file of files) {
-    const source = await readFile(join('src', file), 'utf8');
-    expect(source, file).not.toMatch(/from\s+['"][^'"]*\/local\//);
-  }
-});

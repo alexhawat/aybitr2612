@@ -20,18 +20,19 @@ async function ruleIds(code: string, filePath: string): Promise<string[]> {
 }
 
 describe('lint limits [W2]', () => {
-  it.fails('reports a function over 60 lines and accepts one at the limit [green after W2]', async () => {
-    expect(await ruleIds(fn(59), 'src/lib/sample.ts')).toContain('max-lines-per-function');
-    expect(await ruleIds(fn(58), 'src/lib/sample.ts')).not.toContain('max-lines-per-function');
+  it('reports a function over 60 lines and accepts one at the limit', async () => {
+    // fn(n) is n + 3 lines long.
+    expect(await ruleIds(fn(58), 'src/lib/sample.ts')).toContain('max-lines-per-function');
+    expect(await ruleIds(fn(57), 'src/lib/sample.ts')).not.toContain('max-lines-per-function');
   });
 
-  it.fails('reports a file over 300 lines and accepts one at the limit [green after W2]', async () => {
+  it('reports a file over 300 lines and accepts one at the limit', async () => {
     const file = (n: number) => Array.from({ length: n }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
     expect(await ruleIds(file(301), 'src/lib/sample.ts')).toContain('max-lines');
     expect(await ruleIds(file(300), 'src/lib/sample.ts')).not.toContain('max-lines');
   });
 
-  it.fails('reports complexity over 12, depth over 3 and more than four parameters [green after W2]', async () => {
+  it('reports complexity over 12, depth over 3 and more than four parameters', async () => {
     const branches = (n: number) =>
       `export function g(x: number) {\n${Array.from({ length: n }, (_, i) => `  if (x === ${i}) return ${i};`).join('\n')}\n  return -1;\n}\n`;
     expect(await ruleIds(branches(12), 'src/lib/sample.ts')).toContain('complexity');
@@ -42,14 +43,14 @@ describe('lint limits [W2]', () => {
     expect(await ruleIds('export function p(a: number, b: number, c: number, d: number, e: number) { return a + b + c + d + e; }\n', 'src/lib/sample.ts')).toContain('max-params');
   });
 
-  it.fails('exempts the schemas file and the rule table from the file length limit only [green after W2]', async () => {
+  it('exempts the schemas file and the rule table from the file length limit only', async () => {
     const file = Array.from({ length: 301 }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
     expect(await ruleIds(file, 'src/lib/schemas.ts')).not.toContain('max-lines');
     expect(await ruleIds(file, 'src/lib/rules.ts')).not.toContain('max-lines');
     expect(await ruleIds(fn(59), 'src/lib/schemas.ts')).toContain('max-lines-per-function');
   });
 
-  it.fails('does not apply size limits to test files [green after W2]', async () => {
+  it('does not apply size limits to test files', async () => {
     expect(await ruleIds(fn(80), 'tests/sample.test.ts')).not.toContain('max-lines-per-function');
   });
 });
@@ -57,7 +58,7 @@ describe('lint limits [W2]', () => {
 describe('import boundaries [W2]', () => {
   const imp = (from: string) => `import x from '${from}';\nexport default x;\n`;
 
-  it.fails('keeps Mastra, model SDKs, network and process modules out of src/lib [green after W2]', async () => {
+  it('keeps Mastra, model SDKs, network and process modules out of src/lib', async () => {
     for (const from of ['@mastra/core', 'ai', '@ai-sdk/openai', 'node:http', 'node:child_process', '../mastra/index.js', '../local/subscription.js']) {
       expect(await ruleIds(imp(from), 'src/lib/sample.ts'), from).toContain('no-restricted-imports');
     }
@@ -65,18 +66,18 @@ describe('import boundaries [W2]', () => {
     expect(await ruleIds(imp('zod'), 'src/lib/sample.ts')).not.toContain('no-restricted-imports');
   });
 
-  it.fails('lets the two I/O modules use the network [green after W2]', async () => {
+  it('lets the two I/O modules use the network', async () => {
     expect(await ruleIds(imp('node:http'), 'src/lib/kb-server.ts')).not.toContain('no-restricted-imports');
   });
 
-  it.fails('keeps the resolver from importing src/local statically [green after W2]', async () => {
+  it('keeps the resolver from importing src/local statically', async () => {
     expect(await ruleIds(imp('../../local/subscription.js'), 'src/mastra/agents/sample.ts')).toContain('no-restricted-imports');
     expect(await ruleIds(imp('../local/subscription.js'), 'src/cli/sample.ts')).toContain('no-restricted-imports');
     const dynamic = "export const load = () => import('../local/subscription.js');\n";
     expect(await ruleIds(dynamic, 'src/cli/sample.ts')).not.toContain('no-restricted-imports');
   });
 
-  it.fails('requires a reason on every disable comment [green after W2]', async () => {
+  it('requires a reason on every disable comment', async () => {
     const bare = '// eslint-disable-next-line no-console\nconsole.log(1);\n';
     const reasoned = '// eslint-disable-next-line no-console -- prints the summary table\nconsole.log(1);\n';
     expect(await ruleIds(bare, 'src/lib/sample.ts')).toContain('@eslint-community/eslint-comments/require-description');
@@ -87,19 +88,19 @@ describe('import boundaries [W2]', () => {
 describe('coverage ratchet [W2]', () => {
   const baseline = { lines: 80, branches: 70 };
 
-  it.fails('fails when either percentage drops [green after W2]', () => {
+  it('fails when either percentage drops', () => {
     expect(compareCoverage(baseline, { lines: 79.5, branches: 70 }).ok).toBe(false);
     expect(compareCoverage(baseline, { lines: 80, branches: 69 }).ok).toBe(false);
   });
 
-  it.fails('passes when coverage holds or rises [green after W2]', () => {
+  it('passes when coverage holds or rises', () => {
     expect(compareCoverage(baseline, { lines: 80, branches: 70 }).ok).toBe(true);
     expect(compareCoverage(baseline, { lines: 91, branches: 75 }).ok).toBe(true);
   });
 });
 
 describe('guard scripts [W3]', () => {
-  it.fails('finds a red-test marker and ignores a plain it.fails [green after W3]', () => {
+  it('finds a red-test marker and ignores a plain it.fails', () => {
     const marked = "it.fails('parses headers [green after W3]', () => {});";
     expect(findMarkers(marked)).toHaveLength(1);
     expect(findMarkers("test.fails('x [green after W2]', () => {});")).toHaveLength(1);
@@ -107,7 +108,7 @@ describe('guard scripts [W3]', () => {
     expect(findMarkers("it('mentions green after W2 in a name', () => {});")).toHaveLength(0);
   });
 
-  it.fails('finds a relative link whose target is missing [green after W3]', () => {
+  it('finds a relative link whose target is missing', () => {
     const exists = (p: string) => p === 'docs/ARCHITECTURE.md';
     const text = '[a](ARCHITECTURE.md) [b](MISSING.md#part) [c](https://example.com) [d](#top)';
     expect(findBrokenLinks(text, 'docs/README.md', exists)).toEqual(['MISSING.md#part']);

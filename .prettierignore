@@ -1,0 +1,16 @@
+node_modules/
+out/
+coverage/
+.mastra/
+package-lock.json
+data/
+eval/
+hitl/
+assignment/
+examples/
+docs/
+plans/
+*.md
+.github/workflows/mergecraft.yml
+.github/scripts/
+.github/requirements/
