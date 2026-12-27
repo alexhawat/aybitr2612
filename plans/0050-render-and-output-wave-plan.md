@@ -209,6 +209,6 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 | 06 §Measurements and audit | W3 |
 | 01 §TicketResult | W2 |
 
-## Match explanations in EXPLAIN_PR
+## Match explanations in [PR #70](https://github.com/alexhawat/aybitr2612/pull/70)
 
 Results carry the rule explanation or the verified selected candidate rationale. The classifier reports its top probability without a fabricated quote. Steps remain an exact copy of the KB. See the [output guide](../README.md#what-a-match-shows).
