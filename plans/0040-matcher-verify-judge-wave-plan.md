@@ -8,7 +8,7 @@ parallel_with: [0020, 0030, 0050]
 
 # Tier 3: matcher, verification and judge — wave plan
 
-**Status:** DONE · [PR #38](https://github.com/alexhawat/aybi-ticket-resolver/pull/38) into `test`.
+**Status:** DONE · [PR #38](https://github.com/alexhawat/aybitr2612/pull/38) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0040-matcher-verify-judge` · one worktree, one PR into `test`
