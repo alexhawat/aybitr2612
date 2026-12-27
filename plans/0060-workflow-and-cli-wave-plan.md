@@ -90,7 +90,7 @@ After this plan, `npm run resolve -- data/tickets.json` resolves the 34 tickets.
 | D4 | Row isolation | An exception inside a row becomes a `failed` result for that position inside the iteration. Only file-level and KB-level problems stop the batch. |
 | D5 | Concurrency | `.foreach(step, { concurrency: config.concurrency })`. Results are collected by position, so order is independent of completion order. |
 | D6 | Credentials | Checked once before processing against the selected plan. A rules-only plan needs no key. |
-| D7 | Exit codes | Updated in [PR_LINK]. Resolve returns 0 for successful processing, including deferrals and empty batches, 1 for unexpected errors, publication failure or any failed row, and 2 for invalid invocation, configuration, input file or unusable KB. A completed batch writes its results even if every ticket failed. |
+| D7 | Exit codes | Updated in [PR #58](https://github.com/alexhawat/aybitr2612/pull/58). Resolve returns 0 for successful processing, including deferrals and empty batches, 1 for unexpected errors, publication failure or any failed row, and 2 for invalid invocation, configuration, input file or unusable KB. A completed batch writes its results even if every ticket failed. |
 | D8 | Audit | `--audit` runs the matcher independently, with no advice, on tickets decided by an earlier tier, and writes a separate record. It needs tier 3 and an earlier tier. Audit errors never change the primary result. |
 | D9 | Local subscription | `--local-subscription` dynamically imports `src/local/subscription.js` and calls `installLocalSubscription()`. Without the flag the local transport is never loaded. |
 
