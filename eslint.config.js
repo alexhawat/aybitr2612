@@ -17,7 +17,10 @@ const limits = {
 const impure = [
   { group: ['@mastra/*', 'mastra'], message: 'src/lib stays free of Mastra.' },
   { group: ['ai', '@ai-sdk/*'], message: 'src/lib makes no model calls.' },
-  { group: ['node:http', 'node:https', 'node:child_process', 'http', 'https', 'child_process'], message: 'src/lib makes no network or process calls.' },
+  {
+    group: ['node:http', 'node:https', 'node:child_process', 'http', 'https', 'child_process'],
+    message: 'src/lib makes no network or process calls.',
+  },
   { group: ['**/mastra/**'], message: 'src/lib does not depend on the Mastra layer.' },
   { group: ['**/local/**'], message: 'src/local is for local testing only.' },
 ];
@@ -47,7 +50,12 @@ export default tseslint.config(
   {
     files: ['src/mastra/**/*.ts', 'src/cli/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ group: ['**/local/**'], message: 'Load src/local only through a local entry point.' }] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [{ group: ['**/local/**'], message: 'Load src/local only through a local entry point.' }],
+        },
+      ],
     },
   },
   // Exemptions, each with its reason.

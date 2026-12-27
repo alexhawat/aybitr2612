@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
-  CHAT_EFFORT, setLocalTransport, type LocalAgent, type Provider,
+  CHAT_EFFORT,
+  setLocalTransport,
+  type LocalAgent,
+  type Provider,
 } from '../mastra/agents/chat-config.js';
 
 /**
@@ -27,15 +30,23 @@ export function uninstallLocalSubscription(): void {
 
 // Only the official CLI accesses the user's login. Never pass API credentials to it.
 function run(provider: Provider, args: string[], cwd: string, input = ''): Promise<string> {
-  const env = Object.fromEntries(['PATH', 'HOME', 'USER', 'TMPDIR', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']
-    .map(key => [key, process.env[key]]));
+  const env = Object.fromEntries(
+    ['PATH', 'HOME', 'USER', 'TMPDIR', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'].map((key) => [
+      key,
+      process.env[key],
+    ]),
+  );
   const command = provider === 'openai' ? 'codex' : 'claude';
   return new Promise((resolve, reject) => {
-    const child = execFile(command, args, { cwd, env, timeout: 30_000, maxBuffer: 2 ** 20 },
+    const child = execFile(
+      command,
+      args,
+      { cwd, env, timeout: 30_000, maxBuffer: 2 ** 20 },
       (err, stdout, stderr) => {
         if (err) return reject(new Error(`${command} failed. Check installation, login and model access.`));
         resolve(args[0] === 'login' ? stdout + stderr : stdout);
-      });
+      },
+    );
     child.stdin?.on('error', () => reject(new Error('CLI input failed')));
     child.stdin?.end(input);
   });
@@ -53,17 +64,37 @@ export async function checkLogin(provider: Provider) {
     } catch {
       throw new Error('Unable to verify Claude Code login');
     }
-    if (!status.loggedIn || status.authMethod !== 'claude.ai') throw new Error('Run claude auth login with Claude.ai');
+    if (!status.loggedIn || status.authMethod !== 'claude.ai')
+      throw new Error('Run claude auth login with Claude.ai');
   }
 }
 
 type LocalResult = { object: unknown; modelId?: string; usage?: unknown };
 
 async function askClaude(id: string, json: string, cwd: string, prompt: string): Promise<LocalResult> {
-  const result = JSON.parse(await run('anthropic', [
-    '-p', '--effort', CHAT_EFFORT, '--safe-mode', '--no-session-persistence', '--tools', '', '--disable-slash-commands',
-    '--model', id, '--output-format', 'json', '--json-schema', json,
-  ], cwd, prompt));
+  const result = JSON.parse(
+    await run(
+      'anthropic',
+      [
+        '-p',
+        '--effort',
+        CHAT_EFFORT,
+        '--safe-mode',
+        '--no-session-persistence',
+        '--tools',
+        '',
+        '--disable-slash-commands',
+        '--model',
+        id,
+        '--output-format',
+        'json',
+        '--json-schema',
+        json,
+      ],
+      cwd,
+      prompt,
+    ),
+  );
   if (result.is_error || result.subtype !== 'success') throw new Error('Claude Code failed');
   const models = Object.keys(result.modelUsage ?? {});
   // The tool may report a dated ID such as <id>-20261001.
@@ -73,23 +104,57 @@ async function askClaude(id: string, json: string, cwd: string, prompt: string):
 
 async function askCodex(id: string, json: string, cwd: string, prompt: string): Promise<LocalResult> {
   await writeFile(join(cwd, 'schema.json'), json, { mode: 0o600 });
-  const output = await run('openai', [
-    'exec', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check',
-    '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'unified_exec',
-    '--disable', 'plugins', '--disable', 'multi_agent', '-c', 'web_search="disabled"',
-    '-c', `model_reasoning_effort="${CHAT_EFFORT}"`, '-c', 'forced_login_method="chatgpt"',
-    '--model', id, '--output-schema', 'schema.json', '--json', '-',
-  ], cwd, prompt);
-  const events = output.trim().split('\n').map(line => JSON.parse(line));
+  const output = await run(
+    'openai',
+    [
+      'exec',
+      '--ephemeral',
+      '--ignore-user-config',
+      '--ignore-rules',
+      '--skip-git-repo-check',
+      '--sandbox',
+      'read-only',
+      '--disable',
+      'shell_tool',
+      '--disable',
+      'unified_exec',
+      '--disable',
+      'plugins',
+      '--disable',
+      'multi_agent',
+      '-c',
+      'web_search="disabled"',
+      '-c',
+      `model_reasoning_effort="${CHAT_EFFORT}"`,
+      '-c',
+      'forced_login_method="chatgpt"',
+      '--model',
+      id,
+      '--output-schema',
+      'schema.json',
+      '--json',
+      '-',
+    ],
+    cwd,
+    prompt,
+  );
+  const events = output
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
   const last = events.at(-1);
-  const messages = events.filter(e => e.type === 'item.completed' && e.item?.type === 'agent_message');
+  const messages = events.filter((e) => e.type === 'item.completed' && e.item?.type === 'agent_message');
   if (last?.type !== 'turn.completed' || messages.length !== 1) throw new Error('Incomplete Codex response');
-  const modelId = last.model ?? events.find(e => e.type === 'thread.started')?.model;
+  const modelId = last.model ?? events.find((e) => e.type === 'thread.started')?.model;
   if (modelId && modelId !== id) throw new Error('Unexpected Codex model');
   return { object: JSON.parse(messages[0].item.text), modelId, usage: last.usage };
 }
 
-export async function localResponse(agent: LocalAgent, input: unknown, schema: z.ZodObject): Promise<LocalResult> {
+export async function localResponse(
+  agent: LocalAgent,
+  input: unknown,
+  schema: z.ZodObject,
+): Promise<LocalResult> {
   const { provider, id, instructions } = agent;
   await checkLogin(provider);
   const cwd = await mkdtemp(join(tmpdir(), 'aybi-'));

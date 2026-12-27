@@ -21,15 +21,22 @@ async function start() {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing test port');
   const url = `http://127.0.0.1:${address.port}${articlesPath}`;
-  const post = (body: string) => fetch(url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
-  });
+  const post = (body: string) =>
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
   return { server, url, post };
 }
 
-it('offers a newly posted, ruleless article to both model tiers on the next load', async ({ onTestFinished }) => {
+it('offers a newly posted, ruleless article to both model tiers on the next load', async ({
+  onTestFinished,
+}) => {
   const { server, url, post } = await start();
-  onTestFinished(() => { server.close(); });
+  onTestFinished(() => {
+    server.close();
+  });
   const load = () => loadArticles({ url, snapshotPath, offline: false });
   const before = await load();
   expect(before).toEqual({ ...seed, source: 'endpoint' });
@@ -47,7 +54,9 @@ it('offers a newly posted, ruleless article to both model tiers on the next load
   expect(targets).not.toContain(article.id);
   expect(buildArticleQuestion(after.articles).criteria[article.id]).toContain(article.title);
   const output = {
-    answer: article.id, confidence: 0.95, summary: article.title,
+    answer: article.id,
+    confidence: 0.95,
+    summary: article.title,
     candidates: [{ articleId: article.id, evidence: article.title, reasoning: article.symptoms }],
   };
   const accepts = (kb: typeof seed) =>
@@ -58,12 +67,19 @@ it('offers a newly posted, ruleless article to both model tiers on the next load
 
 it('rejects invalid writes without changing the catalog', async ({ onTestFinished }) => {
   const { server, url, post } = await start();
-  onTestFinished(() => { server.close(); });
+  onTestFinished(() => {
+    server.close();
+  });
   expect((await post('{')).status).toBe(400);
   expect((await post('x'.repeat(65537))).status).toBe(413);
   expect((await post(JSON.stringify(seed.articles[0]))).status).toBe(409);
-  for (const fields of [{ id: 'none' }, { id: ' foo' }, { last_updated: '2025-02-29' },
-    { title: '' }, { resolution_steps: ['  '] }]) {
+  for (const fields of [
+    { id: 'none' },
+    { id: ' foo' },
+    { last_updated: '2025-02-29' },
+    { title: '' },
+    { resolution_steps: ['  '] },
+  ]) {
     expect((await post(JSON.stringify({ ...article, ...fields }))).status).toBe(422);
   }
   expect(await (await fetch(url)).json()).toEqual(seed.articles);
@@ -71,7 +87,9 @@ it('rejects invalid writes without changing the catalog', async ({ onTestFinishe
 
 it('retries transient errors twice then falls back on invalid endpoint data', async () => {
   vi.useFakeTimers();
-  const request = vi.fn().mockRejectedValueOnce(new TypeError('connection failed'))
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('connection failed'))
     .mockResolvedValueOnce(new Response(null, { status: 429 }))
     .mockResolvedValueOnce(Response.json([article, article]));
   vi.stubGlobal('fetch', request);

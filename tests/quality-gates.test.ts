@@ -27,7 +27,8 @@ describe('lint limits [W2]', () => {
   });
 
   it('reports a file over 300 lines and accepts one at the limit', async () => {
-    const file = (n: number) => Array.from({ length: n }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
+    const file = (n: number) =>
+      Array.from({ length: n }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
     expect(await ruleIds(file(301), 'src/lib/sample.ts')).toContain('max-lines');
     expect(await ruleIds(file(300), 'src/lib/sample.ts')).not.toContain('max-lines');
   });
@@ -37,10 +38,16 @@ describe('lint limits [W2]', () => {
       `export function g(x: number) {\n${Array.from({ length: n }, (_, i) => `  if (x === ${i}) return ${i};`).join('\n')}\n  return -1;\n}\n`;
     expect(await ruleIds(branches(12), 'src/lib/sample.ts')).toContain('complexity');
     expect(await ruleIds(branches(11), 'src/lib/sample.ts')).not.toContain('complexity');
-    const deep = (n: number) => `export function h(x: number) {\n${'if (x) {'.repeat(n)} x += 1; ${'}'.repeat(n)}\n  return x;\n}\n`;
+    const deep = (n: number) =>
+      `export function h(x: number) {\n${'if (x) {'.repeat(n)} x += 1; ${'}'.repeat(n)}\n  return x;\n}\n`;
     expect(await ruleIds(deep(4), 'src/lib/sample.ts')).toContain('max-depth');
     expect(await ruleIds(deep(3), 'src/lib/sample.ts')).not.toContain('max-depth');
-    expect(await ruleIds('export function p(a: number, b: number, c: number, d: number, e: number) { return a + b + c + d + e; }\n', 'src/lib/sample.ts')).toContain('max-params');
+    expect(
+      await ruleIds(
+        'export function p(a: number, b: number, c: number, d: number, e: number) { return a + b + c + d + e; }\n',
+        'src/lib/sample.ts',
+      ),
+    ).toContain('max-params');
   });
 
   it('exempts the schemas file and the rule table from the file length limit only', async () => {
@@ -59,7 +66,15 @@ describe('import boundaries [W2]', () => {
   const imp = (from: string) => `import x from '${from}';\nexport default x;\n`;
 
   it('keeps Mastra, model SDKs, network and process modules out of src/lib', async () => {
-    for (const from of ['@mastra/core', 'ai', '@ai-sdk/openai', 'node:http', 'node:child_process', '../mastra/index.js', '../local/subscription.js']) {
+    for (const from of [
+      '@mastra/core',
+      'ai',
+      '@ai-sdk/openai',
+      'node:http',
+      'node:child_process',
+      '../mastra/index.js',
+      '../local/subscription.js',
+    ]) {
       expect(await ruleIds(imp(from), 'src/lib/sample.ts'), from).toContain('no-restricted-imports');
     }
     expect(await ruleIds(imp('node:fs'), 'src/lib/sample.ts')).not.toContain('no-restricted-imports');
@@ -71,8 +86,12 @@ describe('import boundaries [W2]', () => {
   });
 
   it('keeps the resolver from importing src/local statically', async () => {
-    expect(await ruleIds(imp('../../local/subscription.js'), 'src/mastra/agents/sample.ts')).toContain('no-restricted-imports');
-    expect(await ruleIds(imp('../local/subscription.js'), 'src/cli/sample.ts')).toContain('no-restricted-imports');
+    expect(await ruleIds(imp('../../local/subscription.js'), 'src/mastra/agents/sample.ts')).toContain(
+      'no-restricted-imports',
+    );
+    expect(await ruleIds(imp('../local/subscription.js'), 'src/cli/sample.ts')).toContain(
+      'no-restricted-imports',
+    );
     const dynamic = "export const load = () => import('../local/subscription.js');\n";
     expect(await ruleIds(dynamic, 'src/cli/sample.ts')).not.toContain('no-restricted-imports');
   });
@@ -80,8 +99,12 @@ describe('import boundaries [W2]', () => {
   it('requires a reason on every disable comment', async () => {
     const bare = '// eslint-disable-next-line no-console\nconsole.log(1);\n';
     const reasoned = '// eslint-disable-next-line no-console -- prints the summary table\nconsole.log(1);\n';
-    expect(await ruleIds(bare, 'src/lib/sample.ts')).toContain('@eslint-community/eslint-comments/require-description');
-    expect(await ruleIds(reasoned, 'src/lib/sample.ts')).not.toContain('@eslint-community/eslint-comments/require-description');
+    expect(await ruleIds(bare, 'src/lib/sample.ts')).toContain(
+      '@eslint-community/eslint-comments/require-description',
+    );
+    expect(await ruleIds(reasoned, 'src/lib/sample.ts')).not.toContain(
+      '@eslint-community/eslint-comments/require-description',
+    );
   });
 });
 
@@ -115,7 +138,11 @@ describe('guard scripts [W3]', () => {
   });
 });
 
-type Workflow = { on: Record<string, { branches?: string[] }>; permissions: unknown; jobs: Record<string, { name: string; needs?: string[]; steps?: { uses?: string }[] }> };
+type Workflow = {
+  on: Record<string, { branches?: string[] }>;
+  permissions: unknown;
+  jobs: Record<string, { name: string; needs?: string[]; steps?: { uses?: string }[] }>;
+};
 const workflow = (name: string) => parse(readFileSync(`.github/workflows/${name}`, 'utf8')) as Workflow;
 
 describe('CI workflows [W3]', () => {
@@ -135,13 +162,15 @@ describe('CI workflows [W3]', () => {
     expect(wf.jobs.gate!.name).toBe('Release gate');
     const others = Object.keys(wf.jobs).filter((j) => j !== 'gate');
     expect(wf.jobs.gate!.needs!.sort()).toEqual(others.sort());
-    for (const job of ['checks', 'workflows', 'secrets', 'fresh-clone', 'docs-links', 'audit']) expect(others).toContain(job);
+    for (const job of ['checks', 'workflows', 'secrets', 'fresh-clone', 'docs-links', 'audit'])
+      expect(others).toContain(job);
   });
 
   it.fails('names every CI job with the prefix mergeCraft waits for [green after W3]', () => {
     for (const file of ['ci-test.yml', 'ci-main.yml']) {
       const wf = workflow(file);
-      for (const [id, job] of Object.entries(wf.jobs)) if (id !== 'gate') expect(job.name, `${file}:${id}`).toMatch(/^CI \(/);
+      for (const [id, job] of Object.entries(wf.jobs))
+        if (id !== 'gate') expect(job.name, `${file}:${id}`).toMatch(/^CI \(/);
     }
   });
 
@@ -149,9 +178,10 @@ describe('CI workflows [W3]', () => {
     for (const file of ['ci-test.yml', 'ci-main.yml', 'merge-source.yml']) {
       const wf = workflow(file);
       expect(wf.permissions, file).toEqual(file === 'merge-source.yml' ? {} : { contents: 'read' });
-      for (const job of Object.values(wf.jobs)) for (const step of job.steps ?? []) {
-        if (step.uses) expect(step.uses, file).toMatch(/@[0-9a-f]{40}$/);
-      }
+      for (const job of Object.values(wf.jobs))
+        for (const step of job.steps ?? []) {
+          if (step.uses) expect(step.uses, file).toMatch(/@[0-9a-f]{40}$/);
+        }
     }
   });
 
@@ -163,10 +193,21 @@ describe('CI workflows [W3]', () => {
   });
 });
 
-type Ruleset = { conditions: { ref_name: { include: string[] } }; rules: { type: string; parameters?: { allowed_merge_methods?: string[]; required_status_checks?: { context: string }[] } }[] };
+type Ruleset = {
+  conditions: { ref_name: { include: string[] } };
+  rules: {
+    type: string;
+    parameters?: { allowed_merge_methods?: string[]; required_status_checks?: { context: string }[] };
+  }[];
+};
 const ruleset = (name: string) => JSON.parse(readFileSync(`.github/rulesets/${name}`, 'utf8')) as Ruleset;
-const checks = (r: Ruleset) => r.rules.find((x) => x.type === 'required_status_checks')!.parameters!.required_status_checks!.map((c) => c.context).sort();
-const methods = (r: Ruleset) => r.rules.find((x) => x.type === 'pull_request')!.parameters!.allowed_merge_methods;
+const checks = (r: Ruleset) =>
+  r.rules
+    .find((x) => x.type === 'required_status_checks')!
+    .parameters!.required_status_checks!.map((c) => c.context)
+    .sort();
+const methods = (r: Ruleset) =>
+  r.rules.find((x) => x.type === 'pull_request')!.parameters!.allowed_merge_methods;
 
 describe('branch rules and review [W4]', () => {
   it.fails('protects test with CI gate and the mergeCraft review, squash only [green after W4]', () => {
@@ -176,12 +217,15 @@ describe('branch rules and review [W4]', () => {
     expect(methods(r)).toEqual(['squash']);
   });
 
-  it.fails('protects main with Release gate and the merge-source check, merge commit only [green after W4]', () => {
-    const r = ruleset('protect-main.json');
-    expect(r.conditions.ref_name.include).toEqual(['~DEFAULT_BRANCH']);
-    expect(checks(r)).toEqual(['Merge source (test only)', 'Release gate']);
-    expect(methods(r)).toEqual(['merge']);
-  });
+  it.fails(
+    'protects main with Release gate and the merge-source check, merge commit only [green after W4]',
+    () => {
+      const r = ruleset('protect-main.json');
+      expect(r.conditions.ref_name.include).toEqual(['~DEFAULT_BRANCH']);
+      expect(checks(r)).toEqual(['Merge source (test only)', 'Release gate']);
+      expect(methods(r)).toEqual(['merge']);
+    },
+  );
 
   it.fails('forbids deletion and force push on both branches [green after W4]', () => {
     for (const name of ['protect-test.json', 'protect-main.json']) {

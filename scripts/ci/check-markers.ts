@@ -25,7 +25,9 @@ function main(): void {
     found += markers.length;
   }
   if (found > 0) {
-    console.error(`${found} red-test marker(s) left. Turn them into plain tests before opening a pull request.`);
+    console.error(
+      `${found} red-test marker(s) left. Turn them into plain tests before opening a pull request.`,
+    );
     process.exitCode = 1;
     return;
   }

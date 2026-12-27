@@ -41,7 +41,9 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  console.log(`Coverage holds: lines ${current.lines}% (baseline ${baseline.lines}%), branches ${current.branches}% (baseline ${baseline.branches}%).`);
+  console.log(
+    `Coverage holds: lines ${current.lines}% (baseline ${baseline.lines}%), branches ${current.branches}% (baseline ${baseline.branches}%).`,
+  );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

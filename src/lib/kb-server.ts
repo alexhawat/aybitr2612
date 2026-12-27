@@ -29,7 +29,8 @@ async function addArticle(req: IncomingMessage, articles: Map<string, Article>):
   const body = await readJsonBody(req);
   if ('status' in body) return body;
   const result = ArticleSchema.safeParse(body.input);
-  if (!result.success) return { status: 422, value: { error: 'Invalid article', issues: result.error.issues } };
+  if (!result.success)
+    return { status: 422, value: { error: 'Invalid article', issues: result.error.issues } };
   const article = result.data;
   if (articles.has(article.id)) return { status: 409, value: { error: 'Duplicate article ID' } };
   articles.set(article.id, article);

@@ -4,15 +4,14 @@ import { checkLogin, installLocalSubscription } from '../src/local/subscription.
 
 async function main() {
   const group = process.argv[2];
-  const selected = cases.filter(c => group === 'all' || group === c.provider);
+  const selected = cases.filter((c) => group === 'all' || group === c.provider);
   if (!selected.length) throw new Error('Choose openai, anthropic or all');
-  for (const provider of new Set(selected.map(c => c.provider))) {
+  for (const provider of new Set(selected.map((c) => c.provider))) {
     if (authMode(provider) === 'subscription') {
       // This script is a local entry point: it may load the subscription transport.
       installLocalSubscription();
       await checkLogin(provider);
-    }
-    else {
+    } else {
       const key = provider.toUpperCase() + '_API_KEY';
       if (!process.env[key]?.trim()) throw new Error('Export ' + key + ' before running live tests');
     }
@@ -29,7 +28,7 @@ async function main() {
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error(error instanceof Error ? error.message : 'Preflight failed');
   process.exitCode = 1;
 });
