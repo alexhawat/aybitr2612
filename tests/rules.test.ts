@@ -67,22 +67,22 @@ function minimal(id: string, signals: string[], steps: string[] = [], duration?:
   if (duration !== undefined) check(id, { signals, steps }, false);
 }
 
-it.fails('R01 requires the outer number and a supported resource code [green after W3]', () => {
+it('R01 requires the outer number and a supported resource code', () => {
   for (const code of [1104, 8645]) minimal('R01', [sql + '40197', 'Error code ' + code]);
   check('R01', { signals: [sql + '40197', 'Error code 11040'] }, false);
 });
-it.fails('R02 restricts generated mart dimensions [green after W3]', () => {
+it('R02 restricts generated mart dimensions', () => {
   const message = "Could not find stored procedure 'dm.";
   minimal('R02', [sql + '2812', message + "udp_default_full_load_Sales_DIM_table'"]);
   check('R02', { signals: [sql + '2812', message + "custom_full_load_Sales_DIM_table'"] }, false);
 });
-it.fails('R03 restricts the admin procedure [green after W3]', () => {
+it('R03 restricts the admin procedure', () => {
   const denied =
     "The EXECUTE permission was denied on the object 'udp_InsertWatermark', database 'db', schema 'adm'";
   minimal('R03', [sql + '229', denied]);
   check('R03', { signals: [sql + '229', denied.replace('udp_InsertWatermark', 'udp_ArchiveLog')] }, false);
 });
-it.fails('R04 requires a vendor and a bounded DLL error or SQL1109N [green after W3]', () => {
+it('R04 requires a vendor and a bounded DLL error or SQL1109N', () => {
   for (const vendor of ['IBM', 'DB2'])
     for (const detail of [
       'SQL1109N',
@@ -92,33 +92,33 @@ it.fails('R04 requires a vendor and a bounded DLL error or SQL1109N [green after
       minimal('R04', [vendor, detail]);
   check('R04', { signals: ['DB2', 'database manager failed to load a b c d e DLL'] }, false);
 });
-it.fails('R05 requires a staging collision while creating a table [green after W3]', () => {
+it('R05 requires a staging collision while creating a table', () => {
   minimal('R05', ['Folder already exists at path: a.staging.b'], ['create_table']);
 });
-it.fails('R06 scopes deadlines to Flight SQL [green after W3]', () => {
+it('R06 scopes deadlines to Flight SQL', () => {
   minimal('R06', ['[Flight SQL]', 'Flight returned timeout error, with message: Deadline Exceeded']);
 });
-it.fails('R07 excludes upload and announce paths [green after W3]', () => {
+it('R07 excludes upload and announce paths', () => {
   for (const step of ['fetch_raw', 'Reference']) minimal('R07', [announce], [step]);
   for (const step of ['Central', 'Announce', 'Landing', 'Upload'])
     check('R07', { signals: [announce], steps: ['fetch', step] }, false);
 });
-it.fails('R08 requires full Central source timeout [green after W3]', () => {
+it('R08 requires full Central source timeout', () => {
   minimal('R08', [timeout], [central, full]);
   for (const step of ['Delta', 'Incremental'])
     check('R08', { signals: [timeout], steps: [central, full, step] }, false);
   check('R08', { signals: [timeout, sink], steps: [central, full] }, false);
 });
-it.fails('R09 restricts date formatting to create_table [green after W3]', () => {
+it('R09 restricts date formatting to create_table', () => {
   minimal('R09', ['Input text cannot be formatted to date'], ['create_table']);
 });
-it.fails('R10 requires an isolated platform failure [green after W3]', () => {
+it('R10 requires an isolated platform failure', () => {
   const error = 'InternalServerError executing request';
   minimal('R10', [error]);
   check('R10', { signals: [error], steps: ['Other'] }, false);
   check('R10', { signals: [error, 'more'] }, false);
 });
-it.fails('R11 requires a positive key count and Central validation [green after W3]', () => {
+it('R11 requires a positive key count and Central validation', () => {
   const steps = [central, validation];
   for (const v of ['<KEY_COLUMN>', '<KEY_COLUMN_1>,', '<USER_KEY>.', 'USER_KEY more'])
     minimal('R11', [column + v], steps);
@@ -126,7 +126,7 @@ it.fails('R11 requires a positive key count and Central validation [green after 
     check('R11', { signals: [v], steps }, false);
   check('R11', { signals: [column + 'USER_KEY'], steps: [validation, central] }, false);
 });
-it.fails('R12 requires both parts of the named compute failure [green after W3]', () => {
+it('R12 requires both parts of the named compute failure', () => {
   minimal('R12', [
     'Transform job execution failed with error state: Terminated',
     'Workload failed, see run output for details',

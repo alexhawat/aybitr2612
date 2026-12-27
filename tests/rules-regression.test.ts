@@ -59,7 +59,7 @@ it.fails('preserves named failures, source exclusions and category vetoes [green
   });
   expect(run('Category: Other\n' + network)).toMatchObject({ kind: 'decided', ruleId: 'R18' });
 });
-it.fails('does not infer rules from a new local article [green after W3]', () => {
+it('does not infer rules from a new local article', () => {
   const articles = [...kb, extra];
   expect(run(extra.symptoms, articles)).toEqual({ kind: 'none' });
   expect(run(ticket('INC-95319').ticket_info, articles)).toMatchObject({
