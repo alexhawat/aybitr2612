@@ -105,7 +105,7 @@ A rule selects a current article with no model call when at least two independen
 | D5 | Votes | Downstream votes are the distinct article IDs still in the KB, including stale or vetoed ones. Missing IDs stay in diagnostics. |
 | D6 | Evidence | Earliest match of each required expression, then the original span from the earliest start to the latest end, using source offsets so whitespace and line endings survive. R14 quotes the terminal wrapper sentence; R16 quotes the duration line. |
 | D7 | Category veto | Only R04, R06, R07, R18, R22 and R23 declare areas. A default or missing category never blocks a rule. |
-| D8 | Challenge set | Check all 50 reviewed labels. SET_PR binds the [eight negative regressions](../docs/NEGATIVE_REGRESSIONS_SET2.md) from [PR #61](https://github.com/alexhawat/aybitr2612/pull/61) to the reviewed answers in both rule modes. |
+| D8 | Challenge set | Check all 50 reviewed labels. [PR #62](https://github.com/alexhawat/aybitr2612/pull/62) binds the [eight negative regressions](../docs/NEGATIVE_REGRESSIONS_SET2.md) from [PR #61](https://github.com/alexhawat/aybitr2612/pull/61) to the reviewed answers in both rule modes. |
 
 ## Out of scope
 
