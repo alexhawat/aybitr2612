@@ -33,6 +33,21 @@ A usable key is a nonblank `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` whose `OPENAI
 
 `make resolve`, `make paste` and `make sample` send ticket and KB content to the configured provider and can incur charges. To try without a key, run `make sample-offline`.
 
+**If something goes wrong.** Run the command from the repository root, the folder that holds `Makefile`. Elsewhere Make itself answers `No targets specified and no makefile found` or `No rule to make target 'resolve'`, before anything of this project runs.
+
+| Message | Cause and fix |
+|---|---|
+| `No ticket file at "..."` | The path is wrong. Give a file, or use `make resolve paste` |
+| `Ticket file contains invalid JSON` or `must contain a JSON array` | Fix the file. See the [input format](#resolve-new-tickets-from-the-cli) |
+| `Empty ticket on standard input` | `make resolve paste` received nothing. Paste the ticket, then Enter and Ctrl+D |
+| `No API key found. Set OPENAI_API_KEY ...` | There is no terminal to ask in. Put the key in `.env` |
+| `... is set, but ..._AUTH is '...'` | Set that `_AUTH` value to `api` in `.env` |
+| `Chat credentials required`, or a matcher failure on every ticket | The key is missing, rejected or out of credit. Check it with the provider |
+| `Could not download Node.js` or `npm ci failed` | No network, or a proxy is needed. Set `HTTPS_PROXY`, or install Node.js 22 yourself |
+| `Cannot write ...` | The folder is read-only or the disk is full |
+| `Automatic setup supports Linux and macOS` or `Unsupported processor` | Install Node.js 22 yourself, then rerun |
+| A syntax error from `make` itself | The `make` on this machine is not GNU Make. Install it and run `gmake` |
+
 Make cannot take `--paste`: it reads words that start with a dash as its own options. Use the word `paste`. When there is no terminal to ask in, for example in CI, `make check-resolve` stops and tells you to set the key in `.env`. On Windows without WSL, install Node.js 22 yourself and use the [commands without Make](#the-same-steps-without-make).
 
 | Command | What it does |

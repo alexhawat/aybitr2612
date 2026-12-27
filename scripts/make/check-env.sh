@@ -9,11 +9,16 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 env_file="$root/.env"
 umask 077
 
+unwritable() {
+  echo "Cannot write $1 in $root. Check the folder's permissions and free disk space." >&2
+  exit 1
+}
 if [ ! -e "$env_file" ]; then
-  cp "$root/.env.example" "$env_file"
+  [ -r "$root/.env.example" ] || { echo "Missing .env.example. Run from a complete checkout of the repository." >&2; exit 1; }
+  cp "$root/.env.example" "$env_file" 2>/dev/null || unwritable .env
   echo "Created .env from .env.example."
 fi
-mkdir -p "$root/out"
+mkdir -p "$root/out" 2>/dev/null || unwritable out/
 
 # Last assignment wins, as in the CLI's .env loader. Trim spaces and one pair of quotes.
 value() {
@@ -80,7 +85,7 @@ esac
 
 # Rewrite the key and auth lines in place, or append them. The key travels in the
 # environment of awk only, not in its arguments.
-tmp=$(mktemp "$root/.env.XXXXXX")
+tmp=$(mktemp "$root/.env.XXXXXX" 2>/dev/null) || unwritable .env
 KEY_VALUE=$key awk -v name="${provider}_API_KEY" -v auth="${provider}_AUTH" '
   $0 ~ "^[[:space:]]*" name "[[:space:]]*=" { if (!k) print name "=" ENVIRON["KEY_VALUE"]; k = 1; next }
   $0 ~ "^[[:space:]]*" auth "[[:space:]]*=" { if (!a) print auth "=api"; a = 1; next }

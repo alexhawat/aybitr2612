@@ -62,21 +62,34 @@ else
   exit 1
 fi
 
+if ! mkdir -p "$root/.tools" 2>/dev/null || [ ! -w "$root/.tools" ]; then
+  echo "Cannot write to $root/.tools. Check the folder's permissions and free disk space, or install Node.js 22 yourself." >&2
+  exit 1
+fi
+
 base=https://nodejs.org/dist/latest-v22.x
 work=$(mktemp -d)
+offline() {
+  echo "Could not download Node.js from nodejs.org. Check the network connection or proxy settings (HTTPS_PROXY), or install Node.js 22 from https://nodejs.org and rerun." >&2
+  exit 1
+}
 trap 'rm -rf "$work"' EXIT INT TERM
 
 echo "Node.js 22.13+ not found. Downloading the latest Node.js 22 for $os-$arch into .tools/node ..."
-fetch "$base/SHASUMS256.txt" "$work/sums"
+fetch "$base/SHASUMS256.txt" "$work/sums" || offline
 line=$(grep " node-v22\.[0-9.]*-$os-$arch\.tar\.gz\$" "$work/sums" | head -n 1)
 [ -n "$line" ] || { echo "No Node.js 22 build listed for $os-$arch." >&2; exit 1; }
 expected=${line%% *}
 file=${line##* }
-fetch "$base/$file" "$work/$file"
+fetch "$base/$file" "$work/$file" || offline
 [ "$(sha "$work/$file")" = "$expected" ] || { echo "Checksum mismatch for $file. Nothing was installed." >&2; exit 1; }
 
 rm -rf "$dest"
 mkdir -p "$dest"
-tar -xzf "$work/$file" -C "$dest" --strip-components=1
+tar -xzf "$work/$file" -C "$dest" --strip-components=1 || {
+  rm -rf "$dest"
+  echo "Could not unpack Node.js into .tools/node. Check free disk space." >&2
+  exit 1
+}
 node_ok "$dest/bin/node" || { echo "The downloaded Node.js did not start." >&2; exit 1; }
 echo "Installed Node.js $("$dest/bin/node" --version) with npm in .tools/node (this repository only)."

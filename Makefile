@@ -20,7 +20,7 @@ setup-resolve: ## Check Node.js 22.13+ and npm; download them into .tools/node i
 
 # Reinstall only when the lockfile is newer than the installed tree.
 node_modules/.package-lock.json: package-lock.json package.json | setup-resolve
-	npm ci
+	@npm ci || { echo 'npm ci failed. Check the network connection or proxy settings and free disk space, then run: make install' >&2; exit 1; }
 
 install: setup-resolve node_modules/.package-lock.json ## Install locked dependencies (skipped when up to date).
 

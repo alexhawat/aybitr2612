@@ -102,6 +102,7 @@ it('goes to download for an older, newer-major or missing-minor Node.js and inst
     expect(result.status, version).not.toBe(0);
     expect(result.stdout).toContain('Downloading the latest Node.js 22');
     expect(result.stderr).toContain('download-attempted');
+    expect(result.stderr).toContain('Could not download Node.js from nodejs.org');
     expect(() => statSync(join(dir, '.tools/node/bin/node'))).toThrow();
   }
 });
