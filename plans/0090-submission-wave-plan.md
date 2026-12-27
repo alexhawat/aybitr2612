@@ -8,7 +8,7 @@ parallel_with: []
 
 # Submission: design document, README, repository hygiene — wave plan
 
-**Status:** In progress. Design and offline instructions ready. Frozen results and operator verification pending.
+**Status:** In progress · [PR #43](https://github.com/alexhawat/aybitr2612/pull/43) into `test`. Design and offline instructions ready. Frozen results and operator verification pending.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `7d3b4abf6c00b20419e487f90ba2bf962ed9516a` · **Branch:** `wave/0090-submission` · one worktree, one PR into `test`
