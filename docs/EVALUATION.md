@@ -184,6 +184,8 @@ With Sonnet judging automatically, the classifier disabled and rules off, all th
 | 0.90 | 32/34 | 34 | 28 | 77.39 |
 | 0.70 with rules | 34/34 | 5 | 10 | 23.78 |
 
+A fresh tier 3 run loaded the published override from `eb971f9` with the token adapter from PR #46. It scored 33/34 in 67.01 seconds with no failures or false matches. Haiku made 34 calls. Sonnet checked seven tickets in twelve calls and rejected the correct KB-009 proposal on INC-92238. This independent execution uses the same development cases. It illustrates the variation between runs.
+
 ### ChatGPT subscription diagnostics
 
 Codex CLI 0.146.0 rejected both configured API candidates on the tested ChatGPT account. The account listed `gpt-5.6-luna`. We requested it explicitly for both roles. Synthetic matcher and judge outputs passed their task checks, but Codex omitted the served ID. Exclude these diagnostics from model rankings and frozen selection.
