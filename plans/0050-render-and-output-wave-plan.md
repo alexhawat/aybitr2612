@@ -173,6 +173,8 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 - [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
 - [x] **WV.4** Verdict.
 
+**PR review MC-6a9bb3.** [Spec 07](../docs/specs/07-cli-and-config.md#tier-selection) requires both tier 3 and an earlier decision tier for audit. The results tests verify that a rules-only run rejects audit records even when no request was possible, while a mixed run preserves a missing-credentials audit error. All 240 tests passed after integration with 0010.
+
 **Verdict:** PASS at `62e05f6cfe1fad8f51253f320d10e1ff7200f48a`. All 219 tests passed in `npm run ci` with 97.35% line and 94.51% branch coverage. No red markers, model calls in rendering or unresolved implementation findings. Tests verify unchanged KB steps, rejected article omissions and failure redaction.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |

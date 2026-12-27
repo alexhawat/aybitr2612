@@ -50,6 +50,8 @@ function checkRow(row: TicketResult, m: MeasurementRow, run: Run) {
   if (row.status === 'deferred' && run.tiers.includes(3)) throw new Error('Unexpected deferral');
   checkStages(row, run);
   checkCalls(row, m, run);
+  // Spec 07 requires a tier 3 matcher for audit, including no-call failures.
+  if (m.audit && !run.tiers.includes(3)) throw new Error('Audit requires tier 3');
   if (m.audit) checkAudit(row, m.audit);
 }
 function checkStages({ trail }: TicketResult, { tiers, models }: Run) {

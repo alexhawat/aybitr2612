@@ -176,6 +176,13 @@ it('keeps audit spend and errors independent from primary results and prints sep
   expect(formatSummaryTable(output, metrics)).toContain(
     ['Audit disagreements', 'T KB-003 vs none', 'Audit errors', 'T Timeout'].join('\n'),
   );
+  // Spec 07 requires tier 3 for audit, even when missing credentials prevented a request.
+  const unavailable = buildMeasurements({
+    ...metadata,
+    rows: rows.map((row) => ({ ...row, calls: [], audit: { ...audit, error: 'Missing credentials' } })),
+  });
+  expect(() => buildRunOutput(run, primary, unavailable)).toThrow(/audit requires tier 3/i);
+  expect(buildRunOutput({ ...run, tiers: [1, 3] }, primary, unavailable).results).toEqual(output.results);
   expect(() => buildRunOutput(run, primary, metrics)).toThrow();
   expect(() => buildRunOutput(config, primary, { ...metrics, totals: without.totals })).toThrow();
 });
