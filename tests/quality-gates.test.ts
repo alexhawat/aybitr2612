@@ -135,6 +135,10 @@ describe('guard scripts [W3]', () => {
     const exists = (p: string) => p === 'docs/ARCHITECTURE.md';
     const text = '[a](ARCHITECTURE.md) [b](MISSING.md#part) [c](https://example.com) [d](#top)';
     expect(findBrokenLinks(text, 'docs/README.md', exists)).toEqual(['MISSING.md#part']);
+    // A regular expression inside a code span is not a link.
+    expect(findBrokenLinks('`[ _](?:DIM|FACT)` and [ok](ARCHITECTURE.md)', 'docs/README.md', exists)).toEqual(
+      [],
+    );
   });
 });
 
@@ -146,7 +150,7 @@ type Workflow = {
 const workflow = (name: string) => parse(readFileSync(`.github/workflows/${name}`, 'utf8')) as Workflow;
 
 describe('CI workflows [W3]', () => {
-  it.fails('runs a fast workflow for test that ends in CI gate [green after W3]', () => {
+  it('runs a fast workflow for test that ends in CI gate', () => {
     const wf = workflow('ci-test.yml');
     expect(wf.on.pull_request!.branches).toEqual(['test']);
     expect(wf.jobs.gate!.name).toBe('CI gate');
@@ -156,7 +160,7 @@ describe('CI workflows [W3]', () => {
     expect(others).not.toContain('fresh-clone');
   });
 
-  it.fails('runs a stricter workflow for main that ends in Release gate [green after W3]', () => {
+  it('runs a stricter workflow for main that ends in Release gate', () => {
     const wf = workflow('ci-main.yml');
     expect(wf.on.pull_request!.branches).toEqual(['main']);
     expect(wf.jobs.gate!.name).toBe('Release gate');
@@ -166,7 +170,7 @@ describe('CI workflows [W3]', () => {
       expect(others).toContain(job);
   });
 
-  it.fails('names every CI job with the prefix mergeCraft waits for [green after W3]', () => {
+  it('names every CI job with the prefix mergeCraft waits for', () => {
     for (const file of ['ci-test.yml', 'ci-main.yml']) {
       const wf = workflow(file);
       for (const [id, job] of Object.entries(wf.jobs))
@@ -174,7 +178,7 @@ describe('CI workflows [W3]', () => {
     }
   });
 
-  it.fails('pins every action by commit and starts from no permissions [green after W3]', () => {
+  it('pins every action by commit and starts from no permissions', () => {
     for (const file of ['ci-test.yml', 'ci-main.yml', 'merge-source.yml']) {
       const wf = workflow(file);
       expect(wf.permissions, file).toEqual(file === 'merge-source.yml' ? {} : { contents: 'read' });
@@ -185,7 +189,7 @@ describe('CI workflows [W3]', () => {
     }
   });
 
-  it.fails('lets only the test branch merge into main [green after W3]', () => {
+  it('lets only the test branch merge into main', () => {
     const wf = workflow('merge-source.yml');
     expect(wf.on.pull_request_target!.branches).toEqual(['main']);
     expect(wf.jobs['merge-source']!.name).toBe('Merge source (test only)');

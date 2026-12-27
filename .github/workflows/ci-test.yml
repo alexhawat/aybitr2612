@@ -1,0 +1,80 @@
+# CI for pull requests into `test`, the integration branch. Fast tier.
+#
+# Job names start with "CI (" on purpose: the mergeCraft review workflow waits
+# for check-runs with that prefix before it reviews (CI_JOB_PREFIX there).
+# "CI gate" is the single context to mark as required in the `test` ruleset.
+#
+# Nothing here needs a secret. The stricter promotion tier for `main` is
+# ci-main.yml. See CONTRIBUTING.md.
+name: CI (test)
+
+on:
+  pull_request:
+    branches: [test]
+  push:
+    branches: [test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: CI (checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      # Lint with size limits, format check, typecheck, tests with coverage,
+      # the red-test marker check and the coverage ratchet.
+      - name: npm run ci
+        run: npm run ci
+
+  workflows:
+    name: CI (workflows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: actionlint
+        run: uvx --from actionlint-py==1.7.12.25 actionlint
+      - name: zizmor
+        run: uvx zizmor==1.32.0 --offline --config .github/zizmor.yml .github/
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [checks, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            case "${result}" in
+              success|skipped) ;;
+              *)
+                echo "::error title=CI gate::A CI job ended with '${result}'."
+                exit 1
+                ;;
+            esac
+          done

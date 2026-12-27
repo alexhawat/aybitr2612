@@ -7,7 +7,9 @@ const LINK = /\]\(([^)\s]+)\)/g;
 
 /** Returns the relative link targets in `text` that do not exist. */
 export function findBrokenLinks(text: string, file: string, exists: (path: string) => boolean): string[] {
-  return [...text.matchAll(LINK)]
+  // Code is not prose: a regular expression in a code span can look like a link.
+  const prose = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  return [...prose.matchAll(LINK)]
     .map((match) => match[1]!)
     .filter((target) => !/^(?:[a-z]+:|#)/i.test(target))
     .filter((target) => !exists(normalize(join(dirname(file), target.split('#')[0]!))));
