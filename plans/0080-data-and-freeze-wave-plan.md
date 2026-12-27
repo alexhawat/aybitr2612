@@ -8,10 +8,10 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** Draft. Awaiting 0070 on `test` and the live gates.
+**Status:** In progress. Review conversion, overlap checks and freeze tooling ready. Human review and live gates remain open.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
+**Base:** `test` @ `8c0d05fb18ec5171df98f1cbce2e330ace0f77f1` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
 **Source:** spec 08 §Datasets and independence, §Dev-only selection, §Comparisons; spec 07 §Live model checks, §Tier 3 defaults; BUILD_PLAN stages 9 and 10
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1) · `wave-verifier` (WV)
 **Live gates:** `label-review` (owner: operator, required: review the 50 set-2 proposals) · `holdout-author` (owner: operator, required: an independent writer and reviewer for the holdout) · `chat-key` (owner: operator, required: an Anthropic or OpenAI key) · `decision-key` (owner: operator, optional: OpenAI Decisions or TypeSafe)
@@ -38,7 +38,7 @@ This plan is mostly operation, not code.
 ## Files in scope
 
 - **Data:** `eval/golden-set2.json`, `eval/golden-set2.md`, `data/tickets-heldout.json`, `eval/golden-heldout.json`, `eval/FREEZE.json` (new: content hashes and the frozen configuration)
-- **Scripts:** `scripts/review-to-labels.ts` (new: raw review file to label file)
+- **Scripts:** `scripts/freeze.ts` (overlap counts and two-stage freeze), `scripts/review-to-labels.ts` (new: raw review file to label file)
 - **Configuration:** `src/lib/config.ts` (pinned default model IDs only), `eval/thresholds.json` (written by `--tune` only)
 - **Tests (W1):** `tests/review-to-labels.test.ts`, `tests/freeze.test.ts`
 - **Docs:** `docs/EVALUATION.md`, `docs/BUILD_PLAN.md`
@@ -90,8 +90,8 @@ New rules or prompt rewrites driven by the results: each is a finding and a sepa
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
 | W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [ ] |
 | W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [ ] |
 | W4 | `wave-plan-executor` (gate `chat-key`) | Live qualification and dev baseline | `docs/EVALUATION.md` | [ ] |
@@ -113,22 +113,24 @@ Serial. W2 and W3 wait on their gates and can proceed in either order; W4 to W6 
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm which gates are open and record the owner and date for each. **W0.3** Record the providers and keys available, without recording any key.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm which gates are open and record the owner and date for each. **W0.3** Record the providers and keys available, without recording any key.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
+
+Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the independently drafted holdout remain open. Only Anthropic chat credentials were available. Full live checks and any associated charges remain pending. No decision key was available. Work on independent documentation may continue while these gates are open.
 
 ## Wave W1 — RED suite
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/review-to-labels.test.ts` (`green after W2`):
+- [x] **W1.1** `tests/review-to-labels.test.ts` (`green after W2`):
   - the first raw review file reproduces `eval/golden.json`
   - a missing ID, a duplicate ID and an unanswered item fail
   - a changed label keeps its proposal fields
-- [ ] **W1.2** `tests/freeze.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/freeze.test.ts` (`green after W3`):
   - a changed frozen file fails the hash check
   - the freeze file lists tickets, labels, KB, tiers, models, judge policy and thresholds
-- [ ] **W1.3** RED proof. Commit `test: red suite for review ingest and freeze`.
+- [x] **W1.3** RED proof. Commit `test: red suite for review ingest and freeze`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -136,7 +138,7 @@ Serial. W2 and W3 wait on their gates and can proceed in either order; W4 to W6 
 
 **Owner:** `wave-plan-executor` · operator (gate `label-review`) · **Docs:** `eval/golden-set2.md`
 
-- [ ] **W2.1** `scripts/review-to-labels.ts` (D1). W1.1 passes; turn it green.
+- [x] **W2.1** `scripts/review-to-labels.ts` (D1). W1.1 passes; turn it green.
 - [ ] **W2.2** Operator reviews the 50 proposals with the `hitl/` workflow and commits the raw review file.
 - [ ] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
 - [ ] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
@@ -201,7 +203,7 @@ Serial. W2 and W3 wait on their gates and can proceed in either order; W4 to W6 
 - [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
 - [ ] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Partial verification at `9795e27`. Ten original tests failed before implementation, then turned green. An additional regression exercise verifies that disabled stages are absent from the frozen model list. Replaying all 34 original reviews reproduced the tracked golden file byte for byte, including one changed label. Freeze and overlap tests used synthetic cases. The [appendix](../docs/EVALUATION.md) covers the rules-only development run. No challenge or holdout score, live verdict or final freeze is claimed.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
