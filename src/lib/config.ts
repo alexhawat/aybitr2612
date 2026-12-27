@@ -98,10 +98,16 @@ function classifier({ setting }: Plan, flags: Flags, env: Env) {
   return Object.freeze({ provider, modelId: decisionModels[provider] });
 }
 
-function availableModels(env: Env, flags: Flags, provider: 'openai' | 'anthropic') {
+function availableModels(
+  env: Env,
+  flags: Flags,
+  provider: 'openai' | 'anthropic',
+  developmentModels: readonly string[],
+) {
   const prefix = provider === 'openai' ? 'OPENAI' : 'ANTHROPIC';
   if (auth(env, prefix) === 'subscription') {
     requireConfig(flags['local-subscription'], 'Subscription chat requires --local-subscription');
+    return [...chatModels[provider], ...developmentModels.filter((id) => id.startsWith(provider + '/'))];
   } else if (!env[prefix + '_API_KEY']?.trim()) return [];
   return chatModels[provider];
 }
@@ -130,11 +136,16 @@ function requiresChat(flags: Flags) {
   return flags.tiers || flags.compare || flags.tune;
 }
 
-export function selectProviders(plan: Plan, flags: Flags, env: Env) {
+export function selectProviders(
+  plan: Plan,
+  flags: Flags,
+  env: Env,
+  developmentModels: readonly string[] = [],
+) {
   const tier2 = classifier(plan, flags, env);
   const { chat, judge } = chatRoles(plan, flags, env);
-  const openai = chat ? availableModels(env, flags, 'openai') : [];
-  const anthropic = chat ? availableModels(env, flags, 'anthropic') : [];
+  const openai = chat ? availableModels(env, flags, 'openai', developmentModels) : [];
+  const anthropic = chat ? availableModels(env, flags, 'anthropic', developmentModels) : [];
   const empty = Object.freeze([]);
   const matcherModels = chat ? modelList('matcher', flags, env, [...anthropic, ...openai]) : empty;
   const matcherModel = matcherModels[0] ?? null;
@@ -146,10 +157,10 @@ export function selectProviders(plan: Plan, flags: Flags, env: Env) {
   return { tier2, matcherModels, matcherModel, judgeModels, judgeModel: judgeModels[0] ?? null };
 }
 
-function common(flags: Flags, env: Env) {
+function common(flags: Flags, env: Env, developmentModels: readonly string[] = []) {
   const plan = resolveTierPlan(flags, env);
   const { tiers, rulesMode, judgePolicy } = plan;
-  const providers = selectProviders(plan, flags, env);
+  const providers = selectProviders(plan, flags, env, developmentModels);
   const audit = flags.audit ?? flags.compare === 'audit';
   if (audit)
     requireConfig(
@@ -185,10 +196,10 @@ export function parseResolveArgs(argv: readonly string[], env: Env) {
   });
 }
 
-export function parseEvalArgs(argv: readonly string[], env: Env) {
+export function parseEvalArgs(argv: readonly string[], env: Env, developmentModels: readonly string[] = []) {
   const { flags } = parseFlags(argv, 'eval');
   return Object.freeze({
-    ...common(flags, env),
+    ...common(flags, env, !flags.tune && (!flags.set || flags.set === 'dev') ? developmentModels : []),
     set: flags.set ?? 'dev',
     compare: flags.compare,
     tune: !!flags.tune,
