@@ -187,3 +187,7 @@ Kept the optional transport isolated for development and removed subscription ex
 | Brief §We may test with our own data | W2 |
 | Brief §Built with Mastra | W3 |
 | BUILD_PLAN stage 11 | W1 to W3 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+Under [wave 0080 D8](0080-data-and-freeze-wave-plan.md#decisions), labelled Claude Code subscription results qualify for evaluation. Identify the transport with each result. Keep the reviewer walkthrough on the default API path. Independent results still require human review and a frozen run.

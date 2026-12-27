@@ -225,3 +225,7 @@ Temporary expected failures were verified with focused test runs. The repository
 | 08 §Thresholds, §Dev-only selection | W3 |
 | 08 §Comparisons and its subsections | W4 |
 | 07 §Commands and flags (eval) | W2 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+Evaluation reports and configuration freezes record [effective prompt hashes](../src/prompts/versions.ts). Record the authentication mode per role and use the same settings for frozen scoring.

@@ -16,6 +16,14 @@ For the fresh holdout, target two independently written cases per article plus a
 
 Validate the [01](01-data-contracts.md) contracts and require nonempty evaluation sets, unique ticket IDs and a one-to-one join of inputs, labels and results by ticket ID. Reject extra, missing or duplicate rows and unknown article IDs. Preserve input order for reporting. Each label has a nonblank `ticket_id`, an `expected_status` of `matched`, `needs_child_error` or `no_match`, and an `expected_article_ids` list of unique loaded IDs. The list is empty exactly for `no_match`. Keep `evidence`, `notes` and review history for people. Never score proposal fields.
 
+### Frozen settings and prompt provenance
+
+[Wave 0080 D8](../../plans/0080-data-and-freeze-wave-plan.md#decisions) permits API and explicitly labelled local subscription results. Qualify the selected models through the intended transport. Hold each provider’s mode fixed across comparison arms. Record the transport used for threshold selection, even when the selected value equals the default.
+
+Fingerprint [the static role prompts](../ARCHITECTURE.md#prompt-files) with SHA-256 over UTF-8. For matcher and judge, hash the exact joined instructions. For the classifier, hash the JSON serialization of the ordered pair of instructions and `none` criterion. The separate KB hash covers dynamic choices. Include all three digests in reports and the frozen configuration.
+
+Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest.
+
 ## Scoring
 
 ```text

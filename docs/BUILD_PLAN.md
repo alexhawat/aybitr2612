@@ -12,7 +12,7 @@ The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](
 - **Stage 5, scoring.** On the reviewed development set, `npm run eval -- --tiers 1` scored 29/34 exact with five deferrals, no false matches and no failures. Tiers 2 and 3 were disabled. The Anthropic API development baseline scored 34/34. Independent evaluation remains open.
 - **Stage 8, classifier.** The [tier 2 classifier](../plans/0030-classifier-wave-plan.md) uses native OpenAI Decisions or TypeSafe Jev. Offline tests cover request fields, probability validation, thresholds and rule vetoes. Live decision provider qualification remains open.
 
-The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) runs end to end. The [evaluation command](../plans/0070-evaluation-wave-plan.md) scores reviewed datasets and supports dev-only tuning and comparisons.
+The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) passed both live Anthropic runs before tuning. It scored 34/34 on reviewed development tickets and processed all 50 Set 2 tickets without scoring them. The [evaluation command](../plans/0070-evaluation-wave-plan.md) scores reviewed datasets and supports dev-only tuning and comparisons.
 
 ## Remaining milestones
 
@@ -25,7 +25,7 @@ The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) runs end to e
 | 7. Rules | Passed [03](specs/03-rules.md) offline with 24 rules, 29 correct decisions on 34 reviewed tickets and no incorrect decisions. Tests cover exact ticket membership, independent negatives, mode isolation, version checks and conflicts. The resolver uses these rules by default. |
 | 8. Classifier | Run the [mock classifier tests](specs/04-classifier.md), provider selection matrix and one live smoke test per available provider. Check every tier plan in inference and evaluation, including classifier-only deferrals and unsupported models. |
 | 9. Data preparation | [Review conversion and overlap checks](EVALUATION.md#review-and-freeze-procedure) pass offline. Review Set 2 and preserve the original proposals. Prepare a separate reviewed holdout with restricted access during development. Verify ID joins and record dataset versions. |
-| 10. Comparison and freeze | [Development results](EVALUATION.md) cover the Anthropic baseline, available tier subset and judge comparison. The freeze tooling is tested on synthetic inputs. Compare [matcher and judge models](specs/08-evaluation.md#model-comparison) and tier configurations on dev before tuning the selected models. Run regression checks, freeze the selected configuration and only then score the holdout. Keep detailed tables and failure analyses in an evaluation appendix. |
+| 10. Comparison and freeze | [Development results](EVALUATION.md) cover the Anthropic baseline, available tier subset and judge comparison. The freeze tooling is tested on synthetic inputs. The [subscription comparison](EVALUATION.md#claude-code-subscription-results) and tuning retained Sonnet 5.6 at 0.80. Freeze the prompt hashes and authentication modes with the configuration. Run regression checks, freeze the selected configuration and only then score the holdout. Keep detailed tables and failure analyses in an evaluation appendix. |
 | 11. Submission | The [design](../DESIGN.md) covers the workflow, alternatives and development results. The [quick start](../README.md#reviewer-quick-start) passed in a clean local clone with rules only. Add independent results and verify with one key on a fresh machine before release. |
 
 ## Stage 4 baseline

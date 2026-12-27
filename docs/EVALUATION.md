@@ -39,18 +39,60 @@ Elapsed times measure primary batch work. Each configuration ran once. Calls equ
 - Both raw matcher and final choices scored 34/34 in each judge arm. Replaying the same verified answers from the enabled run with judging off scored 34/34. There were zero corrections, regressions or changes between wrong answers. Neither the independent runs nor the replay establishes a general benefit from judging.
 - Low effort produced no observed errors on these completed development runs. No other effort level was tested.
 
-### Limits and next experiment
+### Interrupted API comparison
 
 The three-model matcher comparison stopped yielding valid responses after four Sonnet tickets. The provider rejected the remaining 98 requests for insufficient credits. No model completed that comparison. All three arms are excluded from rankings. Qualification establishes that each ID works in its role on the synthetic test case.
 
-No tuning override was written. An offline routing check on two recorded rules-off runs sent four tickets to the judge at both 0.70 and 0.80. Raising confidence to 0.90 would send six and eight tickets respectively. The additional judge decisions have not been observed. The active threshold remains 0.80 pending a complete sweep and rules-enabled recheck.
+## Claude Code subscription results
 
-After API access resumes, repeat the entire matcher comparison before tuning. Keep each run independent.
+Wave 0080 accepts explicitly labelled subscription measurements under [decision D8](../plans/0080-data-and-freeze-wave-plan.md#decisions). These runs used the registered Mastra workflow with Claude Code handling the chat calls. The API baseline above exercises the Mastra agent integration. Compare models within the same transport. CLI timing includes process startup. Subscription cost and token totals were unavailable in the reports.
 
-```sh
-npm run eval -- --compare models --judge off --matcher-models anthropic/claude-sonnet-5-6,anthropic/claude-haiku-5-5,anthropic/claude-opus-5-6
-npm run eval -- --tune --tier2 off
-```
+### Matcher comparison
+
+At `399a61ca38ac7a01d73ff0ded60812f24812aaeb` all three Claude models passed both synthetic role checks. Each then processed the same 34 reviewed development tickets against the pinned 27-article snapshot at low effort and concurrency four. Rules, classifier and judge were off. Verification and one repair remained active. The threshold was 0.80. All calls confirmed the requested model. No response was reused across runs.
+
+| Matcher in run order | Exact | Correct articles | Correct abstentions | False matches | Failed | Calls | Batch seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sonnet 5.6 | 34/34 | 30/30 | 4/4 | 0/34 | 0/34 | 34 | 35.77 |
+| Haiku 5.5 | 26/34 | 22/30 | 4/4 | 0/34 | 8/34 | 41 | 74.58 |
+| Opus 5.6 | 34/34 | 30/30 | 4/4 | 0/34 | 0/34 | 34 | 49.77 |
+
+**Keep Sonnet 5.6.** It tied Opus on exact accuracy and finished sooner in this run. One batch per model cannot establish a lasting speed advantage. Haiku proposed the expected article in each failed case, but its supporting quote was absent from the ticket after normalization. An unverified answer earns zero credit.
+
+| Ticket | Haiku proposal | Verification outcome |
+| --- | --- | --- |
+| INC-52445 | KB-024 | No candidate retained valid evidence |
+| INC-29772 | KB-011 | One alternative survived, selected article failed verification |
+| INC-16328 | KB-014 | No candidate retained valid evidence |
+| INC-57931 | KB-006 | One alternative survived, selected article failed verification |
+| INC-86387 | KB-002 | One alternative survived, selected article failed verification |
+| INC-17602 | KB-011 | No candidate retained valid evidence |
+| INC-21265 | KB-004 | Two alternatives survived, selected article failed verification |
+| INC-61993 | KB-026 | Two alternatives survived, selected article failed verification |
+
+### Sonnet threshold selection
+
+The subscription sweep used Sonnet 5.6 as matcher and automatic judge. The classifier stayed disabled. All trials passed the availability, false-match, failure and article gates. Each had zero false matches and zero failures across 34 inputs.
+
+| Rules | Confidence | Exact | Correct articles | Judged tickets | Calls | Batch seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 0.80 | 34/34 | 30/30 | 4 | 44 | 47.89 |
+| Off | 0.70 | 34/34 | 30/30 | 4 | 44 | 45.96 |
+| Off | 0.90 | 33/34 | 29/30 | 9 | 48 | 50.04 |
+| On, recheck | 0.80 | 34/34 | 30/30 | 4 | 15 | 14.81 |
+
+The 0.90 trial missed one known article. Its aggregate trial record does not identify the ticket. The 0.80 and 0.70 trials tied on exact matches and calls, so the specified higher-confidence tie-break retained **0.80**. Tuning wrote to an isolated copy. The tracked default already has this value. The rules-enabled recheck passed. The incomplete API comparison is excluded throughout.
+
+### Haiku evidence experiments
+
+Two exploratory Claude Code runs used separate copies of the original matcher on the same development set. Only instructions changed. The 12-character minimum, case-sensitive verification, disabled judge and repair budget stayed fixed. These follow-ups informed the analysis and did not replace any benchmark above.
+
+| Prompt change | Exact | False matches | Failures | Calls | Batch seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Prefer one continuous 12–60 character span from one line, verify it occurs literally and put the explanation in reasoning | 33/34 | 1/34 | 0/34 | 34 | 60.31 |
+| Also require a cause that explains the specific component and operation, abstaining on superficial similarity | 33/34 | 0/34 | 0/34 | 34 | 59.48 |
+
+The shorter-quote run chose KB-015 for INC-84115, confusing an offline integration runtime with a database network error. The second version avoided that error but abstained on INC-61993, a yard-discrepancy report covered by KB-026. Neither variant is deployed. Before replacing the shared matcher instructions, repeat the comparison across models and check reviewed regression cases. A change to the verifier would require its own evaluation.
 
 ## Development baseline with rules only
 
@@ -86,7 +128,7 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 
 1. Keep the 50 Set 2 proposals separate from the human review export. Convert a complete export with `node --import tsx scripts/review-to-labels.ts eval/golden-set2-proposed.json hitl/aybi-set2-review.raw.jsonl eval/golden-set2.json`. Check the reported changes and the review table before scoring. The converter refuses to replace an existing file.
 2. After independent authorship and human review, place the fresh tickets and labels at the paths in the protocol. Run `node --import tsx scripts/freeze.ts data`. The check compares IDs and normalized text with development and Set 2. It reports counts and rejects overlap. The near-duplicate heuristic uses a Jaccard similarity of at least 0.8 on contiguous three-token sequences after removing header and URL lines. It can miss paraphrases.
-3. Commit the data hashes. Qualify available API models and record the default dev baseline, independent comparisons and threshold sweep before choosing the final configuration. Provider comparisons require both decision APIs. Candidate IDs remain provisional until the served ID and structured response are confirmed.
-4. With the selected API settings exported, run `node --import tsx scripts/freeze.ts config` with the selected evaluation flags. Commit the manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same settings for one held-out evaluation. A change informed by its result retires the set to regression use.
+3. Commit the data hashes. Freeze the selected transport, models, tiers, judge policy, concurrency, prompt fingerprints and thresholds. Run `node --env-file=.env --import tsx scripts/freeze.ts config` with the selected evaluation flags. For the Claude Code path use `ANTHROPIC_AUTH=subscription` and append `--local-subscription --tiers 1,3 --judge auto --matcher-model anthropic/claude-sonnet-5-6 --judge-model anthropic/claude-sonnet-5-6`. The freeze stores modes and model IDs without credentials.
+4. Commit the completed manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same flags and authentication modes for one held-out evaluation. A mismatched freeze stops evaluation before model calls. A change informed by its result retires the set to regression use.
 
-The human reviews, remaining comparisons, tuning, final freeze and single held-out run are pending.
+Human reviews, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.

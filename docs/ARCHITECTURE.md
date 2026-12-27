@@ -29,6 +29,20 @@ The diagram shows the normal path with all tiers available. The CLI and programm
 
 Use [01](specs/01-data-contracts.md) for the target schemas. Keep network and model calls outside the parser, rule engine, policy, verification, rendering and correctness scorer. Test those functions against fixtures with controlled model outputs.
 
+## Prompt files
+
+| Role | Static instructions | Runtime input |
+| --- | --- | --- |
+| Classifier | [classifier.json](../src/prompts/classifier.json) | Parsed ticket fields, KB choices and the fixed `none` criterion |
+| Matcher | [matcher.json](../src/prompts/matcher.json) | Ticket, article descriptions and optional hints |
+| Judge | [judge.json](../src/prompts/judge.json) | Ticket and one candidate’s symptoms and root cause |
+
+[The prompt loader](../src/prompts/index.ts) imports JSON at build time and joins each instruction array with one newline between entries. Keep examples, secrets, ticket data and dynamic KB choices out of static instructions. Both Mastra agents and the optional CLI transport use these strings. The classifier still uses a decision API. Schemas, evidence checks and routing remain in code.
+
+[Prompt versions](../src/prompts/versions.ts) hash the effective static text. JSON formatting alone does not affect the hash. Reports before the extraction identified prompts by hashing the surrounding source files. Use the recorded revision to interpret those older digests.
+
+After an intentional text change, review the prompt diff and update the corresponding expected digest in [the prompt tests](../tests/prompts.test.ts). Run `npm test -- tests/prompts.test.ts tests/eval-cli.test.ts tests/freeze.test.ts` and repeat affected development checks before freezing. A change after final scoring requires a fresh holdout if its results informed the change.
+
 ## Data handling
 
 The KB endpoint receives the article request. The classifier receives selected ticket fields and article descriptions. The matcher can receive the complete ticket, including free text, and the judge receives ticket data and one candidate's diagnostic fields. Audit can send a ticket to a model even when a rule resolved it. Provider selection therefore affects who receives data.
