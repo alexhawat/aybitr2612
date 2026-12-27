@@ -47,7 +47,7 @@ Pull requests into `test` and `main` trigger mergeCraft automatically when opene
 
 On a pull request, mergeCraft waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
 
-- **Into `main`** the workflow pins `opencode-go/deepseek-v4.1-flash` with `OPENCODE_GO_API_KEY`. It withholds the Anthropic key and disables the SDK fallback. Missing credentials fail the run.
+- **Into `main`** the workflow pins `opencode-go/deepseek-v4.1-flash` with `OPENCODE_GO_API_KEY`. It withholds the Anthropic key and disables the SDK fallback. Missing credentials fail the run. The main review token target is 3 million including cached context. Test retains the action default of 2 million. Both keep the existing cost and timeout limits.
 - **Into `test`** Claude Sonnet 5.5 runs first. DeepSeek Flash is the backup for a missing Anthropic key or retryable failure. Automatic reviews can also use the optional OpenAI SDK backup on infrastructure failure.
 - Keep the `opencode-go` provider at `envIndex: 9` in `.mergecraft/config.yaml`. The workflow maps the Go secret to `LLM_PROVIDER_9_API_KEY`.
 - GitHub loads the automatic workflow from `main`. To review the promotion that introduces this workflow, dispatch the reviewed version from `test`.

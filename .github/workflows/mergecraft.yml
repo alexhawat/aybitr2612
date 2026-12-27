@@ -144,6 +144,7 @@ jobs:
               { echo "::error::Dispatch as the owner from main or test."; exit 1; }
           fi
           pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+          [[ -n "$pull" ]] || exit 1
           jq -e --arg repo "$GITHUB_REPOSITORY" --argjson number "$PR" '
             .number == $number and .state == "open" and .draft == false and
             .head.repo.full_name == $repo and .base.repo.full_name == $repo and
@@ -347,6 +348,11 @@ jobs:
           # Native Read is invisible to coverage. The MCP tool credits only
           # returned ranges, including when shell and push are disabled.
           text="${text} Immediately after checkout, use mergecraft_read_diff to read the full PR diff. Follow every nextOffset as offset until absent, including on re-review. Native Read does not count for changed-line coverage."
+          # The promotion diff includes work already reviewed on test. Avoid
+          # spending the Go context budget on repeated full-file lookups.
+          if [ "$BASE_REF" = main ]; then
+            text="${text} Review every changed hunk once. Use targeted excerpts only for additional context. Avoid rereading whole files or repeating failed searches. After checking the diff and open findings, submit the verdict promptly with concrete evidence for any blockers."
+          fi
           # The action runs with `shell: disabled`, so the reviewer cannot run
           # lint/typecheck/tests itself. Hand it the CI outcome instead — and the
           # check_suite id, because no MCP tool can discover one.
@@ -422,6 +428,9 @@ jobs:
           # the run records an empty Action pin and cannot report a pin/image
           # mismatch. Keep it equal to the `uses:` ref.
           MERGECRAFT_ACTION_SHA: c63574a2e92b8f4692b9b1a956d940f99bc1babb
+          # DeepSeek accounts for cached context at every tool turn. Two
+          # full promotion reviews hit the default 2M target before completion.
+          MERGECRAFT_TOKEN_BUDGET: ${{ needs.wait-for-ci.outputs.base == 'main' && '3000000' || '' }}
           ANTHROPIC_API_KEY: ${{ needs.wait-for-ci.outputs.base == 'test' && secrets.ANTHROPIC_API_KEY || '' }}
           # Keep the flat credential for legacy detection. The registered
           # OpenCode harness reads slot 9 from .mergecraft/config.yaml.
@@ -650,6 +659,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Confirm the review still targets the current head
+        id: current
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ needs.wait-for-ci.outputs.pr }}
@@ -658,10 +668,11 @@ jobs:
         run: |
           set -euo pipefail
           [[ -n "$PR" && -n "$HEAD_SHA" && -n "$BASE" ]] || exit 1
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" |
-            jq -e --arg base "$BASE" --arg head "$HEAD_SHA" '
+          live=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+          [[ -n "$live" ]] || exit 1
+          jq -e --arg base "$BASE" --arg head "$HEAD_SHA" '
               .state == "open" and .draft == false and .base.ref == $base and .head.sha == $head
-            ' >/dev/null || { echo "::error::Stale review target."; exit 1; }
+            ' <<< "$live" >/dev/null || { echo "::error::Stale review target."; exit 1; }
 
       - name: Enforce the primary result
         env:
