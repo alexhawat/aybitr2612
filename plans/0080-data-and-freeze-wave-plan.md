@@ -82,6 +82,10 @@ This plan is mostly operation, not code.
 | D7 | One holdout score | After the freeze, score the holdout exactly once. If its result changes any rule, prompt, model or threshold, the holdout is retired to regression use and a new one is needed. That is recorded, not hidden. |
 | D8 | Subscription results | Results obtained through `--local-subscription` are labelled as such and are not the reported numbers. |
 
+### Local subscription testing
+
+[PR #46](https://github.com/alexhawat/aybitr2612/pull/46) into `test` adds optional setup-token support to the local Claude Code adapter. Keep `CLAUDE_CODE_OAUTH_TOKEN` in the ignored `.env` with `ANTHROPIC_AUTH=subscription`. For a local chat-only run use `npm run eval -- --local-subscription --tiers 1,3`. The smoke script reads exported variables, so use `ANTHROPIC_AUTH=subscription node --env-file=.env --import tsx scripts/smoke-models.ts anthropic` to load the file explicitly. Both commands consume subscription usage. D8 still applies.
+
 ## Out of scope
 
 New rules or prompt rewrites driven by the results: each is a finding and a separate plan. The design document (0090).
