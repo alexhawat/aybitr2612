@@ -234,3 +234,20 @@ it('allows three explicit rejections and a promotion after none with a positive 
   expect(accepted.answer).toMatchObject({ articleId: answer, nearestEligible: false, lowConfidence: true });
   expect(judge).toHaveBeenCalledTimes(4);
 });
+
+it('records the first schema-valid prediction before evidence repair', async () => {
+  const onFirstAnswer = vi.fn();
+  const match = vi
+    .fn()
+    .mockResolvedValueOnce({ output: unverified })
+    .mockResolvedValueOnce({ output: { ...matcher, answer: 'none', candidates: [] } });
+  const result = await runTier3(
+    ticket,
+    articles,
+    undefined,
+    { ...config, judgePolicy: 'off' },
+    { match, onFirstAnswer },
+  );
+  expect(result.trail.matcher?.answer).toBe('none');
+  expect(onFirstAnswer.mock.calls).toEqual([[answer]]);
+});

@@ -15,7 +15,7 @@ const chatModels = {
   openai: ['openai/gpt-6-luna', 'openai/gpt-6.3-astra'],
   anthropic: ['anthropic/claude-sonnet-5-6', 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-6'],
 };
-const decisionModels = { openai: 'gpt-6-luna', typesafe: 'jev-1.16.0' };
+export const decisionModels = { openai: 'gpt-6-luna', typesafe: 'jev-1.16.0' };
 type Env = NodeJS.ProcessEnv;
 export type Tier = 1 | 2 | 3;
 export type Tier2Setting = 'auto' | 'off' | DecisionProvider;
