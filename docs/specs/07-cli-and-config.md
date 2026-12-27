@@ -137,7 +137,7 @@ Require normal completion, confirmation of the requested model ID and successful
 
 ### ChatGPT subscription diagnostic
 
-Allow `openai/gpt-5.6-luna` explicitly with `OPENAI_AUTH=subscription` and `--local-subscription` only. Keep the API registry and defaults unchanged. The [local test commands](../SUBSCRIPTION_TESTS.md) pin both roles, disable API credentials and compare tier 3 with judging off and enabled. For serial evaluations with this model pinned to both roles, wait at least 16 seconds between logical chat starts, including repairs and both comparison arms. This locally chosen interval precedes the attempt timeout. Record it in the report. Batch and ticket times include pacing. A valid output with no reported model ID is diagnostic only. It cannot satisfy strict qualification or participate in rankings.
+Allow `openai/gpt-5.6-luna` explicitly with `OPENAI_AUTH=subscription` and `--local-subscription` only. Keep the API registry and defaults unchanged. The [local test commands](../SUBSCRIPTION_TESTS.md) pin both roles, disable API credentials and compare tier 3 with judging off and enabled. For serial evaluations including this subscription model in either role or any comparison list, share a 16-second minimum interval between Codex call starts, including repairs and all comparison arms. Check the actual role and model of each arm so Claude calls can run between them. This locally chosen interval precedes the attempt timeout. Record it in the report. Batch and ticket times include pacing. A valid output with no reported model ID is diagnostic only. It cannot satisfy strict qualification or participate in rankings.
 
 ## Required tests
 

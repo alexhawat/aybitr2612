@@ -37,6 +37,27 @@ npm run eval -- --local-subscription --compare audit --tier2 off --matcher-model
 
 The full matrix runs nine independent batches. Haiku 5.5 alone uses the [component and quote instructions](../src/prompts/matcher-haiku.json) for matching. All judges use the [same instructions](../src/prompts/judge.json). See [development results](EVALUATION.md#subscription-reruns) for the controls and limitations. Run tuning in an isolated copy because a successful sweep writes thresholds.
 
+## Cross-provider comparisons
+
+Use both local logins described above. Run the two commands sequentially from the repository root in a subshell. They use subscriptions for both roles and suppress API credentials. Each command runs three fresh tier 3 batches on the same development inputs. The first fixes the ChatGPT judge, the second fixes the ChatGPT matcher. Both use automatic judging and the common 0.80 comparison threshold.
+
+```sh
+(
+  set -e
+  export OPENAI_AUTH=subscription ANTHROPIC_AUTH=subscription
+  export OPENAI_API_KEY='' ANTHROPIC_API_KEY='' TYPESAFE_AI_API_KEY=''
+  C=anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
+  G=openai/gpt-5.6-luna
+  npm run eval -- --local-subscription --concurrency 1 --compare models --judge auto \
+    --matcher-models "$C" --judge-model "$G"
+  sleep 16
+  npm run eval -- --local-subscription --concurrency 1 --compare models --judge auto \
+    --matcher-model "$G" --judge-models "$C"
+)
+```
+
+With a single worker, successive Codex calls share a 16-second minimum start interval across the three batches in each command. The pause between commands preserves that interval. Claude calls can run between Codex calls. Allow time for 204 ticket evaluations. See [the cross-provider results](EVALUATION.md#cross-provider-subscription-results) for per-role counts and paired replays.
+
 ## Reading the results
 
 Open the `Report` path printed by the command. For a single batch inspect `scores.exact`, `output.summary.byStatus` and `metrics.rows`. A successful command can include individual ticket failures. In comparison reports, inspect each arm’s `score.exact`, `failures`, `roles.judge.reached` (tickets), `roles.judge.calls` (candidate checks), `prompts` and `replay`. Independent runs can yield different matcher outputs. The replay isolates the judge’s effect on the same verified proposals.

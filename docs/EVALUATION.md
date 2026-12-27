@@ -206,6 +206,24 @@ The paced run at `fbeaf53` used `npm run batch:chatgpt -- --judge always`, one w
 
 The initial answer field agreed with the labels on every ticket. That alone cannot authorize an answer. INC-52445 and INC-18108 had no verified candidates after repair. On INC-16328 the proposed KB-014 did not survive verification. The judge rejected the remaining KB-009 alternative, changing one wrong outcome to another. On INC-26226 the judge rejected a correct KB-010 proposal. The [paired replay](../src/lib/eval/judge-replay.ts) on the same saved proposals showed one regression and no corrections. The 31/34 figure is a replay, with no separate live timing. No model ID was confirmed by the CLI in any of the 76 calls.
 
+## Cross-provider subscription results
+
+The [mixed-role commands](SUBSCRIPTION_TESTS.md#cross-provider-comparisons) pair Claude Code and ChatGPT through Codex. Both use subscriptions with API keys disabled. The runs used `3f75af6` with the setup-token adapter from [PR #46](https://github.com/alexhawat/aybitr2612/pull/46). Each pairing starts fresh on the same 34 reviewed development tickets and 27 KB articles. Only tier 3 runs, with low effort, automatic judging and a common 0.80 threshold, including Haiku. Only the Haiku 5.5 matcher uses the special prompt. Sonnet and Opus are version 5.6.
+
+ChatGPT denotes the requested `openai/gpt-5.6-luna`. Codex omitted served IDs, so these results are diagnostic and excluded from rankings. All comparisons use one worker with at least 16 seconds between Codex calls. Batch and ticket times include pacing. Comparing these times with the four-worker Claude runs would be misleading. Costs and token totals are unavailable.
+
+Raw counts the first matcher choice under the scoring protocol. Replay off removes judging from that same run’s verified proposals. Exact counts the final outcomes. Each count is out of 34. Judge calls count individual candidate checks.
+
+### Claude matching and ChatGPT judging
+
+| Matcher | Judge | Raw | Replay off | Exact | False matches | Failed | Matcher calls | Tickets judged | Judge calls | Batch s | Mean / p50 / p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Haiku | ChatGPT | 34 | 34 | 33 | 1 | 0 | 34 | 8 | 12 | 357.49 | 10513 / 7036 / 28673 |
+| Sonnet | ChatGPT | 34 | 34 | 33 | 1 | 0 | 34 | 4 | 8 | 254.38 | 7481 / 4614 / 43632 |
+| Opus | ChatGPT | 34 | 34 | 33 | 1 | 0 | 34 | 4 | 9 | 310.88 | 9143 / 6153 / 44214 |
+
+All three matchers correctly abstained on INC-84115, an offline integration runtime. In each run the ChatGPT judge accepted KB-015, a database network article. That changed a correct abstention into a false match each time. The replays showed no corrections. This is one repeated development case, not three distinct mistakes. All Claude matcher IDs were confirmed. There were no unavailable judges or processing failures.
+
 ## Development baseline with rules only
 
 Run `npm run eval -- --tiers 1` from the repository root. This uses the pinned 27-article snapshot, excludes the classifier and chat stages, and makes zero provider calls. The report in `out/eval/` records the source revision, file hashes, settings, per-ticket predictions and timings.
