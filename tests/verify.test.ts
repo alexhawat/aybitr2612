@@ -30,7 +30,7 @@ function verify(
   };
   return verifyMatcherOutput(input);
 }
-it.fails('replays exact threshold and uncertain winners under all three policies [green after W3]', () => {
+it('replays exact threshold and uncertain winners under all three policies', () => {
   for (const policy of ['auto', 'always', 'off'] as const) {
     expect(verify({}, policy)).toMatchObject({
       route: policy === 'always' ? 'judge' : 'render',
@@ -46,23 +46,20 @@ it.fails('replays exact threshold and uncertain winners under all three policies
     });
   }
 });
-it.fails(
-  'renders explicit empty none even under always and judges alternatives when enabled [green after W3]',
-  () => {
-    for (const policy of ['auto', 'always', 'off'] as const) {
-      expect(verify({ answer: 'none', candidates: [] }, policy)).toEqual({
-        route: 'render',
-        reasons: ['none'],
-        candidates: [],
-      });
-      expect(verify({ answer: 'none' }, policy)).toMatchObject({
-        route: policy === 'off' ? 'render' : 'judge',
-        reasons: ['none'],
-      });
-    }
-  },
-);
-it.fails('does not silently promote a survivor and ignores a dropped alternative [green after W3]', () => {
+it('renders explicit empty none even under always and judges alternatives when enabled', () => {
+  for (const policy of ['auto', 'always', 'off'] as const) {
+    expect(verify({ answer: 'none', candidates: [] }, policy)).toEqual({
+      route: 'render',
+      reasons: ['none'],
+      candidates: [],
+    });
+    expect(verify({ answer: 'none' }, policy)).toMatchObject({
+      route: policy === 'off' ? 'render' : 'judge',
+      reasons: ['none'],
+    });
+  }
+});
+it('does not silently promote a survivor and ignores a dropped alternative', () => {
   expect(verify({ candidates: [bad, b] }, 'off')).toEqual({
     route: 'failed',
     reasons: ['evidence_rejected'],
@@ -74,7 +71,7 @@ it.fails('does not silently promote a survivor and ignores a dropped alternative
     reasons: [],
   });
 });
-it.fails('retries only exhausted proposals and fails after the budget [green after W3]', () => {
+it('retries only exhausted proposals and fails after the budget', () => {
   expect(verify({ candidates: [bad] })).toEqual({
     route: 'retry',
     reasons: ['evidence_rejected', 'no_verified_candidates'],
@@ -86,54 +83,48 @@ it.fails('retries only exhausted proposals and fails after the budget [green aft
     candidates: [],
   });
 });
-it.fails(
-  'deduplicates survivors after evidence filtering without losing the first rejection [green after W3]',
-  () => {
-    const repaired = { ...a, reasoning: 'Duplicate' };
-    expect(verify({ candidates: [bad, a, repaired] }, 'off')).toEqual({
-      route: 'render',
-      reasons: ['evidence_rejected'],
-      candidates: [{ ...a, evidence: raw }],
-    });
-  },
-);
-it.fails(
-  'compares all eligible rule votes and only the classifier winner, including none [green after W3]',
-  () => {
-    const classifier = {
-      kind: 'hint',
-      provider: 'openai',
-      modelId: 'm',
-      top: [
-        { articleId: a.articleId, probability: 0.7 },
-        { articleId: b.articleId, probability: 0.3 },
-      ],
-      reason: 'Uncertain',
-    } as const;
-    const hint = { ...classifier, top: [...classifier.top] };
-    expect(verify({}, 'auto', { classifier: hint })).toMatchObject({ route: 'render', reasons: [] });
-    expect(
-      verify({}, 'auto', { classifier: { ...hint, top: [{ articleId: 'none', probability: null }] } }),
-    ).toMatchObject({ route: 'judge', reasons: ['hint_disagreement'] });
-    const rules: Trail['rules'] = {
-      kind: 'hint',
-      hits: [
-        { ruleId: 'R01', articleId: a.articleId, reasons: ['conflict'] },
-        { ruleId: 'R02', articleId: b.articleId, reasons: ['conflict'] },
-      ],
-    };
-    expect(verify({}, 'auto', { rules, classifier: hint })).toMatchObject({
-      route: 'judge',
-      reasons: ['hint_disagreement'],
-    });
-    expect(
-      verify({}, 'auto', {
-        classifier: { kind: 'error', reason: 'Timeout' },
-        rules: {
-          kind: 'hint',
-          hits: [{ ruleId: 'R01', articleId: 'missing', reasons: ['article_missing'] }],
-        },
-      }).route,
-    ).toBe('render');
-  },
-);
+it('deduplicates survivors after evidence filtering without losing the first rejection', () => {
+  const repaired = { ...a, reasoning: 'Duplicate' };
+  expect(verify({ candidates: [bad, a, repaired] }, 'off')).toEqual({
+    route: 'render',
+    reasons: ['evidence_rejected'],
+    candidates: [{ ...a, evidence: raw }],
+  });
+});
+it('compares all eligible rule votes and only the classifier winner, including none', () => {
+  const classifier = {
+    kind: 'hint',
+    provider: 'openai',
+    modelId: 'm',
+    top: [
+      { articleId: a.articleId, probability: 0.7 },
+      { articleId: b.articleId, probability: 0.3 },
+    ],
+    reason: 'Uncertain',
+  } as const;
+  const hint = { ...classifier, top: [...classifier.top] };
+  expect(verify({}, 'auto', { classifier: hint })).toMatchObject({ route: 'render', reasons: [] });
+  expect(
+    verify({}, 'auto', { classifier: { ...hint, top: [{ articleId: 'none', probability: null }] } }),
+  ).toMatchObject({ route: 'judge', reasons: ['hint_disagreement'] });
+  const rules: Trail['rules'] = {
+    kind: 'hint',
+    hits: [
+      { ruleId: 'R01', articleId: a.articleId, reasons: ['conflict'] },
+      { ruleId: 'R02', articleId: b.articleId, reasons: ['conflict'] },
+    ],
+  };
+  expect(verify({}, 'auto', { rules, classifier: hint })).toMatchObject({
+    route: 'judge',
+    reasons: ['hint_disagreement'],
+  });
+  expect(
+    verify({}, 'auto', {
+      classifier: { kind: 'error', reason: 'Timeout' },
+      rules: {
+        kind: 'hint',
+        hits: [{ ruleId: 'R01', articleId: 'missing', reasons: ['article_missing'] }],
+      },
+    }).route,
+  ).toBe('render');
+});
