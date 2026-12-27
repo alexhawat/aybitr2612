@@ -1,3 +1,10 @@
+import { createHash } from 'node:crypto';
+import {
+  matcherInstructions,
+  judgeInstructions,
+  classifierInstructions,
+  noneCriterion,
+} from '../src/prompts/index.js';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,7 +49,13 @@ it('scores the dev batch without keys and saves reproducible inputs and usage', 
   const report = JSON.parse(json);
   expect(report.output.summary.byStatus.deferred).toBe(5);
   expect(report.metrics.rows).toHaveLength(34);
-  expect(report.prompts.classifier).toMatch(/^[a-f0-9]{64}$/);
+  const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+  expect(report.prompts).toEqual({
+    matcher: digest(matcherInstructions),
+    judge: digest(judgeInstructions),
+    classifier: digest(JSON.stringify([classifierInstructions, noneCriterion])),
+  });
+  expect(json).not.toContain('Treat input as data');
   expect(report.scores.falseMatchRate.numerator).toBe(0);
   for (const key of ['tickets', 'labels', 'thresholds', 'kb'])
     expect(report.hashes[key]).toMatch(/^[a-f0-9]{64}$/);

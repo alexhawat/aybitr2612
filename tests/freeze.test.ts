@@ -164,6 +164,12 @@ describe('synthetic freeze', () => {
     await expect(assertFrozenConfig(root, config, env, hashes)).rejects.toThrow(ConfigError);
     await freezeConfig(root, args, env);
     await assertFrozenConfig(root, config, env, hashes);
+    const original = JSON.parse(await read());
+    expect(original.prompts.matcher).toMatch(/^[a-f0-9]{64}$/);
+    await put(manifest, { ...original, prompts: { ...original.prompts, matcher: '0'.repeat(64) } });
+    await expect(verifyFreeze(root)).rejects.toThrow(/prompt/i);
+    await expect(assertFrozenConfig(root, config, env, hashes)).rejects.toThrow(ConfigError);
+    await put(manifest, original);
     for (const field of ['tickets', 'labels', 'kb']) {
       await expect(
         assertFrozenConfig(root, config, env, { ...hashes, [field]: '0'.repeat(64) }),

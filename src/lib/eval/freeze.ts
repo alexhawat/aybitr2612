@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { promptVersions } from '../../prompts/versions.js';
 import { ConfigError, type RunConfig } from '../config.js';
 import { ThresholdsFileSchema } from '../schemas.js';
 export const manifest = 'eval/FREEZE.json';
@@ -20,6 +21,7 @@ const chatAuth = z
   })
   .nullable();
 const complete = dataOnly.extend({
+  prompts: z.strictObject({ classifier: digest, matcher: digest, judge: digest }),
   localSubscription: z.boolean(),
   concurrency: z.int().positive(),
   auth: z.strictObject({
@@ -92,6 +94,7 @@ export async function frozenSettings(
   };
   return verified.parse({
     hashes,
+    prompts: promptVersions,
     tiers: tiers.filter((tier) => tier !== 2 || tier2 !== null),
     models,
     concurrency: config.concurrency,

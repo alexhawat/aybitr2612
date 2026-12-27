@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { promptVersions } from '../prompts/versions.js';
 import { createScorer, runEvals } from '@mastra/core/evals';
 import { ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
 import { loadDataset, type Dataset } from '../lib/eval/datasets.js';
@@ -46,7 +47,7 @@ function runner({ rows, kb, ticketsFile, labels }: Dataset): RunArm {
   };
 }
 
-async function hash(path: string | URL) {
+async function hash(path: string) {
   return createHash('sha256')
     .update(await readFile(path))
     .digest('hex');
@@ -75,11 +76,7 @@ async function provenance(dataset: Dataset, config: Config) {
     auth,
     effort: CHAT_EFFORT,
     hashes: { ...dataset.hashes, thresholds: await hash(DEFAULTS.thresholdsFile) },
-    prompts: {
-      classifier: await hash(new URL('../mastra/classifiers/article-classifier.ts', import.meta.url)),
-      matcher: await hash(new URL('../mastra/agents/matcher.ts', import.meta.url)),
-      judge: await hash(new URL('../mastra/agents/judge.ts', import.meta.url)),
-    },
+    prompts: promptVersions,
   };
 }
 function previewModels(config: Config, count: number) {

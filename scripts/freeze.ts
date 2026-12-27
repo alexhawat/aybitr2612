@@ -4,6 +4,7 @@ import { link, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { z } from 'zod';
+import { promptVersions } from '../src/prompts/versions.js';
 import { parseEvalArgs } from '../src/lib/config.js';
 import { ArticlesSchema, RawTicketSchema } from '../src/lib/schemas.js';
 import { joinLabels } from '../src/lib/scoring.js';
@@ -94,6 +95,8 @@ export async function verifyFreeze(root: string) {
   const entry = record.parse(JSON.parse(await readFile(join(root, manifest), 'utf8')));
   const { hashes } = await readInputs(root);
   if (JSON.stringify(hashes) !== JSON.stringify(entry.hashes)) throw new Error('Frozen data hash mismatch');
+  if ('prompts' in entry && JSON.stringify(entry.prompts) !== JSON.stringify(promptVersions))
+    throw new Error('Frozen prompts differ');
   if ('thresholds' in entry && JSON.stringify(await thresholds(root)) !== JSON.stringify(entry.thresholds))
     throw new Error('Frozen thresholds differ');
   return entry;
