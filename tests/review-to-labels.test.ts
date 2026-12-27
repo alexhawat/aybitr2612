@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import set2 from '../eval/golden-set2-proposed.json';
 import proposals from '../eval/expected.json';
 import articles from '../data/kb-articles.json';
 import { reviewToLabels } from '../scripts/review-to-labels.js';
@@ -125,4 +126,21 @@ it('rejects a Set 2 workflow for the original source and swapped source IDs', ()
     const row = { ...response, external_id: ticket_id, source_id, workflow_id };
     expect(() => reviewToLabels([{ ...proposed, ticket_id }], lines(row), articles)).toThrow();
   }
+});
+
+it('pins the 50 unchanged challenge decisions without exposing private review metadata', async () => {
+  const labels = JSON.parse(await readFile('eval/golden-set2.json', 'utf8'));
+  expect(labels).toHaveLength(50);
+  expect(labels).toEqual(
+    set2.map(({ ticket_id, expected_status, expected_article_ids, evidence, notes }) => ({
+      ticket_id,
+      expected_status,
+      expected_article_ids,
+      evidence,
+      notes,
+      reviewed_by: 'human reviewer',
+      reviewed_at: '2026-12-27',
+      changed_in_review: false,
+    })),
+  );
 });
