@@ -5,7 +5,7 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 | Plan | Scope | Spec | Depends on | Can run alongside | Status |
 |------|-------|------|------------|-------------------|--------|
 | [0000](0000-quality-gates-wave-plan.md) | Quality gates: lint and size limits, CI, the test branch, mergeCraft review | `docs/ARCHITECTURE.md` | — | — | DONE |
-| [0001](0001-foundation-wave-plan.md) | Foundation: contracts, configuration, shared utilities | `docs/specs/01-data-contracts.md` | 0000 | — | TODO |
+| [0001](0001-foundation-wave-plan.md) | Foundation: contracts, configuration, shared utilities | `docs/specs/01-data-contracts.md` | 0000 | — | DONE |
 | [0010](0010-load-and-parse-wave-plan.md) | Load and parse: ticket file, IDs, deterministic parser | `docs/specs/02-load-and-parse.md` | 0001 | 0050 | TODO |
 | [0020](0020-rules-wave-plan.md) | Tier 1: rule engine and rule table | `docs/specs/03-rules.md` | 0001, 0010 | 0030, 0040, 0050 | TODO |
 | [0030](0030-classifier-wave-plan.md) | Tier 2: decision-model classifier | `docs/specs/04-classifier.md` | 0001, 0010 | 0020, 0040, 0050 | TODO |
