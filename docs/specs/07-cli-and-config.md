@@ -118,11 +118,11 @@ Apply the [data handling policy](../ARCHITECTURE.md#data-handling) to both comma
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Completed, including deferrals, partial ticket failures or an empty resolve batch |
-| 1 | Unexpected error, write failure, all tickets in a nonempty run failed, or no qualifying tuning result |
+| 0 | Completed with no failed resolve rows, including deferrals, abstentions or an empty batch. Evaluation can score partial failures |
+| 1 | Unexpected error, write failure, any failed resolve row, an entirely failed nonempty evaluation run, or no qualifying tuning result |
 | 2 | Invalid invocation, configuration, file-level input, requested evaluation set or unusable KB |
 
-A completed batch writes its results even if every ticket failed. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
+Resolve writes all rows and measurements before returning 1 for any `failed` row, even when other tickets succeeded. Check the current run's publication before consuming files after a write error. Evaluation counts processing failures against accuracy and still saves the report. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
 
 ## Live model checks
 

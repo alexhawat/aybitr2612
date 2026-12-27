@@ -16,8 +16,7 @@ async function main(argv: string[]) {
     return 1;
   }
   console.log(formatSummaryTable(output, metrics));
-  const { total, byStatus } = output.summary;
-  return total > 0 && byStatus.failed === total ? 1 : 0;
+  return output.summary.byStatus.failed > 0 ? 1 : 0;
 }
 
 try {
