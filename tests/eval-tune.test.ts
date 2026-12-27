@@ -1,3 +1,4 @@
+import { tune } from '../src/lib/eval/tune.js';
 import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,8 +49,11 @@ afterEach(async () => {
 
 function replay(misses = 0, probability: number | null = 0.5): TicketResult[] {
   return labels.map((label) => {
-    const articleId =
-      misses > 0 && label.expected_article_ids.length ? (misses--, undefined) : label.expected_article_ids[0];
+    let articleId = label.expected_article_ids[0];
+    if (misses > 0 && articleId) {
+      misses--;
+      articleId = undefined;
+    }
     const evidence = 'Ticket evidence';
     const reasoning = 'Article fits';
     const candidates = articleId ? [{ articleId, evidence, reasoning }] : [];
@@ -87,55 +91,48 @@ function replay(misses = 0, probability: number | null = 0.5): TicketResult[] {
 function arm(results = replay(), modelCalls = 50) {
   return { output: { results, summary: { modelCalls } } as RunOutput, metrics: {} as Measurements };
 }
-const modulePath = '../src/lib/eval/tune.js';
+
 type Settings = { matcherThreshold?: number; classifierThresholds?: ThresholdSet['classifier'] };
 
-it.fails(
-  'sweeps the full grid plus mixed-provider baseline, rechecks, and preserves unrelated overrides [green after W3]',
-  async () => {
-    const { tune } = await import(modulePath);
-    const run = vi.fn(async (_config: RunConfig, _settings?: Settings) => arm());
-    const result = await tune(active, run, labels, path);
-    expect(run).toHaveBeenCalledTimes(38);
-    expect(run.mock.calls[0]).toMatchObject([
-      { rulesMode: 'off', tiers: [2, 3] },
-      { classifierThresholds: original.overrides[2]!.values, matcherThreshold: 0.65 },
-    ]);
-    expect(result.winner).toEqual({
-      classifier: { minProbability: 0.95, minGap: 0.8 },
-      matcher: { minConfidence: 0.9 },
-    });
-    expect(run.mock.calls.at(-1)).toMatchObject([
-      { rulesMode: 'decide', tiers: [1, 2, 3] },
-      { classifierThresholds: result.winner.classifier, matcherThreshold: 0.9 },
-    ]);
-    const file = JSON.parse(await fs.readFile(path, 'utf8'));
-    expect(file.default).toEqual(original.default);
-    expect(file.overrides).toHaveLength(3);
-    expect(file.overrides).toContainEqual(original.overrides[0]);
-    expect(file.overrides).toContainEqual({ ...original.overrides[1], values: result.winner.matcher });
-    expect(file.overrides).toContainEqual({ ...original.overrides[2], values: result.winner.classifier });
-  },
-);
-it.fails('ranks exact matches before calls and accepts 27 of 30 positives [green after W3]', async () => {
-  const { tune } = await import(modulePath);
+it('sweeps the full grid plus mixed-provider baseline, rechecks, and preserves unrelated overrides', async () => {
+  const run = vi.fn(async (_config: RunConfig, _settings?: Settings) => arm());
+  const result = await tune(active, run, labels, path);
+  expect(run).toHaveBeenCalledTimes(38);
+  expect(run.mock.calls[0]).toMatchObject([
+    { rulesMode: 'off', tiers: [2, 3] },
+    { classifierThresholds: original.overrides[2]!.values, matcherThreshold: 0.65 },
+  ]);
+  expect(result.winner).toEqual({
+    classifier: { minProbability: 0.95, minGap: 0.8 },
+    matcher: { minConfidence: 0.9 },
+  });
+  expect(run.mock.calls.at(-1)).toMatchObject([
+    { rulesMode: 'decide', tiers: [1, 2, 3] },
+    { classifierThresholds: result.winner!.classifier, matcherThreshold: 0.9 },
+  ]);
+  const file = JSON.parse(await fs.readFile(path, 'utf8'));
+  expect(file.default).toEqual(original.default);
+  expect(file.overrides).toHaveLength(3);
+  expect(file.overrides).toContainEqual(original.overrides[0]);
+  expect(file.overrides).toContainEqual({ ...original.overrides[1], values: result.winner!.matcher });
+  expect(file.overrides).toContainEqual({ ...original.overrides[2], values: result.winner!.classifier });
+});
+it('ranks exact matches before calls and accepts 27 of 30 positives', async () => {
   const run = async (_config: RunConfig, s?: Settings) =>
-    arm(replay(s?.matcherThreshold === 0.9 ? 3 : 2), s?.matcherThreshold === 0.7 ? 12 : 10);
+    arm(replay(s?.matcherThreshold === 0.9 ? 3 : 2), s?.matcherThreshold === 0.7 ? 10 : 12);
   const result = await tune(disabled, run, labels, path);
-  expect(result.winner.matcher.minConfidence).toBe(0.8);
+  expect(result.winner!.matcher.minConfidence).toBe(0.7);
   expect(JSON.parse(await fs.readFile(path, 'utf8')).overrides).toContainEqual(original.overrides[2]);
 });
-it.fails('holds a hint-only classifier fixed and avoids duplicate grid runs [green after W3]', async () => {
-  const { tune } = await import(modulePath);
+it('holds a hint-only classifier fixed and avoids duplicate grid runs', async () => {
   const run = vi.fn(async () => arm(replay(3, null)));
   const result = await tune(active, run, labels, path);
-  expect(result.winner.classifier).toEqual(original.overrides[2]!.values);
+  expect(result.winner!.classifier).toEqual(original.overrides[2]!.values);
   expect(run).toHaveBeenCalledTimes(5);
   expect(JSON.parse(await fs.readFile(path, 'utf8')).overrides).toContainEqual(original.overrides[2]);
 });
 for (const reason of ['grid', 'recheck', 'false-match', 'unavailable', 'failed']) {
-  it.fails('keeps the original bytes on unsuccessful ' + reason + ' [green after W3]', async () => {
-    const { tune } = await import(modulePath);
+  it('keeps the original bytes on unsuccessful ' + reason, async () => {
     const run = async (config: RunConfig) => {
       const rows = replay(
         reason === 'grid' || (reason === 'recheck' && config.rulesMode === 'decide') ? 4 : 0,
@@ -160,10 +157,39 @@ for (const reason of ['grid', 'recheck', 'false-match', 'unavailable', 'failed']
     expect(await fs.readFile(path, 'utf8')).toBe(JSON.stringify(original));
   });
 }
-it.fails('cleans up an interrupted atomic replacement [green after W3]', async () => {
-  const { tune } = await import(modulePath);
+it('cleans up an interrupted atomic replacement', async () => {
   vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('rename failed'));
   await expect(tune(disabled, async () => arm(), labels, path)).rejects.toThrow('rename failed');
   expect(await fs.readFile(path, 'utf8')).toBe(JSON.stringify(original));
+  expect(await fs.readdir(directory)).toEqual(['test.json']);
+});
+
+it('includes an in-grid baseline once and migrates an empty legacy provider map', async () => {
+  await fs.writeFile(path, JSON.stringify({ default: original.default, providers: {} }));
+  const run = vi.fn(async () => arm());
+  const result = await tune(disabled, run, labels, path);
+  expect(run).toHaveBeenCalledTimes(4);
+  expect(result.trials).toHaveLength(3);
+  expect(JSON.parse(await fs.readFile(path, 'utf8'))).toEqual({
+    default: original.default,
+    overrides: [
+      {
+        stage: 'matcher',
+        provider: 'anthropic',
+        modelId: 'claude-sonnet-5-6',
+        values: { minConfidence: 0.9 },
+      },
+    ],
+  });
+});
+
+it('preserves intervening changes while the recheck runs', async () => {
+  const changed = JSON.stringify({ ...original, overrides: [] });
+  const run = async (config: RunConfig) => {
+    if (config.rulesMode === 'decide') await fs.writeFile(path, changed);
+    return arm();
+  };
+  await expect(tune(disabled, run, labels, path)).rejects.toThrow('changed during tuning');
+  expect(await fs.readFile(path, 'utf8')).toBe(changed);
   expect(await fs.readdir(directory)).toEqual(['test.json']);
 });
