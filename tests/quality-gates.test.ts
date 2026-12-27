@@ -230,6 +230,19 @@ describe('branch rules and review [W4]', () => {
     expect(methods(r)).toEqual(['merge']);
   });
 
+  it('does not require test to be up to date with main', () => {
+    // A promotion adds a merge commit to main that test does not have. Requiring
+    // an up-to-date head would block every later promotion.
+    const strict = (name: string) =>
+      (
+        ruleset(name).rules.find((x) => x.type === 'required_status_checks')!.parameters as {
+          strict_required_status_checks_policy: boolean;
+        }
+      ).strict_required_status_checks_policy;
+    expect(strict('protect-main.json')).toBe(false);
+    expect(strict('protect-test.json')).toBe(true);
+  });
+
   it('forbids deletion and force push on both branches', () => {
     for (const name of ['protect-test.json', 'protect-main.json']) {
       const types = ruleset(name).rules.map((x) => x.type);

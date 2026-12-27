@@ -8,7 +8,7 @@ parallel_with: []
 
 # Quality gates: lint and size limits, CI, the test branch, mergeCraft review — wave plan
 
-**Status:** Draft. Ready to start. Runs first: every later plan relies on its checks and its branch flow.
+**Status:** Built and promoted to `main` (pull requests 21 and 22). Open: apply the rulesets and add the `ANTHROPIC_API_KEY` secret (W4.4).
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0000-quality-gates` · one worktree, one PR, retargeted to `test` once W4 creates it (D17)
@@ -108,6 +108,7 @@ Recorded while executing this plan. Where one differs from a decision above, the
 | F6 | The mergeCraft workflow, its fallback script and its hash-locked requirements were copied from `alexhawat/my-ci` with one change: the reviewed base branch is `test`. | Not run here. It depends on the `alexhawat/mergeCraft` action being usable from this private repository. |
 | F7 | Stub modules are not excluded from coverage (D6). | The ratchet starts from the measured baseline, 79.82% lines and 86.84% branches of `src/lib`, so excluding them was unnecessary. |
 | F8 | A regular expression in a code span looked like a link to the link checker. | The checker ignores code spans and fenced blocks. |
+| F10 | After the first promotion, `main` holds a merge commit that `test` lacks, so a rule requiring an up-to-date head on `main` would block every later promotion. | `protect-main` does not require an up-to-date head. `protect-test` still does. |
 | F9 | Rulesets are in the tree but not applied. | Applying them is step W4.4, after the checks have reported once and the operator confirms the secret. |
 
 ## Out of scope
