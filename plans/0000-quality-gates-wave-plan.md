@@ -109,6 +109,7 @@ Recorded while executing this plan. Where one differs from a decision above, the
 | F7 | Stub modules are not excluded from coverage (D6). | The ratchet starts from the measured baseline, 79.82% lines and 86.84% branches of `src/lib`, so excluding them was unnecessary. |
 | F8 | A regular expression in a code span looked like a link to the link checker. | The checker ignores code spans and fenced blocks. |
 | F10 | After the first promotion, `main` holds a merge commit that `test` lacks, so a rule requiring an up-to-date head on `main` would block every later promotion. | `protect-main` does not require an up-to-date head. `protect-test` still does. |
+| F11 | On its first run mergeCraft failed before reviewing: `git fetch` could not authenticate. The workflow comes from a public repository and persists no checkout credential; this repository is private. | The two fetches in `mergecraft.yml` authenticate for one command each with the job token. Takes effect once the fix is on `main`. |
 | F9 | Rulesets are in the tree but not applied. | Applying them is step W4.4, after the checks have reported once and the operator confirms the secret. |
 
 ## Out of scope
