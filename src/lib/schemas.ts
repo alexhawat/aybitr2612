@@ -568,18 +568,31 @@ export type ExpectedLabel = z.infer<typeof ExpectedLabelSchema>;
 
 export const ExpectedLabelsSchema = z.array(ExpectedLabelSchema);
 
-export const ThresholdSetSchema = z.object({
-  classifier: z.object({
-    minProbability: z.number().min(0).max(1),
-    minGap: z.number().min(0).max(1),
-  }),
-  matcher: z.object({ minConfidence: z.number().min(0).max(1) }),
+export const ThresholdSetSchema = z.strictObject({
+  classifier: z.strictObject({ minProbability: unit, minGap: unit }),
+  matcher: z.strictObject({ minConfidence: unit }),
 });
 export type ThresholdSet = z.infer<typeof ThresholdSetSchema>;
 
-/** eval/thresholds.json: a default set, with optional overrides per provider. */
-export const ThresholdsFileSchema = z.object({
-  default: ThresholdSetSchema,
-  providers: z.partialRecord(DecisionProviderSchema, ThresholdSetSchema),
-});
+const identity = { provider: nonblank, modelId: nonblank };
+const override = z.discriminatedUnion('stage', [
+  z.strictObject({
+    ...identity,
+    stage: z.literal('classifier'),
+    values: ThresholdSetSchema.shape.classifier,
+  }),
+  z.strictObject({ ...identity, stage: z.literal('matcher'), values: ThresholdSetSchema.shape.matcher }),
+]);
+const overrides = z.array(override).refine((entries) => {
+  const keys = entries.map(({ stage, provider, modelId }) => JSON.stringify([stage, provider, modelId]));
+  return new Set(keys).size === entries.length;
+}, 'Duplicate stage, provider and model threshold override');
+
+export const ThresholdsFileSchema = z.union([
+  z.strictObject({ default: ThresholdSetSchema, overrides }),
+  // Older empty provider maps carry no model-specific data.
+  z
+    .strictObject({ default: ThresholdSetSchema, providers: z.strictObject({}) })
+    .transform(({ default: defaults }) => ({ default: defaults, overrides: [] })),
+]);
 export type ThresholdsFile = z.infer<typeof ThresholdsFileSchema>;
