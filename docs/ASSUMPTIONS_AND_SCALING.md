@@ -27,7 +27,7 @@ Keep candidate selection upstream of matching. Preserve the evidence checks, jud
 
 ## When do Tier 2 and the judge earn their place?
 
-Both are off by default because they did not help on the 148 tickets tested. A larger or real-world ticket set is where to test them again.
+Both are off by default because they did not help where they were tested. The judge was compared on the 84 development and Set 2 tickets, and the classifier on the 34 development tickets. Neither was run on the 64 independent tickets, which were scored once with rules and GPT-6 Luna only. A larger or real-world ticket set is where to test them again.
 
 | Stage | Why it may help at scale | What it needs first |
 |---|---|---|
