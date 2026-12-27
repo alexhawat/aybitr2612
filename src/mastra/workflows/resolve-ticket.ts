@@ -1,7 +1,7 @@
 /** Resolve one input position, isolating all failures at the row boundary. */
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { z } from 'zod';
-import type { RunConfig } from '../../lib/config.js';
+import { requireDistinctModels, type RunConfig } from '../../lib/config.js';
 import type { LoadedKb } from '../../lib/kb.js';
 import { measureCall, type AttemptUsage, type MeasurementRow, type Pricing } from '../../lib/measurements.js';
 import { parseTicket } from '../../lib/parse.js';
@@ -248,6 +248,7 @@ export async function routeTicket(
   deps: TicketDeps = {},
 ): Promise<RoutedTicket> {
   const start = performance.now();
+  requireDistinctModels(config.matcherModel, config.judgeModel);
   const { position } = row;
   const ticketId = 'ticket-' + position;
   const measurement: MeasurementRow = { position, ticketId, primaryMs: 0, stageMs: {}, calls: [] };

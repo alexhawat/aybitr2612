@@ -62,14 +62,16 @@ describe('synthetic freeze', () => {
     await verifyFreeze(root);
     const hashes = JSON.parse(await read()).hashes;
     for (const key of ['tickets', 'labels', 'kb']) expect(hashes[key]).toMatch(/^[a-f0-9]{64}$/);
-    await freezeConfig(root, ['--tiers', '1,3'], { OPENAI_API_KEY: 'synthetic-secret' });
+    await freezeConfig(root, ['--tiers', '1,3', '--judge', 'auto', '--judge-model', 'openai/gpt-6.3-astra'], {
+      OPENAI_API_KEY: 'synthetic-secret',
+    });
     const text = await read();
     expect(text).not.toContain('synthetic-secret');
     expect(text).not.toContain(fresh);
     expect(JSON.parse(text)).toMatchObject({
       hashes,
       tiers: [1, 3],
-      models: { classifier: null, matcher: 'openai/gpt-6-luna', judge: 'openai/gpt-6-luna' },
+      models: { classifier: null, matcher: 'openai/gpt-6-luna', judge: 'openai/gpt-6.3-astra' },
       concurrency: 4,
       localSubscription: false,
       auth: {
@@ -112,11 +114,14 @@ describe('synthetic freeze', () => {
   });
   it('rejects inconsistent frozen role modes, providers and concurrency', async () => {
     await freezeData(root);
-    await freezeConfig(root, ['--tiers', '1,3'], { OPENAI_API_KEY: 'synthetic-secret' });
+    await freezeConfig(root, ['--tiers', '1,3', '--judge', 'auto', '--judge-model', 'openai/gpt-6.3-astra'], {
+      OPENAI_API_KEY: 'synthetic-secret',
+    });
     const saved = JSON.parse(await read());
     for (const bad of [
       { localSubscription: true },
       { concurrency: 0 },
+      { models: { ...saved.models, judge: saved.models.matcher } },
       { auth: { ...saved.auth, judge: null } },
       { auth: { ...saved.auth, judge: { provider: 'openai', mode: 'subscription' } } },
       { auth: { ...saved.auth, matcher: { provider: 'anthropic', mode: 'api' } } },

@@ -1,12 +1,12 @@
 # 04 Classifier (tier 2)
 
-When tier 2 is the first enabled tier or [03](03-rules.md) leaves a ticket open, a Mastra `Classifier` asks one typed question. It can select an article or, if enabled, pass the ticket to [05](05-matcher-verify-judge.md). See [07](07-cli-and-config.md) for provider selection, credentials and call limits.
+Tier 2 defaults to off. When enabled as the first stage or after [03](03-rules.md) leaves a ticket open, a Mastra `Classifier` asks one typed question. It can select an article or, if enabled, pass the ticket to [05](05-matcher-verify-judge.md). See [07](07-cli-and-config.md) for provider selection, credentials and call limits.
 
 ## Request
 
 Import the static question and `none` criterion from [classifier.json](../../src/prompts/classifier.json) through the [prompt loader](../../src/prompts/index.ts). Build the remaining options from the validated KB for the current batch.
 
-Use one of the two native decision providers below. The model IDs are candidates pending live verification with the installed SDK.
+Use one of the two native decision providers below. OpenAI Decisions ran on development tickets. Jev still awaits live verification.
 
 | Selection | Decision model factory | Credential |
 | --- | --- | --- |
