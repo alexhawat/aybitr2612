@@ -68,6 +68,25 @@ function categoryFields(category: string | null) {
   return { categoryArea, categoryRule, defaultCategory };
 }
 
+const operation = /^Operation on target (.+?) failed:\s*/;
+const activity = /^Activity failed because an inner activity failed; Inner activity name: (.+?), Error:\s*/;
+
+function unwrap(message: string) {
+  const cleaned = message.replace(/Please see attachment for flow details\.$/, '').trim();
+  const truncated = cleaned.includes("'Type=") && !cleaned.endsWith("'");
+  const targetChain: string[] = [];
+  let remaining = cleaned;
+  while (remaining) {
+    const prefix = operation.exec(remaining) ?? activity.exec(remaining);
+    if (!prefix) break;
+    targetChain.push(prefix[1]!);
+    remaining = remaining.slice(prefix[0].length);
+  }
+  const wrapperOnly = remaining === 'Activity failed because an inner activity failed';
+  const innermostError = wrapperOnly ? '' : remaining;
+  return { targetChain, innermostError, wrapperOnly, truncated };
+}
+
 /** Position is one-based. Direct callers may supply empty text even though the loader rejects it. */
 export function parseTicket(raw: RawTicket, position: number): ParsedTicket {
   const rawText = raw.ticket_info;
@@ -76,7 +95,7 @@ export function parseTicket(raw: RawTicket, position: number): ParsedTicket {
   const { structured, title, values } = readHeaders(headers, hasBlock);
   const category = values.get('Category') || null;
   const { categoryArea, categoryRule, defaultCategory } = categoryFields(category);
-  const innermostError = structured ? message : text.trim();
+  const { targetChain, innermostError, wrapperOnly, truncated } = unwrap(structured ? message : text.trim());
   return {
     rawText,
     id: resolveTicketId(raw, position),
@@ -88,14 +107,14 @@ export function parseTicket(raw: RawTicket, position: number): ParsedTicket {
     categoryArea,
     categoryRule,
     description,
-    targetChain: [],
+    targetChain,
     innermostError,
     flags: {
       hasDescription,
       defaultCategory,
       emptyError: !innermostError,
-      wrapperOnly: false,
-      truncated: false,
+      wrapperOnly,
+      truncated,
     },
   };
 }

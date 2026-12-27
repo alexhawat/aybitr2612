@@ -107,7 +107,7 @@ it('normalizes CR and CRLF only on the working copy', () => {
     expect(parse(rawText)).toEqual({ ...original, rawText });
   }
 });
-it.fails('extracts seven operations outermost first [green after W4]', () => {
+it('extracts seven operations outermost first', () => {
   expect(sample('29772')).toMatchObject({
     targetChain: [
       'Raw Vault Load Frequent',
@@ -121,7 +121,7 @@ it.fails('extracts seven operations outermost first [green after W4]', () => {
     innermostError: expect.stringMatching(/^FUNCTION ERROR:/),
   });
 });
-it.fails('recognizes platform errors and empty tails [green after W4]', () => {
+it('recognizes platform errors and empty tails', () => {
   expect(sample('64810')).toMatchObject({
     targetChain: [],
     innermostError: 'InternalServerError executing request',
@@ -132,7 +132,7 @@ it.fails('recognizes platform errors and empty tails [green after W4]', () => {
     flags: { emptyError: true, wrapperOnly: false },
   });
 });
-it.fails('distinguishes a pure wrapper from an inner SQL exception [green after W4]', () => {
+it('distinguishes a pure wrapper from an inner SQL exception', () => {
   const pure = sample('76510');
   expect(pure.targetChain.at(-1)).toBe('Switch');
   expect(pure).toMatchObject({ innermostError: '', flags: { wrapperOnly: true, emptyError: true } });
@@ -141,19 +141,19 @@ it.fails('distinguishes a pure wrapper from an inner SQL exception [green after 
   expect(sql.innermostError).toContain('Cannot connect to SQL Database');
   expect(sql.flags.wrapperOnly).toBe(false);
 });
-it.fails('removes only a trailing attachment sentence [green after W4]', () => {
+it('removes only a trailing attachment sentence', () => {
   expect(sample('19494').innermostError).toBe(
     'Folder already exists at path: "<DATA_LAKE>".staging.CMMS.<ENTITY>.',
   );
   const interior = 'Please see attachment for flow details. Further details.';
   expect(parse(interior).innermostError).toBe(interior);
 });
-it.fails('checks truncation before unwrapping and excludes descriptions [green after W4]', () => {
+it('checks truncation before unwrapping and excludes descriptions', () => {
   for (const id of ['57931', '21265']) expect(sample(id).flags.truncated).toBe(true);
   expect(parse("Message:\r\n'Type=Sql'\r\n\r\nDescription:\r\nmore").flags.truncated).toBe(false);
   expect(parse("Operation on target 'Type=s failed: bad").flags.truncated).toBe(true);
 });
-it.fails('handles bare and empty text without unwrapping quoted fragments [green after W4]', () => {
+it('handles bare and empty text without unwrapping quoted fragments', () => {
   expect(parse('')).toMatchObject({
     id: 'ticket-7',
     title: null,
