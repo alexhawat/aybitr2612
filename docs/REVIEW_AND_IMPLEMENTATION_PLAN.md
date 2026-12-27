@@ -582,3 +582,26 @@ The eight Set 2 proposed `no_match` tickets are mandatory negative regressions f
 `tests/rules-negative-set2.test.ts` executes all eight against every Tier 1 rule and requires exactly `{ "kind": "none" }`. A hint, veto, conflict, or decision is not an acceptable substitute. With Tier 1 alone these tickets defer; only a later model stage may conclude `no_match`.
 
 These labels are proposed pending human review. Do not weaken a negative test to increase rule coverage. Any future change to these outcomes requires a newly reviewed label and an explicit rule decision.
+
+---
+
+# Appendix B — Required holdout negative regressions
+
+The ten proposed `no_match` tickets from the supplied 64-ticket holdout review source are also mandatory negative regressions. Their complete error excerpts, tempting article matches, root-cause distinctions, and explanations are maintained in [holdout negative regressions](NEGATIVE_REGRESSIONS_HOLDOUT.md).
+
+| Ticket | Closest tempting article(s) | Required distinction |
+|---|---|---|
+| HOLD-0003 | KB-004, KB-005 | Deadlock, not dropped connection or duplicate hash |
+| HOLD-0018 | KB-001, KB-008 | Storage write denial with folder absent, not folder collision/SQL grant |
+| HOLD-0019 | KB-005 | Missing foreign-key parent, not duplicate hash |
+| HOLD-0022 | KB-012, KB-013 | Text length, with key and enum checks passed |
+| HOLD-0025 | KB-022 | HTTP 429 quota exhaustion, not transient 502 |
+| HOLD-0030 | KB-019, KB-021 | Invalid Oracle synonym, not client OOM/missing ODS column |
+| HOLD-0033 | KB-009, KB-011 | Known numeric overflow, not opaque wrapper/date parse |
+| HOLD-0045 | KB-014, KB-008 | Expired SQL password, not availability/procedure permission |
+| HOLD-0047 | KB-026 | Localized duplicate-mapping overcount, not broad undercount |
+| HOLD-0063 | KB-017 | Expired Central token, not landing-service outage |
+
+`tests/rules-negative-holdout.test.ts` executes all ten against every Tier 1 rule in both decision and hint modes and requires exactly `{ "kind": "none" }`. A hint, veto, conflict, or decision is not acceptable. Tier 1 alone defers these tickets; only a later model stage may conclude `no_match`.
+
+These labels are proposed pending human review. Because these examples have now informed implementation work, they are regression cases and must be excluded from any future claim of independent holdout scoring. The complete 64-ticket source remains outside this PR; only the ten focused negative fixtures are included. Do not weaken a negative test to increase rule coverage. Any future change to these outcomes requires a newly reviewed label and an explicit rule decision.
