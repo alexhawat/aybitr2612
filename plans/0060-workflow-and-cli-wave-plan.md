@@ -251,6 +251,6 @@ Dev scored 34/34 exact against the reviewed labels, including 30/30 articles and
 
 [Local subscription diagnostics](../docs/SUBSCRIPTION_TESTS.md) remain separate from the resolver. The [mixed-role results](../docs/EVALUATION.md#cross-provider-subscription-results) are development evidence only.
 
-## Defaults follow-up in PR_LINK
+## Defaults follow-up in [PR #57](https://github.com/alexhawat/aybitr2612/pull/57)
 
 Rules and verified matching are the provisional default. Prefer GPT-6 Luna, then Sonnet 5.6 for Anthropic alone. Tier 2 and judging require separate opt-ins. [Model selection](../docs/specs/07-cli-and-config.md#tier-3-defaults) requires a distinct judge when enabled.
