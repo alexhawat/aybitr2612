@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { ticket } from './fixtures/tickets.js';
 import snapshot from '../data/kb-articles.json';
 import type { Trail, ParsedTicket } from '../src/lib/schemas.js';
-const { renderResult, renderFailure } = await import('../src/lib/' + 'render.js');
+import { renderResult, renderFailure } from '../src/lib/render.js';
 
 const articles = snapshot;
 const quote = '“First”  result\r\nsecond line';
@@ -55,7 +55,7 @@ const judgement: Trail = {
   },
 };
 
-it.fails('renders three KB-009 wrappers with all steps and no inferred leaf [green after W2]', () => {
+it('renders three KB-009 wrappers with all steps and no inferred leaf', () => {
   for (const id of ['INC-76510', 'INC-39260', 'INC-92238']) {
     const t = parsed(id, true);
     const evidence = 'Activity failed because an inner activity failed';
@@ -71,7 +71,7 @@ it.fails('renders three KB-009 wrappers with all steps and no inferred leaf [gre
     });
   }
 });
-it.fails('renders named failures and the SQL leaf as matches [green after W2]', () => {
+it('renders named failures and the SQL leaf as matches', () => {
   for (const [id, index] of [
     ['INC-38140', 16],
     ['INC-26226', 10],
@@ -91,7 +91,7 @@ it.fails('renders named failures and the SQL leaf as matches [green after W2]', 
     else expect(row).toHaveProperty('action', article.resolution_steps[0]);
   }
 });
-it.fails('uses the export check only on a wait timeout when present [green after W2]', () => {
+it('uses the export check only on a wait timeout when present', () => {
   const t = { ...parsed(), targetChain: ['Wait for non-empty file'], innermostError: 'Activity timed out' };
   const input = { ...base, ticket: t, trail: rule('KB-017', quote) };
   expect(renderResult(input)).toHaveProperty('action', articles[16]!.resolution_steps[2]);
@@ -100,55 +100,49 @@ it.fails('uses the export check only on a wait timeout when present [green after
   ).not.toHaveProperty('action');
   expect(renderResult({ ...input, ticket: parsed() })).not.toHaveProperty('action');
 });
-it.fails(
-  'summarizes classifier decisions from descriptions and defers unresolved hints [green after W2]',
-  () => {
-    const articleId = 'KB-026';
-    const classifier = { provider: 'openai', modelId: 'm', top: [{ articleId, probability: 1 }] } as const;
-    const common = { ...classifier, top: [...classifier.top] };
-    const t = { ...parsed(), innermostError: '', description: '\n  ' + 'x'.repeat(220) + '\nnext' };
-    const row = renderResult({
-      ...base,
-      ticket: t,
-      trail: { classifier: { ...common, kind: 'decided', articleId } },
-    });
-    expect(row).toMatchObject({
-      decidedBy: 'classifier',
-      summary: articles[25]!.title + ' - ' + 'x'.repeat(200),
-    });
-    expect(row).not.toHaveProperty('evidence');
-    const trail = { classifier: { ...common, kind: 'hint', reason: 'veto' } } as const;
-    const deferred = renderResult({ ...base, tiers: [2], trail });
-    expect(deferred).toMatchObject({ status: 'deferred', trail, flags: { lowConfidence: false } });
-    for (const key of ['articleId', 'resolutionSteps', 'decidedBy', 'nearest'])
-      expect(deferred).not.toHaveProperty(key);
-    expect(renderResult({ ...base, tiers: [1], trail: { rules: { kind: 'none' } } })).toHaveProperty(
-      'status',
-      'deferred',
-    );
-  },
-);
-it.fails(
-  'uses final verified spans and distinguishes matcher from changed judge answer [green after W2]',
-  () => {
-    const direct = renderResult({
-      ...base,
-      trail: { matcher, verify: { route: 'render', reasons: [], candidates } },
-    });
-    expect(direct).toMatchObject({ ...first, summary: matcher.summary, decidedBy: 'matcher' });
-    expect(renderResult({ ...base, trail: judgement })).toMatchObject({
-      ...second,
-      decidedBy: 'matcher+judge',
-      summary: articles[10]!.title,
-      articleTitle: articles[10]!.title,
-      flags: { lowConfidence: true },
-    });
-    expect(() =>
-      renderResult({ ...base, ticket: { ...parsed(), rawText: 'missing' }, trail: judgement }),
-    ).toThrow();
-  },
-);
-it.fails('distinguishes rejection, unavailability and direct none for a wrapper [green after W2]', () => {
+it('summarizes classifier decisions from descriptions and defers unresolved hints', () => {
+  const articleId = 'KB-026';
+  const classifier = { provider: 'openai', modelId: 'm', top: [{ articleId, probability: 1 }] } as const;
+  const common = { ...classifier, top: [...classifier.top] };
+  const t = { ...parsed(), innermostError: '', description: '\n  ' + 'x'.repeat(220) + '\nnext' };
+  const row = renderResult({
+    ...base,
+    ticket: t,
+    trail: { classifier: { ...common, kind: 'decided', articleId } },
+  });
+  expect(row).toMatchObject({
+    decidedBy: 'classifier',
+    summary: articles[25]!.title + ' - ' + 'x'.repeat(200),
+  });
+  expect(row).not.toHaveProperty('evidence');
+  const trail = { classifier: { ...common, kind: 'hint', reason: 'veto' } } as const;
+  const deferred = renderResult({ ...base, tiers: [2], trail });
+  expect(deferred).toMatchObject({ status: 'deferred', trail, flags: { lowConfidence: false } });
+  for (const key of ['articleId', 'resolutionSteps', 'decidedBy', 'nearest'])
+    expect(deferred).not.toHaveProperty(key);
+  expect(renderResult({ ...base, tiers: [1], trail: { rules: { kind: 'none' } } })).toHaveProperty(
+    'status',
+    'deferred',
+  );
+});
+it('uses final verified spans and distinguishes matcher from changed judge answer', () => {
+  const direct = renderResult({
+    ...base,
+    trail: { matcher, verify: { route: 'render', reasons: [], candidates } },
+  });
+  expect(direct).toMatchObject({ ...first, summary: matcher.summary, decidedBy: 'matcher' });
+  expect(renderResult({ ...base, trail: judgement })).toMatchObject({
+    ...second,
+    decidedBy: 'matcher+judge',
+    summary: articles[10]!.title,
+    articleTitle: articles[10]!.title,
+    flags: { lowConfidence: true },
+  });
+  expect(() =>
+    renderResult({ ...base, ticket: { ...parsed(), rawText: 'missing' }, trail: judgement }),
+  ).toThrow();
+});
+it('distinguishes rejection, unavailability and direct none for a wrapper', () => {
   const t = parsed('INC-84115');
   const candidates = [{ ...first, evidence: 'integration runtime' }];
   const trail: Trail = {
@@ -178,22 +172,19 @@ it.fails('distinguishes rejection, unavailability and direct none for a wrapper 
   expect(none).toMatchObject({ status: 'no_match', action: expect.stringMatching(/child/i) });
   expect(none).not.toHaveProperty('nearest');
 });
-it.fails(
-  'fails before selection, preserves the trail and never echoes provider data [green after W2]',
-  () => {
-    const error = 'Authorization: Bearer sk-planted\nPrompt: hidden\nResponse: secret';
-    const trail = rule('KB-009', quote);
-    const row = renderResult({ ...base, trail, failure: { stage: 'render', error } });
-    expect(row).toMatchObject({ status: 'failed', trail, flags: { lowConfidence: false } });
-    expect(JSON.stringify(row)).not.toMatch(/planted|Authorization|hidden|secret/);
-    expect(row).not.toHaveProperty('resolutionSteps');
-    expect(renderFailure('ticket-1', 'Missing ticket_info', true)).toMatchObject({
-      summary: 'The input row failed validation.',
-      error: 'Missing ticket_info',
-      trail: {},
-    });
-    expect(
-      renderResult({ ...base, tiers: [2], trail: { classifier: { kind: 'error', reason: 'Timeout' } } }),
-    ).toHaveProperty('status', 'failed');
-  },
-);
+it('fails before selection, preserves the trail and never echoes provider data', () => {
+  const error = 'Authorization: Bearer sk-planted\nPrompt: hidden\nResponse: secret';
+  const trail = rule('KB-009', quote);
+  const row = renderResult({ ...base, trail, failure: { stage: 'render', error } });
+  expect(row).toMatchObject({ status: 'failed', trail, flags: { lowConfidence: false } });
+  expect(JSON.stringify(row)).not.toMatch(/planted|Authorization|hidden|secret/);
+  expect(row).not.toHaveProperty('resolutionSteps');
+  expect(renderFailure('ticket-1', 'Missing ticket_info', true)).toMatchObject({
+    summary: 'The input row failed validation.',
+    error: 'Missing ticket_info',
+    trail: {},
+  });
+  expect(
+    renderResult({ ...base, tiers: [2], trail: { classifier: { kind: 'error', reason: 'Timeout' } } }),
+  ).toHaveProperty('status', 'failed');
+});
