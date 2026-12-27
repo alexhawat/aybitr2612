@@ -31,6 +31,16 @@ It runs, in order: `lint`, `format:check`, `typecheck`, `coverage` (which runs t
 
 The required checks are enforced by the rulesets in `.github/rulesets/`, which an administrator applies through the GitHub API.
 
+```bash
+gh api -X POST repos/alexhawat/aybi-ticket-resolver/rulesets --input .github/rulesets/protect-main.json
+```
+
+```bash
+gh api -X POST repos/alexhawat/aybi-ticket-resolver/rulesets --input .github/rulesets/protect-test.json
+```
+
+Apply `protect-test` only once `mergeCraft review` has passed on a pull request, because it makes that check required.
+
 ## Review
 
 mergeCraft reviews every pull request into `test` (`.github/workflows/mergecraft.yml`). It waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
