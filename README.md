@@ -6,7 +6,7 @@ A Mastra workflow for proposing a knowledge base article and its resolution step
 
 ## Reviewer quick start
 
-Use Node.js 22.13 or later and npm. The current review branch is `test`.
+Use Node.js 22.x (22.13 or newer in that series) and npm. The current review branch is `test`.
 
 1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
 2. Install the locked dependencies with `npm ci`.
@@ -23,18 +23,18 @@ Save a UTF-8 JSON array as `my-tickets.json`. Each entry needs nonblank `ticket_
 [
   {
     "id": "OPS-17",
-    "ticket_info": "Daily warehouse load failed.\nInternalServerError executing request"
+    "ticket_info": "Message:\nInternalServerError executing request"
   }
 ]
 ```
 
-Run `npm run resolve -- my-tickets.json --out out/my-results.json`. Use a separate output path for each batch you want to keep. A deferred ticket needs further investigation. For `needs_child_error`, inspect the failing child run before applying a fix.
+Try `npm run resolve -- my-tickets.json --tiers 1 --offline-kb --out out/my-results.json` without a key. The example matches KB-025. With a configured provider, run `npm run resolve -- my-tickets.json --out out/my-results.json`. Use a separate output path for each batch you want to keep. A deferred ticket needs further investigation. For `needs_child_error`, inspect the failing child run before applying a fix.
 
 **Data handling.** Enabled models send ticket content and KB information to the configured providers and may incur charges. Use approved inputs. The `--offline-kb` flag selects the local KB snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
 
 ## Check the current checkout
 
-Use Node.js 22.13 or later. From the repository root, run the following commands. The tests use local fixtures and require no model key.
+Use Node.js 22.x (22.13 or newer in that series). From the repository root, run the following commands. The tests use local fixtures and require no model key.
 
 ```sh
 npm ci
