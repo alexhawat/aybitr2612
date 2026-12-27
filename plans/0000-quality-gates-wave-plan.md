@@ -8,7 +8,7 @@ parallel_with: []
 
 # Quality gates: lint and size limits, CI, the test branch, mergeCraft review — wave plan
 
-**Status:** Built and promoted to `main` (pull requests 21 and 22). Open: apply the rulesets and add the `ANTHROPIC_API_KEY` secret (W4.4).
+**Status:** Built and promoted to `main` (pull requests 21 to 24). The `ANTHROPIC_API_KEY` secret is set. Open: confirm a mergeCraft review on a live pull request, then apply the rulesets (W4.4).
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0000-quality-gates` · one worktree, one PR, retargeted to `test` once W4 creates it (D17)
