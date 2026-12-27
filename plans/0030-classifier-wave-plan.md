@@ -8,7 +8,7 @@ parallel_with: [0020, 0040, 0050]
 
 # Tier 2: decision-model classifier — wave plan
 
-**Status:** Implementation verified. PR pending.
+**Status:** DONE · [PR #37](https://github.com/alexhawat/aybi-ticket-resolver/pull/37) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0030-classifier` · one worktree, one PR into `test`
@@ -90,7 +90,7 @@ Rule evaluation (0020). The matcher (0040). Deferral and failure routing (0060).
 | W2 | `wave-plan-executor` · `test-creator` (W2.R) | State, question, provider call | spec 04 §Request | [x] |
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | The five cases | spec 04 §Validate and route | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -190,7 +190,7 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 2 classifier` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 2 classifier` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
@@ -199,7 +199,7 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 - [x] The request matches spec 04 exactly
 - [x] All five validation cases are implemented and tested
 - [x] Thresholds are inclusive and rule votes can veto
-- [ ] WV `pass`; PR open
+- [x] WV `pass`; PR open
 
 ## Traceability
 
