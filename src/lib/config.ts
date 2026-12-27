@@ -10,8 +10,7 @@ export const DEFAULTS = {
   thresholdsFile: 'eval/thresholds.json',
 } as const;
 
-// The first ID is the default. Wave 0080 confirmed all three Anthropic IDs in both roles.
-// OpenAI and the decision providers still await live qualification.
+// The first ID is the default. Wave 0080 confirmed all five chat IDs in both roles.
 const chatModels = {
   openai: ['openai/gpt-6-luna', 'openai/gpt-6.3-astra'],
   anthropic: ['anthropic/claude-sonnet-5-6', 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-6'],
