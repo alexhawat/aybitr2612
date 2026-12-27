@@ -8,7 +8,7 @@ Score the registered Mastra workflow with `runEvals` and a deterministic code sc
 | --- | --- | --- | --- |
 | `dev` (default) | `data/tickets.json` | [eval/golden.json](../../eval/golden.json) | 34 reviewed examples for development, comparisons and tuning |
 | `challenge` | `data/tickets-set2.json` | [reviewed Set 2 labels](../../eval/golden-set2.json) | 50 regression cases. Some already influenced rules |
-| `heldout` | `data/tickets-heldout.json` | `eval/golden-heldout.json` | Fresh, independently reviewed final test, pending creation |
+| `heldout` | `data/tickets-heldout.json` | `eval/golden-heldout.json` | 64 independently reviewed tickets, private operator files |
 
 The [original review](../../hitl/aybi-ground-truth-review.raw.jsonl) is the provenance for dev. The Set 2 export stays private. Publish the confirmed labels with reviewer role and review date only. [Set 2 proposals](../../eval/golden-set2-proposed.json) are for review only. Never substitute them for approved labels. Require `reviewed_by` and `reviewed_at` on each scored label. If either file or approval is missing, name the affected set and stop before scoring. `all` requires all three sets. Always report each separately.
 
@@ -22,7 +22,7 @@ Validate the [01](01-data-contracts.md) contracts and require nonempty evaluatio
 
 Fingerprint [the static role prompts](../ARCHITECTURE.md#prompt-files) with SHA-256 over UTF-8. For matcher and judge, hash the exact joined instructions. For the classifier, hash the JSON serialization of the ordered pair of instructions and `none` criterion. The separate KB hash covers dynamic choices. Include all three digests in reports and the frozen configuration.
 
-Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest.
+Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest. Publish [the manifest](../../eval/FREEZE.json) and aggregate metrics only. Public CI checks the KB hash, prompt versions, thresholds and pinned settings. The operator verifies both private hashes before scoring. The evaluated configuration uses Tier 1 decisions, then `openai/gpt-6-luna` over the API at 0.80 with concurrency four. Tier 2 and the judge are off.
 
 ## Scoring
 

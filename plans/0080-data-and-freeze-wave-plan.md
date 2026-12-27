@@ -8,7 +8,7 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Holdout review, freeze and independent scoring remain open. API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
+**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Holdout review and the configuration freeze are complete. Independent scoring is next. API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `8c0d05fb18ec5171df98f1cbce2e330ace0f77f1` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
@@ -101,7 +101,7 @@ Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after 
 | W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
 | W1 | `test-creator` | RED suite | — | [x] |
 | W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [x] |
-| W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [ ] |
+| W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [x] |
 | W4 | `wave-plan-executor` (gate `chat-key`) | Live qualification and dev baseline | `docs/EVALUATION.md` | [x] |
 | W5 | `wave-plan-executor` (gates `chat-key`, optional `decision-key`) | Comparisons and tuning | `docs/EVALUATION.md` | [x] |
 | W6 | `wave-plan-executor` | Freeze and score the holdout once | `docs/EVALUATION.md` | [ ] |
@@ -110,7 +110,7 @@ Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after 
 
 ## Execution order & parallelism
 
-W2 is complete. W3 awaits independent review. W4 and W5 used development data only and proceeded in order while review was pending. W6 requires all four preceding steps.
+W2 and W3 are complete. W4 and W5 used development data only and proceeded in order while review was pending. W6 requires all four preceding steps.
 
 | File | Waves / plans | Note |
 |------|---------------|------|
@@ -159,11 +159,11 @@ At initial verification on 2026-12-27, baseline CI passed and both review gates 
 
 **Owner:** operator (gate `holdout-author`) · `wave-plan-executor` (freeze only)
 
-[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. The original review remains useful. After its export arrives, keep the 54 independent answers and present only ten fresh cases for [separate review](../docs/EVALUATION.md#review-and-freeze-procedure). W3 remains open until both exports are validated and the independent set is frozen.
+[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. PIN_PR published the [freeze](../eval/FREEZE.json). The two exports provided 54 retained answers and ten independent replacements. Across 64 rows, ID and near-text overlap counts were both zero. Operator files remain private. Public CI verifies the public inputs and configuration, while the operator verifies all three hashes.
 
-- [ ] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
-- [ ] **W3.2** Run the overlap check by script and record only its counts.
-- [ ] **W3.3** Write the data hashes into `eval/FREEZE.json` (D3). `tests/freeze.test.ts` data checks pass. Commit `eval: add the holdout and its content hashes`.
+- [x] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
+- [x] **W3.2** Run the overlap check by script and record only its counts.
+- [x] **W3.3** Write the data hashes into `eval/FREEZE.json` (D3). `tests/freeze.test.ts` data checks pass. Commit `eval: add the holdout and its content hashes`.
 
 **Wave acceptance:** the holdout exists, is hashed, and has not been read by a development wave.
 
@@ -195,15 +195,15 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 
 ### API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54)
 
-All five pinned chat models passed separate matcher and judge smoke checks. The [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison) uses seven configurations with and without Tier 1. Whenever judging is enabled, explicitly select a different model from the matcher. Apply this selection rule to the final configuration too. [PR #57](https://github.com/alexhawat/aybitr2612/pull/57) enforces distinct IDs and disables judging by default. No configuration is frozen.
+All five pinned chat models passed separate matcher and judge smoke checks. The [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison) uses seven configurations with and without Tier 1. Whenever judging is enabled, explicitly select a different model from the matcher. Apply this selection rule to the final configuration too. [PR #57](https://github.com/alexhawat/aybitr2612/pull/57) enforces distinct IDs and disables judging by default. The original comparison preceded the configuration freeze.
 
-The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. [PR #56](https://github.com/alexhawat/aybitr2612/pull/56) and [PR #60](https://github.com/alexhawat/aybitr2612/pull/60) subsequently raised [offline Tier 1 coverage](../docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) to 63/84. Recheck the final configuration before freezing. Do not rank incomplete model confirmations or use the holdout for tuning.
+The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. [PR #56](https://github.com/alexhawat/aybitr2612/pull/56) and [PR #60](https://github.com/alexhawat/aybitr2612/pull/60) subsequently raised [offline Tier 1 coverage](../docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) to 63/84. Recheck the configuration at the frozen revision. Do not rank incomplete model confirmations or use the holdout for tuning.
 
 ## Wave W6 — Freeze and holdout
 
 **Owner:** `wave-plan-executor` · **Docs:** `docs/EVALUATION.md`
 
-- [ ] **W6.1** Follow the [evaluation appendix](../docs/EVALUATION.md) with the selected API settings. Write the frozen configuration into `eval/FREEZE.json`. Commit `eval: freeze the configuration`.
+- [x] **W6.1** Follow the [evaluation appendix](../docs/EVALUATION.md) with the selected API settings. Write the frozen configuration into `eval/FREEZE.json`. Commit `eval: freeze the configuration`.
 - [ ] **W6.2** Run the regression checks on dev and challenge at the frozen SHA with the same flags.
 - [ ] **W6.3** `npm run eval -- --set heldout` with the same flags once (D7). Record the result in `docs/EVALUATION.md` with its limits. Commit `eval: holdout result`.
 
@@ -246,7 +246,7 @@ The separate nine-way dev comparison used OpenAI Decisions, Luna matching and au
 ## Success criteria
 
 - [x] The challenge set has reviewed labels
-- [ ] A fresh, hashed holdout exists
+- [x] A fresh, hashed holdout exists
 - [x] Working model IDs are pinned from live checks
 - [x] Comparisons and tuning are recorded
 - [ ] The holdout was scored exactly once after the freeze

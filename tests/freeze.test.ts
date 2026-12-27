@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -227,8 +228,33 @@ describe('synthetic freeze', () => {
   });
 });
 
-if (existsSync(manifest)) {
-  it('checks published data hashes without parsing the protected rows', async () => {
-    await verifyFreeze('.');
+describe('published freeze', () => {
+  it('checks the public snapshot and pinned API configuration without private rows', async () => {
+    const saved = JSON.parse(await readFile(manifest, 'utf8'));
+    const env = { OPENAI_API_KEY: 'offline-test', OPENAI_AUTH: 'api' };
+    const config = parseEvalArgs(
+      [
+        '--set',
+        'heldout',
+        '--tiers',
+        '1,3',
+        '--judge',
+        'off',
+        '--matcher-model',
+        'openai/gpt-6-luna',
+        '--concurrency',
+        '4',
+      ],
+      env,
+    );
+    const kb = createHash('sha256')
+      .update(await readFile(snapshot))
+      .digest('hex');
+    await assertFrozenConfig('.', config, env, { ...saved.hashes, kb });
   });
-}
+  if (existsSync(tickets) || existsSync(labels)) {
+    it('checks both private files when present without parsing the protected rows', async () => {
+      await verifyFreeze('.');
+    });
+  }
+});
