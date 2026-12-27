@@ -8,7 +8,7 @@ parallel_with: [0020, 0030, 0050]
 
 # Tier 3: matcher, verification and judge — wave plan
 
-**Status:** Implementation verified. PR into `test` pending.
+**Status:** DONE · [PR #38](https://github.com/alexhawat/aybi-ticket-resolver/pull/38) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0040-matcher-verify-judge` · one worktree, one PR into `test`
@@ -106,7 +106,7 @@ Rendering the result (0050). Tier routing and deferral (0060). Model comparison 
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | Reasons and routes | spec 05 §Verification | [x] |
 | W4 | `wave-plan-executor` · `test-creator` (W4.R) | The judge procedure and `runTier3` | spec 05 §Judge | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -208,7 +208,7 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 3: verification, judge procedure and repair` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 3: verification, judge procedure and repair` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
@@ -218,7 +218,7 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 - [x] Every route in the verification table is implemented
 - [x] The judge distinguishes accepted, rejected and unavailable
 - [x] One shared repair call is enforced
-- [ ] WV `pass`; PR open
+- [x] WV `pass`; PR open
 
 ## Traceability
 
