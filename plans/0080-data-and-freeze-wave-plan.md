@@ -251,3 +251,7 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 | 08 §Comparisons | W5 |
 | 08 §Dev-only selection | W5 |
 | BUILD_PLAN stages 9 and 10 | W2 to W6 |
+
+## Local development diagnostics in [PR #50](https://github.com/alexhawat/aybitr2612/pull/50)
+
+The [ChatGPT launcher](../scripts/chatgpt.ts) uses a subscription-only model for development. Keep the model ID and pacing under [local diagnostics](../src/local/diagnostics.ts). The attempt timeout includes pacing. Unconfirmed model IDs remain excluded from ranking. D8 requires API authentication for final scoring.

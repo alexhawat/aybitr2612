@@ -20,6 +20,7 @@ export interface LocalTransport {
     agent: LocalAgent,
     input: unknown,
     schema: z.ZodObject,
+    signal?: AbortSignal,
   ): Promise<{ object: unknown; modelId?: string; usage?: unknown }>;
 }
 

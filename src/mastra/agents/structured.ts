@@ -47,7 +47,7 @@ export async function generateStructured<T extends object>(
 ) {
   signal?.throwIfAborted();
   if (!(agent instanceof Agent)) {
-    const result = await getLocalTransport().respond(agent, input, schema);
+    const result = await getLocalTransport().respond(agent, input, schema, signal);
     checkServedModel(agent.id, result.modelId);
     return { output: validator.parse(result.object), modelId: result.modelId, usage: result.usage };
   }
