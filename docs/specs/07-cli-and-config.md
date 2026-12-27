@@ -77,12 +77,12 @@ Choose tier 3 authentication independently with `OPENAI_AUTH` and `ANTHROPIC_AUT
 - `api` (default) uses Mastra with the corresponding `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
 - `subscription` uses the operator's own signed-in [Codex or Claude Code CLI](../../README.md#live-model-smoke-tests) locally. Verify ChatGPT or Claude.ai login before sending data. Never extract session tokens, proxy another user's account, forward API keys or silently switch billing modes. Require plan access to the selected model. Reject missing CLIs, unsupported settings and failed logins. Use this path only for personal local runs allowed by the [provider terms](https://code.claude.com/docs/en/legal-and-compliance). The resolver does not provide hosted subscription login.
 
-**Subscription mode is isolated and for local testing only.** It does not use Mastra and is not part of the submitted resolver.
+**Subscription mode is isolated and for local testing only.** The registered Mastra workflow delegates the selected chat calls to a CLI. The submitted default uses Mastra agents.
 
 - The code lives in `src/local/`. No resolver module imports it, and a test enforces that. Deleting the folder leaves the resolver working.
 - It registers itself through a seam in `src/mastra/agents/chat-config.ts`. Only a local entry point does that: the smoke scripts today, and `resolve` or `eval` only when started with the explicit `--local-subscription` flag.
 - Without that, `OPENAI_AUTH=subscription` or `ANTHROPIC_AUTH=subscription` stops with a clear message. It never falls back to an API key and never runs silently.
-- Reviewers need only an API key. Results obtained through a subscription are labelled as such and are not the reported numbers.
+- Reviewers need only an API key. Label subscription results by transport and model. They qualify for development comparisons and tuning only under [0080 D8](../../plans/0080-data-and-freeze-wave-plan.md#decisions). Report CLI latency and unknown incremental charges separately from API measurements.
 
 ### Tier 2 credentials
 
@@ -134,6 +134,10 @@ Run the [provider-specific or combined commands](../../README.md#live-model-smok
 | Anthropic | `anthropic/claude-haiku-5-5`, `anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6` | Each as matcher and judge | low |
 
 Require normal completion, confirmation of the requested model ID and successful role-specific Zod validation. The matcher must select TEST-1 with a literal ticket quote of at least 12 characters. Independently require the judge to accept the matching root cause. Run each case once without application retries or repair. Continue after individual failures and exit nonzero on any failure. A missing served ID leaves a CLI result unverified and fails qualification. Record version, model, authentication mode, effort, role and live result before enabling that combination for model comparisons. Repeat after model, adapter or schema changes. Mock results cannot qualify a model.
+
+### ChatGPT subscription diagnostic
+
+Keep subscription-only models and pacing in [local diagnostics](../SUBSCRIPTION_TESTS.md). Exclude unconfirmed served models from ranking. The API registry and resolver defaults remain independent of these experiments.
 
 ## Required tests
 

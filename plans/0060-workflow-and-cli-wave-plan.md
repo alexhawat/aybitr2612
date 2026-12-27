@@ -8,13 +8,24 @@ parallel_with: []
 
 # Workflows and the resolve command — wave plan
 
-**Status:** Draft. Awaiting 0010 to 0050 on `test`.
+**Status:** [PR #40](https://github.com/alexhawat/aybitr2612/pull/40) into `test`. DONE. Offline and live checks passed. Live verification in [PR #44](https://github.com/alexhawat/aybitr2612/pull/44) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0060-workflow-and-cli` · one worktree, one PR into `test`
+**Base:** `test` @ `732847621b43ce503e176d614e395596027bfe41` · **Branch:** `wave/0060-workflow-and-cli` · one worktree, one PR into `test`
 **Source:** ARCHITECTURE §Workflow boundaries, §Implementation map, §Data handling; spec 07 §Tier selection, §Exit codes; spec 04 §Classifier as the last tier; spec 06 §Measurements and audit
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W4.R`) · `wave-verifier` (WV)
 **Live gates:** `chat-key` (owner: operator, required: one Anthropic or OpenAI key for the end-to-end run in WV) · `decision-key` (owner: operator, optional)
+
+## Execution record
+
+- W0 confirmed the merged loader, parser, rules, classifier, tier 3 and output exports. Baseline CI passed all 309 tests. The installed Mastra declarations expose schema-based `createWorkflow`, condition-step pairs for `.branch` and numeric concurrency for `.foreach`.
+- W1 at `e773b04` reproduced 35 expected failures across single-ticket (13), batch (5), CLI (13) and audit (4) tests. The marker guard applies at final CI, after each group has been activated.
+- W2 at `4b508d3` routes one row through its enabled tiers and isolates invalid input from processing. The tests exercise all seven plans, including 29 decisions and five deferrals on the reviewed tickets with rules alone.
+
+- W2 follow-up `8422d8a` forwards cancellation to the shared API call and rejects substituted model IDs. The production paths previously discarded the retry signal and accepted an unrelated served model. Added regression tests for both roles.
+- W3 at `d84a736` bounds per-row concurrency, restores the input error type after Mastra serialization, collects by position and starts audits only after primary completion.
+- W4 at `10e136e` loads environment defaults, verifies local subscriptions only on request, writes paired output and separates audit failures from primary results.
+- Offline verification at `dbcb10477c86d2a29bf69a8b216b08334fcca107` passed 349 tests, lint, formatting, typecheck and the coverage gate. With credentials absent, rules selected 29 of 34 development rows and 25 of 50 Set 2 rows, deferring the rest. No model calls were made. Missing input and an unknown flag both exited 2. Local evidence is under `out/evidence/0060-workflow-and-cli/`.
 
 ## Docs touched
 
@@ -36,7 +47,8 @@ After this plan, `npm run resolve -- data/tickets.json` resolves the 34 tickets.
 ## Files in scope
 
 - **Workflows:** `src/mastra/workflows/resolve-ticket.ts`, `src/mastra/workflows/resolve-tickets.ts`, `src/mastra/index.ts`
-- **Command:** `src/cli/resolve.ts`
+- **Command:** `src/cli/resolve.ts`, `src/cli/preflight.ts` (shared environment and login checks)
+- **Model integration:** `src/mastra/agents/{matcher,judge,structured}.ts`, `tests/model-routing.test.ts` (cancellation and served model checks)
 - **Audit:** `src/lib/audit.ts` (new)
 - **Tests (W1 / `Wn.R`):** `tests/resolve-ticket.test.ts`, `tests/resolve-tickets.test.ts`, `tests/cli-resolve.test.ts`, `tests/audit.test.ts`
 - **Docs:** `README.md`, `docs/BUILD_PLAN.md`
@@ -90,13 +102,13 @@ The `eval` command and scoring (0070). Live qualification of model IDs and tunin
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Tier routing for one row | ARCHITECTURE §Workflow boundaries | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | The batch | ARCHITECTURE §Implementation map | [ ] |
-| W4 | `wave-plan-executor` · `test-creator` (W4.R) | `npm run resolve` | spec 07 §Exit codes | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Tier routing for one row | ARCHITECTURE §Workflow boundaries | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | The batch | ARCHITECTURE §Implementation map | [x] |
+| W4 | `wave-plan-executor` · `test-creator` (W4.R) | `npm run resolve` | spec 07 §Exit codes | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -111,7 +123,7 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm the installed Mastra signatures for `createWorkflow`, `.foreach` concurrency and `.branch`. **W0.3** Confirm each of 0010 to 0050 is merged and its public functions exist.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm the installed Mastra signatures for `createWorkflow`, `.foreach` concurrency and `.branch`. **W0.3** Confirm each of 0010 to 0050 is merged and its public functions exist.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -119,26 +131,26 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/resolve-ticket.test.ts` (`green after W2`), with stubbed tiers:
+- [x] **W1.1** `tests/resolve-ticket.test.ts` (`green after W2`), with stubbed tiers:
   - each of the seven plans: which tiers are called and in what order
   - a rule decision stops before any model call
   - plan `2` and `1,2`: a decision selects; a hint defers with the trail kept; an error fails; tier 3 gets zero calls
   - plan `1`: 29 selections and 5 deferrals on the dev tickets with no key
   - tier 3 alone receives no hints from omitted tiers
   - a row exception becomes a `failed` result
-- [ ] **W1.2** `tests/resolve-tickets.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/resolve-tickets.test.ts` (`green after W3`):
   - result order equals input order under concurrency 4 with shuffled completion
   - one invalid row in three; an empty array writes an empty result set
   - the KB is loaded once per batch; `kbFromSnapshot` is set on every row
   - both workflows are returned by `mastra.getWorkflow`
-- [ ] **W1.3** `tests/cli-resolve.test.ts` and `tests/audit.test.ts` (`green after W4`):
+- [x] **W1.3** `tests/cli-resolve.test.ts` and `tests/audit.test.ts` (`green after W4`):
   - exit code 2 for a missing file, a bad flag and an unusable KB; exit code 1 when every ticket failed; exit code 0 with deferrals
   - missing credentials for the selected plan stop before processing; a rules-only plan runs with no key
   - audit writes a separate record and cannot change the primary result; audit without an earlier tier is rejected
   - a ticket containing instructions to ignore the KB does not change the allowed IDs
   - a provider error with a planted secret does not reach the output or stderr
   - without `--local-subscription` the local transport is not loaded
-- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for workflows and the resolve command`.
+- [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for workflows and the resolve command`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -146,9 +158,9 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** ARCHITECTURE §Workflow boundaries
 
-- [ ] **W2.1** `routeTicket` and the `resolve-ticket` workflow (D1 to D4).
+- [x] **W2.1** `routeTicket` and the `resolve-ticket` workflow (D1 to D4).
 - **Implementation acceptance:** W1.1 passes. Commit `feat: resolve-ticket workflow with tier plans`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -156,10 +168,10 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** ARCHITECTURE §Implementation map
 
-- [ ] **W3.1** The batch workflow with bounded concurrency and collection by position (D5).
-- [ ] **W3.2** Register both workflows in `src/mastra/index.ts`.
+- [x] **W3.1** The batch workflow with bounded concurrency and collection by position (D5).
+- [x] **W3.2** Register both workflows in `src/mastra/index.ts`.
 - **Implementation acceptance:** W1.2 passes. Commit `feat: resolve-tickets batch workflow`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -167,11 +179,11 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W4.R) · **Docs:** spec 07 §Exit codes
 
-- [ ] **W4.1** `src/cli/resolve.ts`: configuration, credentials check, run, summary, exit codes (D6, D7).
-- [ ] **W4.2** `src/lib/audit.ts` (D8) and `--local-subscription` (D9).
-- [ ] **W4.3** README quick start updated to the working command.
+- [x] **W4.1** `src/cli/resolve.ts`: configuration, credentials check, run, summary, exit codes (D6, D7).
+- [x] **W4.2** `src/lib/audit.ts` (D8) and `--local-subscription` (D9).
+- [x] **W4.3** README quick start updated to the working command.
 - **Implementation acceptance:** W1.3 passes. Commit `feat: resolve command with exit codes and audit`.
-- [ ] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
+- [x] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W4.R done.
 
@@ -179,21 +191,28 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0060-workflow-and-cli/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0060-workflow-and-cli/`, not committed):
   - offline: `npm run resolve -- data/tickets.json --tiers 1 --offline-kb` with no key: 29 selections, 5 deferrals, exit code 0, and the results file
   - live (gate `chat-key`): `npm run resolve -- data/tickets.json` with the default plan: the results file, the summary and the per-ticket outcome against `eval/golden.json`, reported without tuning anything
   - a second input path: the same command on `data/tickets-set2.json`
   - exit codes observed for a missing file and a bad flag
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - no tier outside the plan is ever called (assert on call counts)
   - the results file is absent after a simulated write failure
   - no key, prompt or raw response in the output, the trace or stderr
   - `src/local/` is imported only through the flag
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Pass at `a979b69d8ddf251a5059cd79fefc9240779bf464` before tuning. Both default CLI runs used the pinned 27-article snapshot, rules, Anthropic API `claude-sonnet-5-6` for both chat roles, automatic judging and no classifier. Every call confirmed the requested ID. Both commands exited 0 with ordered outputs, zero failures, zero deferrals and no retries. Provider spend was unavailable.
+
+| Input | Matched | Child error | No match | Matcher calls | Judge calls | Input / output tokens | Primary seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dev | 27 | 3 | 4 | 5 | 8 | 40,518 / 3,158 | 8.562 |
+| Set 2 | 40 | 2 | 8 | 25 | 15 | 167,412 / 12,431 | 26.684 |
+
+Dev scored 34/34 exact against the reviewed labels, including 30/30 articles and 4/4 abstentions. Set 2 is a runtime check only. No proposal labels were scored. The local evidence directory contains both reports, per-ticket dev outcomes and the offline validation of IDs, KB references, metrics and log redaction. No sensitive payload patterns were detected. Previous no-key checks selected 29 and deferred five. Invalid flags and missing files returned 2. Offline CI passed 392 tests, including tier isolation, audit isolation and simulated write failures.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
@@ -204,18 +223,18 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Workflows and the resolve command` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Workflows and the resolve command` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] `npm run resolve -- <file>` resolves a ticket file end to end
-- [ ] All seven tier plans behave as specified
-- [ ] A rules-only run works with no key
-- [ ] Audit cannot change a primary result
-- [ ] WV `pass`; PR open
+- [x] `npm run resolve -- <file>` resolves a ticket file end to end
+- [x] All seven tier plans behave as specified
+- [x] A rules-only run works with no key
+- [x] Audit cannot change a primary result
+- [x] WV `pass`; PR open
 
 ## Traceability
 
@@ -227,3 +246,7 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 | 07 §Exit codes | W4 |
 | 06 §Measurements and audit (audit) | W4 |
 | ARCHITECTURE §Data handling | W4 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+[Local subscription diagnostics](../docs/SUBSCRIPTION_TESTS.md) remain separate from the resolver. The [mixed-role results](../docs/EVALUATION.md#cross-provider-subscription-results) are development evidence only.

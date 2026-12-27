@@ -16,6 +16,14 @@ For the fresh holdout, target two independently written cases per article plus a
 
 Validate the [01](01-data-contracts.md) contracts and require nonempty evaluation sets, unique ticket IDs and a one-to-one join of inputs, labels and results by ticket ID. Reject extra, missing or duplicate rows and unknown article IDs. Preserve input order for reporting. Each label has a nonblank `ticket_id`, an `expected_status` of `matched`, `needs_child_error` or `no_match`, and an `expected_article_ids` list of unique loaded IDs. The list is empty exactly for `no_match`. Keep `evidence`, `notes` and review history for people. Never score proposal fields.
 
+### Frozen settings and prompt provenance
+
+[Wave 0080 D8](../../plans/0080-data-and-freeze-wave-plan.md#decisions) permits labelled subscription results for development comparisons and tuning. Final scoring requires API authentication for every active model and rejects `--local-subscription`.
+
+Fingerprint [the static role prompts](../ARCHITECTURE.md#prompt-files) with SHA-256 over UTF-8. For matcher and judge, hash the exact joined instructions. For the classifier, hash the JSON serialization of the ordered pair of instructions and `none` criterion. The separate KB hash covers dynamic choices. Include all three digests in reports and the frozen configuration.
+
+Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest.
+
 ## Scoring
 
 ```text
@@ -42,6 +50,8 @@ Only `matched` and `needs_child_error` select an article. Ignore `nearest`. A wr
 Record the source revision, file hashes for tickets, labels, KB and thresholds, prompt versions, resolved models, modes and concurrency with each report. Include [06](06-render-and-output.md) usage and latency per ticket. Put detailed comparison tables and per-error explanations in an evaluation appendix. The design document needs only headline results, limitations and tradeoffs. Label development results clearly when a final score is unavailable.
 
 ## Thresholds
+
+All matcher models currently share the 0.80 default. The [Haiku trial](../EVALUATION.md#haiku-confidence-tuning) does not activate an override.
 
 Read [eval/thresholds.json](../../eval/thresholds.json). Except for the controlled matcher threshold in the [model comparison](#model-comparison), for each active stage independently, use the unique `overrides` entry matching `{stage, provider, modelId}`, otherwise `default[stage]`. Use the actual model ID within the named provider. The default must supply both classifier and matcher blocks. Each entry in the `overrides` array has `stage`, `provider`, `modelId` and `values`. Its `values` contains only that stage's complete threshold block, either `{minProbability, minGap}` for classifier or `{minConfidence}` for matcher. Require finite values in [0, 1]. Reject duplicate keys or invalid values. Treat the existing empty `providers` object as an empty `overrides` array. Remove the legacy field on the first successful write. Reject nonempty legacy maps that lack model identity.
 
@@ -108,9 +118,9 @@ npm run eval -- --compare models --judge auto \
   --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5
 ```
 
-Resolve each omitted active list to one model using [07](07-cli-and-config.md). Hold the judge fixed when varying only matchers. If no judge was specified, resolve it once against the first matcher and retain it across the experiment. Keep list order, matcher outermost. Before the first request, print the expanded pairs, policy, ticket count and maximum logical calls. Each pair runs once, with no automatic extra baseline. Run matcher-only separately for an unjudged baseline.
+Resolve each omitted active list to one model using [07](07-cli-and-config.md). Hold the judge fixed when varying only matchers. If no judge was specified, resolve it once against the first matcher and retain it across the experiment. Keep list order, matcher outermost. For the [cross-provider subscription check](../SUBSCRIPTION_TESTS.md#cross-provider-comparisons), run two sweeps with one fixed role in each. Exclude an arm from rankings if either participating model lacks confirmation. Separate the effects of pacing, judge routing and fresh matcher responses from model accuracy. Before the first request, print the expanded pairs, policy, ticket count and maximum logical calls. Each pair runs once, with no automatic extra baseline. Run matcher-only separately for an unjudged baseline.
 
-**Controls.** Run each configuration independently on identical inputs. Keep prompt versions, schemas, repair budget, concurrency, timeout, pricing version and judge policy fixed. Use the same default matcher confidence threshold for every arm of this comparison, bypassing tuned overrides. Log effective generation settings, including reasoning effort, model revisions when available, cache usage and run order. Record any unavoidable provider differences. Disable application-level reuse across live runs. Record each run separately and never update thresholds. A normal single-model evaluation still uses its own configured thresholds.
+**Controls.** Run each configuration independently on identical inputs. Record the shared prompt hashes once per report. Keep schemas, repair budget, concurrency, timeout, pricing version and judge policy fixed. Use the same default matcher confidence threshold for every arm of this comparison, bypassing tuned overrides. Log effective generation settings, including reasoning effort, model revisions when available, cache usage and run order. Record any unavoidable provider differences. Disable application-level reuse across live runs. Record each run separately and never update thresholds. A normal single-model evaluation still uses its own configured thresholds.
 
 **Report.** Produce one [tier report](#tier-comparison-report) row per pair with provider-qualified IDs, exact accuracy, false matches, failures, USD per input, total USD, primary wall time and mean/p50/p95 latency. Break down matcher and judge calls, retries, billed tokens, cost and elapsed time by role. Include the number of tickets reaching the judge and the number of candidate checks. Show signed differences from the first configuration, using percentage points for rates. Mark unavailable costs or differences as unknown. Report actual total experiment spend separately from each configuration's cost.
 

@@ -230,3 +230,7 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 | 05 §Judge | W4 |
 | 01 §VerifyOutcome, §JudgeOutcome | W3, W4 |
 | 07 §Judge selection | W3 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+All matchers import [matcher.json](../src/prompts/matcher.json) and all judges import [judge.json](../src/prompts/judge.json). The [Haiku experiment](../docs/EVALUATION.md#haiku-evidence-experiments) remains outside runtime selection.

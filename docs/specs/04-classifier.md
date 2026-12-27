@@ -4,6 +4,8 @@ When tier 2 is the first enabled tier or [03](03-rules.md) leaves a ticket open,
 
 ## Request
 
+Import the static question and `none` criterion from [classifier.json](../../src/prompts/classifier.json) through the [prompt loader](../../src/prompts/index.ts). Build the remaining options from the validated KB for the current batch.
+
 Use one of the two native decision providers below. The model IDs are candidates pending live verification with the installed SDK.
 
 | Selection | Decision model factory | Credential |

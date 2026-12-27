@@ -2,11 +2,39 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [foundation](plans/0001-foundation-wave-plan.md) provides validated data contracts, run configuration, threshold lookup and request retries. The KB loader, local article server and classifier question builder are available. Default model IDs await live qualification. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
+**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The [Anthropic checks](docs/EVALUATION.md#qualification-and-setup) confirmed Sonnet 5.6 as the default matcher and judge with an Anthropic key alone. OpenAI and decision providers await qualification.
+
+## Reviewer quick start
+
+Use Node.js 22.x (22.13 or newer in that series) and npm. The current review branch is `test`.
+
+1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
+2. Install the locked dependencies with `npm ci`.
+3. Run `cp .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. OpenAI also enables automatic decision requests. Use `--tier2 off` for chat only. The example uses the KB endpoint with a local fallback.
+4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. Check for individual failures even when the command succeeds.
+
+**No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
+
+## Use your own tickets
+
+Save a UTF-8 JSON array as `my-tickets.json`. Each entry needs nonblank `ticket_info`. An optional `id` identifies the result unless the first line already contains a ticket header.
+
+```json
+[
+  {
+    "id": "OPS-17",
+    "ticket_info": "Message:\nInternalServerError executing request"
+  }
+]
+```
+
+Try `npm run resolve -- my-tickets.json --tiers 1 --offline-kb --out out/my-results.json` without a key. The example matches KB-025. With a configured provider, run `npm run resolve -- my-tickets.json --out out/my-results.json`. Use a separate output path for each batch you want to keep. A deferred ticket needs further investigation. For `needs_child_error`, inspect the failing child run before applying a fix.
+
+**Data handling.** Enabled models send ticket content and KB information to the configured providers and may incur charges. Use approved inputs. The `--offline-kb` flag selects the local KB snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
 
 ## Check the current checkout
 
-Use Node.js 22.13 or later. From the repository root, run the following commands. The tests use local fixtures and require no model key.
+Use Node.js 22.x (22.13 or newer in that series). From the repository root, run the following commands. The tests use local fixtures and require no model key.
 
 ```sh
 npm ci
@@ -27,11 +55,11 @@ curl -fsS "$KB_URL"
 
 The first GET returns 27 articles. POST returns 201 and the next GET includes [KB-028](examples/kb-028.json). A repeat POST returns 409. Restart the server to discard changes. The server never writes to the snapshot or MockAPI.
 
-Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Once inference is wired, use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
+Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
 
 ## Live model smoke tests
 
-All five chat models run as matcher and judge at **low effort only**. Export the credentials or login settings in the shell before running these commands. The smoke scripts use synthetic data and consume API credit or plan usage. `npm test` uses mocks.
+The smoke scripts exercise candidate chat models as matcher and judge at **low effort only**. Export the API credentials in the shell before running these commands. The smoke scripts use synthetic data and consume API credit or plan usage. `npm test` uses mocks.
 
 | Command | Models | Cases |
 | --- | --- | --- |
@@ -39,41 +67,22 @@ All five chat models run as matcher and judge at **low effort only**. Export the
 | `npm run smoke:claude` | Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 | 6 |
 | `npm run smoke:models` | Both providers | 10 |
 
-API mode is the default and reads `OPENAI_API_KEY` and/or `ANTHROPIC_API_KEY`. It is the only mode the resolver itself uses, and the only one a reviewer needs.
+Use `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for the corresponding provider. Running both suites requires both keys.
 
-**Local testing with a personal subscription.** This path is isolated in `src/local/`, does not use Mastra, and is not part of the submitted resolver. For it, install the official [Codex](https://developers.openai.com/codex/auth/) or [Claude Code](https://code.claude.com/docs/en/authentication) CLI, sign in with your own eligible account and select the corresponding mode. For example, with both CLIs installed, run the following.
+## Evaluate reviewed tickets
 
-```sh
-codex login
-claude auth login
-export OPENAI_AUTH=subscription
-export ANTHROPIC_AUTH=subscription
-npm run smoke:models
-```
+Run `npm run eval -- --tiers 1` without credentials to score the 34 reviewed development tickets. The command prints exact accuracy, coverage, errors and deferrals. Detailed JSON reports under `out/eval/` include predictions and ticket-level measurements. Keep them private.
 
-You can mix modes across providers. Access depends on the plan, CLI version and model. A CLI that omits the served model ID cannot pass [live qualification](docs/specs/07-cli-and-config.md#live-model-checks). Sign-in and plan limits stay with each CLI. Tier 2 uses [OpenAI Decisions or TypeSafe Jev](docs/specs/04-classifier.md#request) with a separate API key. The agent calls and smoke scripts work independently of the unfinished resolver and evaluation commands.
+The default set is `dev`. A missing or unreviewed set stops the command before inference, including when you request `--set all`. Comparisons are independent dev runs. `npm run eval -- --tune` makes repeated provider calls and can update `eval/thresholds.json` after a successful dev recheck.
 
-## Reviewer quick start
+## Tier controls
 
-These steps apply once the end-to-end resolver lands. Default chat model IDs are pending live smoke tests. Start in a fresh clone.
-
-1. Run `npm ci`.
-2. Copy `.env.example` to `.env` and configure at least one chat provider using the [authentication options above](#live-model-smoke-tests).
-3. Run `npm run resolve -- data/tickets.json`. Substitute your own JSON file of [ticket objects](docs/specs/02-load-and-parse.md) to test new inputs.
-4. Inspect the terminal summary and `out/results.json`. Check individual failures even when the command succeeds.
-
-**Data handling.** Model calls send ticket content and article information to configured providers. Use inputs approved for that purpose. `--offline-kb` selects the local article snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
-
-## Planned tier controls
-
-Both commands accept [the same tier list](docs/specs/07-cli-and-config.md#tier-selection). The first decision stops processing. If the chosen tiers run out without deciding, a successful partial search returns `deferred`. Only tier 3 can conclude `no_match`.
+The resolver accepts [the same tier list](docs/specs/07-cli-and-config.md#tier-selection). The first decision stops processing. If the chosen tiers run out without deciding, a successful partial search returns `deferred`. Only tier 3 can conclude `no_match`.
 
 ```sh
 # Choose one decision API for a classifier-only run
 npm run resolve -- data/tickets.json --tiers 2 --tier2 openai
 npm run resolve -- data/tickets.json --tiers 2 --tier2 typesafe
-# Local testing only: combine Jev with a signed-in Claude Code session
-ANTHROPIC_AUTH=subscription npm run resolve -- data/tickets.json --local-subscription --tiers 2,3 --tier2 typesafe --matcher-model anthropic/claude-sonnet-5-6 --judge off
 npm run resolve -- data/tickets.json --tiers 3 --judge off
 npm run resolve -- data/tickets.json --tiers 3 --judge auto
 npm run resolve -- data/tickets.json --tiers 1,3
@@ -88,7 +97,7 @@ The [judge comparison](docs/specs/08-evaluation.md#judge-comparison) compares ma
 
 The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) measures model cost, elapsed time, decision coverage and accuracy on the same inputs. Each plan runs separately and can incur provider charges.
 
-## Planned matcher and judge benchmarks
+## Matcher and judge benchmarks
 
 Use [model overrides](docs/specs/07-cli-and-config.md#chat-model-selection) to pin a pair for inference or scoring. Use plural flags for [comparisons](docs/specs/08-evaluation.md#model-comparison) on dev.
 
@@ -99,7 +108,7 @@ npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need access to both chat providers. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. With `@mastra/core` 1.91.0, the [offline router test](tests/model-routing.test.ts) confirms that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema to a mocked Anthropic endpoint. Its model registry omits both IDs and automatic structured output detection returns false. Require a live structured response through the intended agent path before enabling either in the resolver registry.
+These examples need access to both chat providers. For a single-provider comparison, specify two or more IDs from that provider. The [live results](docs/EVALUATION.md#qualification-and-setup) cover Anthropic at low effort. The [offline router test](tests/model-routing.test.ts) checks that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema. The interrupted model comparison does not support a ranking.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |
@@ -107,6 +116,14 @@ These examples need access to both chat providers. A single-provider comparison 
 | Stronger matcher or judge | GPT-6.3 Astra | Claude Sonnet 5.6 and Opus 5.6 | Measure whether close calls and false matches improve enough to justify the extra cost. |
 
 Screen matchers with judging off. Pin the best candidate and compare inexpensive judges first. Test stronger judges on the same dev set if costly false matches remain. Confirm the preferred pair with conditional judging and the intended tier plan before freezing the final configuration.
+
+For optional development checks, see [local ChatGPT and Claude tests](docs/SUBSCRIPTION_TESTS.md).
+
+See [projected API costs and judge value](docs/EVALUATION.md#api-cost-projections-and-judge-value) for per-ticket estimates and the effect of removing judging on the same verified proposals.
+
+## Editing the prompts
+
+Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts/matcher.json) or [judge](src/prompts/judge.json) in its own JSON file. Each instruction array is joined with newlines. The classifier file also supplies the abstention criterion. Restart the command to load changes. All matchers use 0.80. See [prompt versioning and tests](docs/ARCHITECTURE.md#prompt-files) and the [experimental results](docs/EVALUATION.md#haiku-confidence-tuning).
 
 ## Reading guide
 

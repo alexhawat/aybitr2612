@@ -47,6 +47,7 @@ export interface Tier3Deps {
   match: Caller<MatchRequest>;
   judge?: Caller<JudgeRequest>;
   onCall?: (info: { stage: Stage; attempts: Attempt[]; elapsedMs: number }) => void;
+  onFirstAnswer?: (answer: string) => void;
   onVerify?: (elapsedMs: number) => void;
   signal?: AbortSignal;
 }
@@ -170,6 +171,10 @@ async function complete(
   return { trail: completed, answer };
 }
 
+function recordPrediction(previous: TierTrail, deps: Tier3Deps, answer: string) {
+  if (!previous.matcher) deps.onFirstAnswer?.(answer);
+}
+
 async function matchAndVerify(ctx: Context): Promise<Tier3Result> {
   const { ticket, articles, advice, config, deps } = ctx;
   const request = matchRequest(ticket, articles, advice);
@@ -188,6 +193,7 @@ async function matchAndVerify(ctx: Context): Promise<Tier3Result> {
       return failed(previous, 'matcher', 'Invalid response');
     }
     const matcher = result.data;
+    recordPrediction(previous, deps, matcher.answer);
     const start = performance.now();
     const verify = verifyMatcherOutput({
       rules: advice?.rules,
