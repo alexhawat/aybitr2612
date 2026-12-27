@@ -100,3 +100,45 @@ it('retries transient errors twice then falls back on invalid endpoint data', as
   expect(await result).toEqual(seed);
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+const endpoint = { snapshotPath, offline: false, url: 'https://example.invalid/articles' };
+
+it('bypasses the endpoint when offline or unset and rejects unusable snapshots', async () => {
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  expect(await loadArticles({ ...endpoint, offline: true })).toEqual(seed);
+  expect(await loadArticles({ snapshotPath, offline: false })).toEqual(seed);
+  for (const path of ['data/tickets.json', 'data/missing-snapshot.json']) {
+    await expect(loadArticles({ snapshotPath: path, offline: true })).rejects.toThrow();
+  }
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('cancels the full request including a stalled body at 10 seconds, then uses only the fresh response', async () => {
+  vi.useFakeTimers();
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: () => new Promise(() => {}) })
+    .mockResolvedValueOnce(Response.json([article]));
+  vi.stubGlobal('fetch', request);
+  const pending = loadArticles(endpoint);
+  await vi.advanceTimersByTimeAsync(9999);
+  const signal = request.mock.calls[0]![1].signal as AbortSignal;
+  expect(signal.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(signal.aborted).toBe(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await pending).toEqual({ source: 'endpoint', articles: [article] });
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('falls back immediately on malformed JSON and permanent HTTP errors', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{'))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }));
+  vi.stubGlobal('fetch', request);
+  expect(await loadArticles(endpoint)).toEqual(seed);
+  expect(await loadArticles(endpoint)).toEqual(seed);
+  expect(request).toHaveBeenCalledTimes(2);
+});
