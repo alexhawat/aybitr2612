@@ -29,6 +29,8 @@ interface ClassifierOptions {
     elapsedMs: number;
     inputTokens: number | null;
     outputTokens: number | null;
+    /** Known last-attempt usage when a retry masks aggregate usage. */
+    finalUsage?: { inputTokens: number | null; outputTokens: number | null };
   }) => void;
 }
 
@@ -78,12 +80,13 @@ function makeClassifier({ provider, modelId }: NonNullable<RunConfig['tier2']>) 
 
 function measurement(result: RetryResult<{ usage: ClassifierUsage }>, started: number) {
   // A failed attempt can incur unreported usage. Never present a partial total.
-  const usage = result.ok && result.attempts === 1 ? result.value.usage : undefined;
+  const usage = result.ok ? result.value.usage : undefined;
+  const tokens = { inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null };
+  const retried = result.ok && result.attempts > 1;
   return {
     attempts: result.attempts,
     elapsedMs: Date.now() - started,
-    inputTokens: usage?.inputTokens ?? null,
-    outputTokens: usage?.outputTokens ?? null,
+    ...(retried ? { inputTokens: null, outputTokens: null, finalUsage: tokens } : tokens),
   };
 }
 

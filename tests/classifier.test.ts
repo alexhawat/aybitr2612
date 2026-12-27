@@ -130,6 +130,7 @@ it('counts transient attempts in one logical call with unknown aggregate usage',
     expect(mock.doDecide).toHaveBeenCalledTimes(2);
     expect(onCall).toHaveBeenCalledExactlyOnceWith({
       attempts: 2,
+      finalUsage: { inputTokens: 13, outputTokens: 2 },
       inputTokens: null,
       outputTokens: null,
       elapsedMs: 1000,
@@ -178,4 +179,9 @@ it('accepts a choice-only reply from either provider but rejects a different ser
     });
     expect(await classifyTicket(sample, articles, tier2)).toMatchObject({ kind: 'error' });
   }
+});
+
+it('reports a missing native answer as a safe error', async () => {
+  mock.doDecide.mockResolvedValueOnce({ answers: {}, warnings: [] });
+  expect(await classifyTicket(sample, articles, openai)).toMatchObject({ kind: 'error' });
 });
