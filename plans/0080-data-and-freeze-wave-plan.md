@@ -159,7 +159,7 @@ At initial verification on 2026-12-27, baseline CI passed and both review gates 
 
 **Owner:** operator (gate `holdout-author`) · `wave-plan-executor` (freeze only)
 
-[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. PIN_PR published the [freeze](../eval/FREEZE.json). The two exports provided 54 retained answers and ten independent replacements. Across 64 rows, ID and near-text overlap counts were both zero. Operator files remain private. Public CI verifies the public inputs and configuration, while the operator verifies all three hashes.
+[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. [PR #64](https://github.com/alexhawat/aybitr2612/pull/64) published the [freeze](../eval/FREEZE.json). The two exports provided 54 retained answers and ten independent replacements. Across 64 rows, ID and near-text overlap counts were both zero. Operator files remain private. Public CI verifies the public inputs and configuration, while the operator verifies all three hashes.
 
 - [x] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
 - [x] **W3.2** Run the overlap check by script and record only its counts.
