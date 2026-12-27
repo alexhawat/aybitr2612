@@ -1,6 +1,6 @@
 import type { Measurements } from './measurements.js';
 import type { RunOutput, TicketResult } from './schemas.js';
-import { terminalText } from './ticket-details.js';
+import { formatTicketDetails, terminalText } from './ticket-details.js';
 
 function auditLines(metrics: Measurements) {
   const disagreements = [],
@@ -30,14 +30,18 @@ const decider = {
 };
 const separator = '  ·  ';
 
-function cells(row: TicketResult, index: number) {
+function decision(row: TicketResult) {
   const who = 'decidedBy' in row ? decider[row.decidedBy] : '—';
+  return 'ruleId' in row ? who + ' ' + terminalText(row.ruleId) : who;
+}
+
+function cells(row: TicketResult, index: number) {
   return [
     String(index + 1),
     terminalText(row.ticketId),
     status[row.status],
     'articleId' in row ? terminalText(row.articleId) : '—',
-    'ruleId' in row ? who + ' ' + terminalText(row.ruleId) : who,
+    decision(row),
   ];
 }
 
@@ -94,19 +98,54 @@ function usage(totals: Measurements['totals']['primary']) {
   return stats.join(separator);
 }
 
-export function formatReport({ run, results, summary }: RunOutput, metrics: Measurements) {
+function batch({ results, summary }: RunOutput, timing: string) {
   const { total, byStatus, byDecider } = summary;
-  const title = [
-    total + (total === 1 ? ' ticket' : ' tickets'),
-    duration(metrics.elapsedMs),
-    'KB ' + run.kbSource + ' (' + run.kbArticleCount + ' articles)',
-  ];
-  const lines = ['', 'AYBI  |  ' + title.join(separator), '', ...table(results), ''];
+  const title = total + (total === 1 ? ' ticket' : ' tickets') + separator + timing;
+  const lines = ['', 'AYBI  |  ' + title, '', ...table(results), ''];
   for (const { ticketId, positions } of summary.duplicateIds)
     lines.push('Duplicate ' + terminalText(ticketId) + ' at rows ' + positions.join(','));
   if (total) lines.push('Outcome     ' + counts(byStatus, status));
   const sources = counts(byDecider, { ...decider, rule: 'Rules' });
   if (sources) lines.push('Decisions   ' + sources);
+
+  return lines;
+}
+
+// Keep long KB steps aligned under their text, leaving unbroken identifiers intact.
+function wrap(line: string, width: number) {
+  const indent = ' '.repeat(line.match(/^ *(?:- |[0-9]+[.] )?/)![0].length);
+  const parts: string[] = [];
+  while (line.length > width) {
+    const split = line.lastIndexOf(' ', width);
+    if (split <= indent.length) break;
+    parts.push(line.slice(0, split));
+    line = indent + line.slice(split + 1);
+  }
+  return [...parts, line];
+}
+
+function paste(row: TicketResult, timing: string) {
+  const heading = [terminalText(row.ticketId), status[row.status]];
+  if ('decidedBy' in row) heading.push(decision(row));
+  const lines = ['', 'AYBI  |  ' + heading.join(separator)];
+  if (row.flags.lowConfidence) lines.push('Low confidence — review this selection.');
+  if (row.status === 'failed') lines.push('Failure — ' + terminalText(row.error));
+  const width = Math.min(process.stdout.columns || 80, 88);
+  lines.push(
+    ...formatTicketDetails(row)
+      .split('\n')
+      .flatMap((line) => wrap(line, width)),
+  );
+  lines.push('', 'Run         ' + timing);
+  return lines;
+}
+
+export function formatReport(output: RunOutput, metrics: Measurements) {
+  const { run, results, summary } = output;
+  const timing =
+    duration(metrics.elapsedMs) + separator + 'KB ' + run.kbSource + ' (' + run.kbArticleCount + ' articles)';
+  const pasted = run.ticketsFile === '-' && results.length === 1;
+  const lines = pasted ? paste(results[0]!, timing) : batch(output, timing);
   if (
     run.models.matcher &&
     metrics.rows.some((row) =>
@@ -128,7 +167,7 @@ export function formatReport({ run, results, summary }: RunOutput, metrics: Meas
       ...audit,
     );
   }
-  if (byStatus.needs_child_error && run.ticketsFile !== '-')
+  if (summary.byStatus.needs_child_error && !pasted)
     lines.push('', 'Needs child error — open the failed child run and resubmit its error.');
   return lines.join('\n');
 }

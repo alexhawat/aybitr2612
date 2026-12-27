@@ -140,7 +140,7 @@ The dash reads one ticket in memory. There is no temporary input file. Results m
 
 ### What a match shows
 
-Both paste commands print the selected article and three sections after the summary. File-based runs keep the compact table, even for one row. Both paths save the same detailed JSON.
+For a pasted ticket the first line gives the ticket ID, outcome and decision source. The selected KB title and any next action come first. Evidence, reasoning, optional hints and numbered steps follow. Timing, usage and file paths appear at the end. File-based runs keep the compact table, even for one row. Both paths save the same detailed JSON.
 
 | Section | What to check | JSON fields |
 |---|---|---|

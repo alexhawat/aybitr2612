@@ -12,7 +12,7 @@ The [Makefile](../../Makefile) defaults to help. Inference shortcuts hide succes
 
 ## Commands and flags
 
-`npm run resolve -- <tickets.json> [flags]` takes one JSON array file or `-` for [one ticket on standard input](../../README.md#paste-one-ticket). Standard input is read to EOF before KB or model calls. The result and measurements identify the input as `-`. Only this mode appends [match details](../../README.md#what-a-match-shows) to the terminal summary. Invalid pasted input exits 2 without publishing files. `npm run eval -- [flags]` uses the paths in [08](08-evaluation.md). Resolve relative paths from the working directory.
+`npm run resolve -- <tickets.json> [flags]` takes one JSON array file or `-` for [one ticket on standard input](../../README.md#paste-one-ticket). Standard input is read to EOF before KB or model calls. The result and measurements identify the input as `-`. Only this mode displays [match details](../../README.md#what-a-match-shows) in place of the batch table. Invalid pasted input exits 2 without publishing files. `npm run eval -- [flags]` uses the paths in [08](08-evaluation.md). Resolve relative paths from the working directory.
 
 | Scope | Flag | Default | Behavior |
 | --- | --- | --- | --- |

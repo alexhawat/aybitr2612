@@ -219,4 +219,4 @@ Both stdin shortcuts now explain rule hints and compare each suggestion with the
 
 ## Reviewer terminal report in [PR #77](https://github.com/alexhawat/aybitr2612/pull/77)
 
-The [Make shortcuts](../docs/specs/07-cli-and-config.md#setup-and-shortcuts) suppress routine readiness and command echoes. The [terminal report](../docs/specs/06-render-and-output.md) aligns outcomes and articles, groups run totals, explains child errors and points to both saved files. JSON contracts and inference settings are unchanged.
+The [Make shortcuts](../docs/specs/07-cli-and-config.md#setup-and-shortcuts) suppress routine readiness and command echoes. The [terminal report](../docs/specs/06-render-and-output.md) aligns outcomes and articles, groups run totals, explains child errors and points to both saved files. Paste mode leads with the individual outcome and any next action, then wraps the explanation and steps. JSON contracts and inference settings are unchanged.
