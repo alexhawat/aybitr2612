@@ -43,16 +43,25 @@ Apply `protect-test` only once `mergeCraft review` has passed on a pull request,
 
 ## Review
 
-Pull requests into `test` require a mergeCraft review. The repository's **Owner-only mergeCraft reviews** Actions policy permits only `alexhawat` to trigger `.github/workflows/mergecraft.yml` through `pull_request_target` or `workflow_dispatch`. The policy leaves other workflows unchanged.
+Pull requests into `test` and `main` trigger mergeCraft automatically when opened, reopened, marked ready or updated. Wait for the review and CI before merging. Only `test` currently requires the review in branch protection. The repository's **Owner-only mergeCraft reviews** Actions policy permits only `alexhawat` to trigger `.github/workflows/mergecraft.yml` through `pull_request_target` or `workflow_dispatch`. The policy leaves other workflows unchanged.
 
 On a pull request, mergeCraft waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
 
-- It needs the `ANTHROPIC_API_KEY` repository secret for Claude, the first reviewer.
-- `OPENCODE_GO_API_KEY` is an optional backup: DeepSeek flash through OpenCode Go, used only when Claude has no key or fails in a retryable way. The `opencode-go` provider uses the `opencode` harness at `envIndex: 9` in `.mergecraft/config.yaml`. The workflow maps the same secret to `LLM_PROVIDER_9_API_KEY`. Keep the registry and workflow slot in sync. `OPENAI_API_KEY` is a further optional fallback.
-- Without a credential it fails on purpose, so a required check can never pass on a pull request nobody reviewed.
-- It runs under `pull_request_target`, so GitHub takes the workflow from `main`. A change to the workflow takes effect after it reaches `main`.
-- It does not run again on `test` into `main`: everything there has already been reviewed.
+- **Into `main`** the workflow pins `opencode-go/deepseek-v4.1-flash` with `OPENCODE_GO_API_KEY`. It withholds the Anthropic key and disables the SDK fallback. Missing credentials fail the run.
+- **Into `test`** Claude Sonnet 5.5 runs first. DeepSeek Flash is the backup for a missing Anthropic key or retryable failure. Automatic reviews can also use the optional OpenAI SDK backup on infrastructure failure.
+- Keep the `opencode-go` provider at `envIndex: 9` in `.mergecraft/config.yaml`. The workflow maps the Go secret to `LLM_PROVIDER_9_API_KEY`.
+- GitHub loads the automatic workflow from `main`. To review the promotion that introduces this workflow, dispatch the reviewed version from `test`.
 - Its settings are in `.mergecraft/config.yaml`, also read from `main`. `trust.selfReview: full` lets a same-repository pull request reach a passing verdict; without it every run ends `neutral`, which blocks. The reviewer cannot push, run commands, approve or merge.
+
+### Request a manual review
+
+In **Actions → mergeCraft → Run workflow**, select `main` and enter the PR number. The equivalent CLI command for an example PR is:
+
+```sh
+gh workflow run mergecraft.yml --ref main -f pr_number=123
+```
+
+Only the owner can dispatch from `main` or `test`. The destination of the open, ready, same-repository PR selects the model. The workflow loads the current head from GitHub and supplies the structured PR event to mergeCraft. The evidence packet and approval check must agree for that run and commit. Missing approval evidence, incomplete coverage or a changed target blocks approval. Re-run against the latest PR number after updates.
 
 ## Size and complexity limits
 

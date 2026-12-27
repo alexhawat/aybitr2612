@@ -278,3 +278,7 @@ Upstream report for F11: `alexhawat/mergeCraft` issue 2050.
 ## Offline release checks in [PR #59](https://github.com/alexhawat/aybitr2612/pull/59)
 
 The fresh-clone job runs the rules-only offline resolver after the locked install and tests. The `src/lib` ratchet remains the gate. The optional `coverage:all` command reports coverage for all of `src` separately. The development dependency override is scoped to the glob implementation used by Archiver. Check both the runtime and full audits when refreshing the lockfile.
+
+## Manual and promotion reviews in [PR #80](https://github.com/alexhawat/aybitr2612/pull/80)
+
+[Review controls](../CONTRIBUTING.md#review) cover automatic reviews for both branches and owner dispatch by PR number. Pin DeepSeek Flash through OpenCode Go on main. Keep the existing test chain. Require an attributed verdict and complete coverage for a fresh approval, and reject a stale head. The existing branch protection settings are unchanged.
