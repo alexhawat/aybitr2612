@@ -30,11 +30,21 @@ beforeEach(() => {
 afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
 // Isolate each real CLI process from the repository .env, keys and signed-in CLIs.
-function invoke(input: unknown, flags = ['--tiers', '1'], env: NodeJS.ProcessEnv = {}) {
+function invoke(input: unknown, flags = ['--tiers', '1'], env: NodeJS.ProcessEnv = {}, stdin?: string) {
   if (input !== undefined) writeFileSync(join(cwd, 'alternate.json'), JSON.stringify(input));
-  const args = ['--import', tsx, script, 'alternate.json', '--offline-kb', '--out', out, ...flags];
+  const args = [
+    '--import',
+    tsx,
+    script,
+    stdin === undefined ? 'alternate.json' : '-',
+    '--offline-kb',
+    '--out',
+    out,
+    ...flags,
+  ];
   const result = spawnSync(process.execPath, args, {
     cwd,
+    input: stdin,
     env: { HOME: cwd, PATH: cwd, ...env },
     encoding: 'utf8',
     timeout: 20000,
@@ -154,4 +164,21 @@ it('loads the Claude setup token from .env for an explicit local run and keeps i
   const metrics = readFileSync(out + '.metrics.json', 'utf8');
   expect(JSON.parse(metrics).rows[0].calls[0].auth).toBe('subscription');
   expect([result.stdout, result.stderr, readFileSync(out, 'utf8'), metrics].join('')).not.toContain(token);
+}, 25000);
+
+it('resolves one pasted ticket in memory with the same workflow and metadata', () => {
+  const pasted = JSON.stringify(ticket('INC-57931').ticket_info).replace(/[:_<]/g, '\\$&');
+  const result = invoke(undefined, ['--tiers', '1'], {}, pasted);
+  expect(result.status, result.stderr).toBe(0);
+  expect(output().run.ticketsFile).toBe('-');
+  expect(output().results).toMatchObject([{ ticketId: 'INC-57931', status: 'matched', articleId: 'KB-006' }]);
+  expect(existsSync(out + '.metrics.json')).toBe(true);
+  expect(result.stdout).not.toContain('PRIMARY KEY');
+}, 25000);
+
+it('rejects multiple pasted tickets before writing output', () => {
+  const result = invoke(undefined, ['--tiers', '1'], {}, 'Ticket A\nfirst\nTicket B\nsecond');
+  expect(result.status).toBe(2);
+  expect(result.stderr).toContain('Expected one ticket');
+  expect(existsSync(out)).toBe(false);
 }, 25000);

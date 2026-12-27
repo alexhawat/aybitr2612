@@ -38,7 +38,7 @@ function readArguments(argv: readonly string[], options: Record<string, unknown>
   const paths: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (!arg.startsWith('-')) {
+    if (arg === '-' || !arg.startsWith('-')) {
       requireConfig(arg.trim(), 'Empty path');
       paths.push(arg);
       continue;
