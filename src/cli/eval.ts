@@ -5,6 +5,7 @@ import { createScorer, runEvals } from '@mastra/core/evals';
 import { ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
 import { loadDataset, type Dataset } from '../lib/eval/datasets.js';
 import { metricTable, type RunArm } from '../lib/eval/report.js';
+import { compare, comparisonArms } from '../lib/eval/compare.js';
 import { tune } from '../lib/eval/tune.js';
 import { score } from '../lib/scoring.js';
 import { formatSummaryTable } from '../lib/results.js';
@@ -17,7 +18,9 @@ type Config = ReturnType<typeof parseEvalArgs>;
 
 function runner({ rows, kb, ticketsFile, labels }: Dataset): RunArm {
   return async (config, settings) => {
+    const answers = new Map<string, string>();
     const target = createResolver({
+      onFirstAnswer: (id, answer) => answers.set(id, answer),
       ...settings,
       loadTickets: async () => rows,
       loadArticles: async () => kb,
@@ -38,7 +41,7 @@ function runner({ rows, kb, ticketsFile, labels }: Dataset): RunArm {
       ],
     });
     if (!result) throw new Error('Evaluation workflow failed');
-    return result;
+    return { ...result, rawMatcher: Object.fromEntries(answers) };
   };
 }
 
@@ -77,8 +80,22 @@ async function provenance(dataset: Dataset, config: Config) {
     },
   };
 }
+function previewModels(config: Config, count: number) {
+  const pairs = comparisonArms(config).map(({ matcherModel, judgeModel }) => [matcherModel, judgeModel]);
+  const maximumLogicalCalls = count * pairs.length * (config.judgePolicy === 'off' ? 2 : 5);
+  console.log(JSON.stringify({ pairs, policy: config.judgePolicy, tickets: count, maximumLogicalCalls }));
+}
 async function evaluate(dataset: Dataset, config: Config) {
   const run = runner(dataset);
+  if (config.compare) {
+    if (config.compare === 'models') previewModels(config, dataset.rows.length);
+    const report = await compare(config, run, dataset);
+    console.log(report.table);
+    return {
+      failed: report.arms.some((arm) => arm.output.summary.byStatus.failed === dataset.rows.length),
+      report,
+    };
+  }
   if (config.tune) {
     const report = await tune(config, run, dataset.labels);
     console.log(report.reason ?? JSON.stringify(report.winner));

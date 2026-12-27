@@ -29,6 +29,7 @@ export interface TicketDeps extends Partial<Pick<Tier3Deps, 'match' | 'judge' | 
   rules?: typeof evaluateRules;
   classifier?: typeof classifyTicket;
   pricing?: Pricing;
+  onFirstAnswer?: (id: string, answer: string) => void;
   matcherThreshold?: number;
   classifierThresholds?: ThresholdSet['classifier'];
 }
@@ -100,6 +101,9 @@ export function tier3Deps(
       deps.judge ??
       ((input, signal) =>
         requestJudgment((judge ??= createJudgeAgent(judgeModel!)), input.ticket, input, signal)),
+    onFirstAnswer(answer) {
+      if (purpose === 'primary') deps.onFirstAnswer?.(measurement.ticketId, answer);
+    },
     onCall(call) {
       const model = call.stage === 'matcher' ? matcherModel : judgeModel;
       measurement.calls.push(chatCall(model!, call, purpose, deps.pricing));
