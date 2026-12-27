@@ -7,22 +7,26 @@ Score the registered Mastra workflow with `runEvals` and a deterministic code sc
 | Set | Ticket file | Scoring labels | Use |
 | --- | --- | --- | --- |
 | `dev` (default) | `data/tickets.json` | [eval/golden.json](../../eval/golden.json) | 34 reviewed examples for development, comparisons and tuning |
-| `challenge` | `data/tickets-set2.json` | `eval/golden-set2.json` after review | 50 regression cases. Some already influenced rules |
-| `heldout` | `data/tickets-heldout.json` | `eval/golden-heldout.json` | Fresh, independently reviewed final test, pending creation |
+| `challenge` | `data/tickets-set2.json` | [reviewed Set 2 labels](../../eval/golden-set2.json) | 50 regression cases. Some already influenced rules |
+| `heldout` | `data/tickets-heldout.json` | `eval/golden-heldout.json` | 64 independently reviewed tickets, private operator files |
 
-The [original review](../../hitl/aybi-ground-truth-review.raw.jsonl) is the provenance for dev. [Set 2 proposals](../../eval/golden-set2-proposed.json) are for review only. Never substitute them for approved labels. Require `reviewed_by` and `reviewed_at` on each scored label. If either file or approval is missing, name the affected set and stop before scoring. `all` requires all three sets. Always report each separately.
+The [original review](../../hitl/aybi-ground-truth-review.raw.jsonl) is the provenance for dev. A status decision made after a review is recorded in [label amendments](../../eval/label-amendments.json) and applied on top by `applyAmendments` in `scripts/review-to-labels.ts`; the raw review and the proposals are never edited. An amendment may only switch between `matched` and `needs_child_error`. The Set 2 export stays private. Publish the confirmed labels with reviewer role and review date only. [Set 2 proposals](../../eval/golden-set2-proposed.json) are for review only. Never substitute them for approved labels. Require `reviewed_by` and `reviewed_at` on each scored label. If either file or approval is missing, name the affected set and stop before scoring. `all` requires all three sets. Always report each separately.
 
-For the fresh holdout, target two independently written cases per article plus about ten unknown causes, including near-misses. Vary wording, entities, steps and environments. Check for overlap with development and challenge cases, review the labels independently, then freeze the input, labels and KB snapshot by content hash before running the final design. Do not select rules, prompts, models or thresholds using holdout results. If those results inform a change, retire that set to regression use and obtain a new final test.
+For the fresh holdout, target two independently written cases per article plus about ten unknown causes, including near-misses. Vary wording, entities, steps and environments. Check IDs and normalized text against development, challenge and [retired regression cases](../NEGATIVE_REGRESSIONS_HOLDOUT.md), review the labels independently, then freeze the input, labels and KB snapshot by content hash before running the final design. Use the [two-batch procedure](../EVALUATION.md#review-and-freeze-procedure) to preserve 54 independent reviews and collect ten new ones. Do not select rules, prompts, models or thresholds using holdout results. If those results inform a change, retire that set to regression use and obtain a new final test.
 
 Validate the [01](01-data-contracts.md) contracts and require nonempty evaluation sets, unique ticket IDs and a one-to-one join of inputs, labels and results by ticket ID. Reject extra, missing or duplicate rows and unknown article IDs. Preserve input order for reporting. Each label has a nonblank `ticket_id`, an `expected_status` of `matched`, `needs_child_error` or `no_match`, and an `expected_article_ids` list of unique loaded IDs. The list is empty exactly for `no_match`. Keep `evidence`, `notes` and review history for people. Never score proposal fields.
 
 ### Frozen settings and prompt provenance
 
+The [frozen run](../EVALUATION.md#frozen-api-evaluation) used tiers 1 and 3, rules in `decide`, API matcher `openai/gpt-6-luna`, confidence 0.80, concurrency 4, classifier and judge off. The independent set was scored once. Its four correct article selections with the wrong wrapper status count as exact failures. Use dev and challenge for routine regressions.
+
 [Wave 0080 D8](../../plans/0080-data-and-freeze-wave-plan.md#decisions) permits labelled subscription results for development comparisons and tuning. Final scoring requires API authentication for every active model and rejects `--local-subscription`.
 
 Fingerprint [the static role prompts](../ARCHITECTURE.md#prompt-files) with SHA-256 over UTF-8. For matcher and judge, hash the exact joined instructions. For the classifier, hash the JSON serialization of the ordered pair of instructions and `none` criterion. The separate KB hash covers dynamic choices. Include all three digests in reports and the frozen configuration.
 
-Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest.
+Before any inference for `heldout` or `all`, require a complete freeze matching the loaded holdout hashes, active tiers, rules mode, models, role authentication modes, subscription flag, concurrency, judge policy, thresholds and prompt versions. A missing or mismatched freeze is a configuration error. Keep credentials out of the manifest. Publish [the manifest](../../eval/FREEZE.json) and aggregate metrics only. Public CI checks the KB hash, prompt versions, thresholds and pinned settings. The operator verifies both private hashes before scoring. The evaluated configuration uses Tier 1 decisions, then `openai/gpt-6-luna` over the API at 0.80 with concurrency four. Tier 2 and the judge are off.
+
+The [frozen report](../EVALUATION.md#frozen-api-evaluation) closes the single independent run at `19d2d09`. Preserve the exact status requirement independently of article acceptance. Include child-error recall and per-stage case counts when interpreting the result. A new experiment informed by these findings requires fresh independent cases. Public [aggregate counts](../frozen-results.json) retain each metric’s numerator and denominator. A zero denominator means unavailable.
 
 ## Scoring
 
@@ -57,7 +61,7 @@ Read [eval/thresholds.json](../../eval/thresholds.json). Except for the controll
 
 ### Dev-only selection
 
-`npm run eval -- --tune` fixes rules to `off` so all tickets reach the model path. With ordinary rules only one positive dev example reaches that path. Freeze the KB, prompts, providers and models for the sweep.
+`npm run eval -- --tune --judge auto` fixes rules to `off` so all tickets reach the model path. With ordinary rules only one positive dev example reaches that path. Freeze the KB, prompts, providers and models for the sweep.
 
 1. Form the Cartesian product of `classifier.minProbability` in {0.70, 0.80, 0.90, 0.95}, `classifier.minGap` in {0.30, 0.50, 0.80} and `matcher.minConfidence` in {0.70, 0.80, 0.90}. Include the current configuration as a baseline. Hold the classifier block fixed when disabled or hint-only. Reuse recorded responses only for identical request inputs and settings within the sweep.
 2. Require zero false matches, zero failed rows and at least 90% article accuracy on dev (27 of 30 positives). These proposed gates apply only to threshold selection. Exclude configurations with unavailable model stages needed for tuning.
@@ -94,7 +98,7 @@ Defer two experiments until the single-key workflow runs. Compare one choice wit
 
 ### Judge comparison
 
-Run `npm run eval -- --compare judge` to compare `--tiers 3 --judge off` with `--tiers 3 --judge auto`. To measure checking every eligible answer, use `npm run eval -- --compare judge --judge always` instead. Neither arm uses rules, classifier hints or audit. Both use the same matcher, evidence validation, repair budget and status renderer. Score final results with the exact scorer, including failures. Raw matcher choice accuracy alone cannot measure this difference.
+Run `npm run eval -- --compare judge --judge auto` to compare `--tiers 3 --judge off` with `--tiers 3 --judge auto`. To measure checking every eligible answer, use `npm run eval -- --compare judge --judge always` instead. Neither arm uses rules, classifier hints or audit. Both use the same matcher, evidence validation, repair budget and status renderer. Score final results with the exact scorer, including failures. Raw matcher choice accuracy alone cannot measure this difference.
 
 1. **Measure end to end.** Use two independent runs with the same dev inputs, order, KB, matcher settings, thresholds, pricing and concurrency. Use the timing and pricing fields from the [tier report](#tier-comparison-report). Disable cross-run response reuse. Only chat credentials are required. Record both policies, execution order and cache usage. Report the number of tickets judged, judge calls, retries, tokens, USD and judge-stage time separately. An enabled policy with zero checks must be visible.
 2. **Report the difference.** Show both values and enabled minus off for exact accuracy in percentage points, false-match rate, failures, total USD, USD per input, primary batch seconds, mean and p50/p95 ticket milliseconds. Use N/A for a difference with an unknown operand. Compare actual wall clocks under concurrency. Summing judge durations does not measure added batch time.
@@ -108,7 +112,7 @@ Run `npm run eval -- --compare models` with the [model flags](07-cli-and-config.
 | --- | --- | --- |
 | Which matcher works best independently? | `--matcher-models` with `--judge off` | Score the verified matcher result, including abstentions and failures. |
 | Which judge helps a fixed matcher? | `--matcher-model` with `--judge-models` | Use `--judge always` for maximum eligible coverage or `auto` for expected operating cost. |
-| Which combination should we deploy? | Both lists, judging enabled | Run every matcher × judge pair, including same-provider pairs. |
+| Which combination should we deploy? | Both lists, judging enabled | Run every pair from disjoint lists. A provider may appear on both sides. |
 
 For example, this compares six combinations (three matchers × two judges) with the same conditional judge policy.
 
@@ -118,7 +122,7 @@ npm run eval -- --compare models --judge auto \
   --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5
 ```
 
-Resolve each omitted active list to one model using [07](07-cli-and-config.md). Hold the judge fixed when varying only matchers. If no judge was specified, resolve it once against the first matcher and retain it across the experiment. Keep list order, matcher outermost. For the [cross-provider subscription check](../SUBSCRIPTION_TESTS.md#cross-provider-comparisons), run two sweeps with one fixed role in each. Exclude an arm from rankings if either participating model lacks confirmation. Separate the effects of pacing, judge routing and fresh matcher responses from model accuracy. Before the first request, print the expanded pairs, policy, ticket count and maximum logical calls. Each pair runs once, with no automatic extra baseline. Run matcher-only separately for an unjudged baseline.
+Resolve each omitted active list to one model using [07](07-cli-and-config.md). Hold the judge fixed when varying only matchers. Judging defaults to off. With `--judge auto` or `--judge always`, choose a judge outside the entire matcher list. Reject any overlapping requested IDs before making calls. Keep list order, matcher outermost. For the [cross-provider subscription check](../SUBSCRIPTION_TESTS.md#cross-provider-comparisons), run two sweeps with one fixed role in each. Exclude an arm from rankings if either participating model lacks confirmation. Separate the effects of pacing, judge routing and fresh matcher responses from model accuracy. Before the first request, print the expanded pairs, policy, ticket count and maximum logical calls. Each pair runs once, with no automatic extra baseline. Run matcher-only separately for an unjudged baseline.
 
 **Controls.** Run each configuration independently on identical inputs. Record the shared prompt hashes once per report. Keep schemas, repair budget, concurrency, timeout, pricing version and judge policy fixed. Use the same default matcher confidence threshold for every arm of this comparison, bypassing tuned overrides. Log effective generation settings, including reasoning effort, model revisions when available, cache usage and run order. Record any unavoidable provider differences. Disable application-level reuse across live runs. Record each run separately and never update thresholds. A normal single-model evaluation still uses its own configured thresholds.
 

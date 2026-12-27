@@ -90,7 +90,7 @@ After this plan, `npm run resolve -- data/tickets.json` resolves the 34 tickets.
 | D4 | Row isolation | An exception inside a row becomes a `failed` result for that position inside the iteration. Only file-level and KB-level problems stop the batch. |
 | D5 | Concurrency | `.foreach(step, { concurrency: config.concurrency })`. Results are collected by position, so order is independent of completion order. |
 | D6 | Credentials | Checked once before processing against the selected plan. A rules-only plan needs no key. |
-| D7 | Exit codes | 0 completed, including deferrals and partial failures; 1 unexpected error, write failure or every ticket in a non-empty run failed; 2 invalid invocation, configuration, input file or unusable KB. A completed batch writes its results even if every ticket failed. |
+| D7 | Exit codes | Updated in [PR #58](https://github.com/alexhawat/aybitr2612/pull/58). Resolve returns 0 for successful processing, including deferrals and empty batches, 1 for unexpected errors, publication failure or any failed row, and 2 for invalid invocation, configuration, input file or unusable KB. A completed batch writes its results even if every ticket failed. |
 | D8 | Audit | `--audit` runs the matcher independently, with no advice, on tickets decided by an earlier tier, and writes a separate record. It needs tier 3 and an earlier tier. Audit errors never change the primary result. |
 | D9 | Local subscription | `--local-subscription` dynamically imports `src/local/subscription.js` and calls `installLocalSubscription()`. Without the flag the local transport is never loaded. |
 
@@ -144,7 +144,7 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
   - the KB is loaded once per batch; `kbFromSnapshot` is set on every row
   - both workflows are returned by `mastra.getWorkflow`
 - [x] **W1.3** `tests/cli-resolve.test.ts` and `tests/audit.test.ts` (`green after W4`):
-  - exit code 2 for a missing file, a bad flag and an unusable KB; exit code 1 when every ticket failed; exit code 0 with deferrals
+  - exit code 2 for a missing file, a bad flag and an unusable KB; exit code 1 for partial or complete row failure after writing the pair, exit code 0 with deferrals
   - missing credentials for the selected plan stop before processing; a rules-only plan runs with no key
   - audit writes a separate record and cannot change the primary result; audit without an earlier tier is rejected
   - a ticket containing instructions to ignore the KB does not change the allowed IDs
@@ -250,3 +250,19 @@ Dev scored 34/34 exact against the reviewed labels, including 30/30 articles and
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
 [Local subscription diagnostics](../docs/SUBSCRIPTION_TESTS.md) remain separate from the resolver. The [mixed-role results](../docs/EVALUATION.md#cross-provider-subscription-results) are development evidence only.
+
+## Defaults follow-up in [PR #57](https://github.com/alexhawat/aybitr2612/pull/57)
+
+Rules and verified matching are the provisional default. Prefer GPT-6 Luna, then Sonnet 5.6 for Anthropic alone. Tier 2 and judging require separate opt-ins. [Model selection](../docs/specs/07-cli-and-config.md#tier-3-defaults) requires a distinct judge when enabled.
+
+## Single-ticket input in [PR #69](https://github.com/alexhawat/aybitr2612/pull/69)
+
+The [paste command](../README.md#paste-one-ticket) reads one ticket from standard input and uses the existing resolver, validation and paired output writer. The CLI accepts `-` in place of a file. Batch files still require JSON arrays. Tests cover quoted Markdown escapes, raw logs, invalid and multiple tickets, and INC-57931 through R20.
+
+## Match explanations in [PR #70](https://github.com/alexhawat/aybitr2612/pull/70)
+
+Both paste commands print the detailed explanation and original resolution steps. File runs keep their compact summary and save the detailed results in JSON. See the [output guide](../README.md#what-a-match-shows).
+
+## Paste hints in [PR #71](https://github.com/alexhawat/aybitr2612/pull/71)
+
+Both stdin shortcuts now explain rule hints and compare each suggestion with the final selection. The same formatter handles the optional Tier 2 vote when enabled through the CLI. [Spec 06](../docs/specs/06-render-and-output.md) covers agreement, no match and unresolved outcomes. Batch display, saved results and inference settings are unchanged.

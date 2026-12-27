@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseEvalArgs, ConfigError } from '../src/lib/config.js';
 import { assertFrozenConfig } from '../src/lib/eval/freeze.js';
 import { freezeData, freezeConfig, verifyFreeze } from '../scripts/freeze.js';
+import { HOLDOUT_NEGATIVES } from './fixtures/holdout-negatives.js';
 const manifest = 'eval/FREEZE.json';
 const tickets = 'data/tickets-heldout.json';
 const labels = 'eval/golden-heldout.json';
@@ -62,14 +64,16 @@ describe('synthetic freeze', () => {
     await verifyFreeze(root);
     const hashes = JSON.parse(await read()).hashes;
     for (const key of ['tickets', 'labels', 'kb']) expect(hashes[key]).toMatch(/^[a-f0-9]{64}$/);
-    await freezeConfig(root, ['--tiers', '1,3'], { OPENAI_API_KEY: 'synthetic-secret' });
+    await freezeConfig(root, ['--tiers', '1,3', '--judge', 'auto', '--judge-model', 'openai/gpt-6.3-astra'], {
+      OPENAI_API_KEY: 'synthetic-secret',
+    });
     const text = await read();
     expect(text).not.toContain('synthetic-secret');
     expect(text).not.toContain(fresh);
     expect(JSON.parse(text)).toMatchObject({
       hashes,
       tiers: [1, 3],
-      models: { classifier: null, matcher: 'openai/gpt-6-luna', judge: 'openai/gpt-6-luna' },
+      models: { classifier: null, matcher: 'openai/gpt-6-luna', judge: 'openai/gpt-6.3-astra' },
       concurrency: 4,
       localSubscription: false,
       auth: {
@@ -112,11 +116,14 @@ describe('synthetic freeze', () => {
   });
   it('rejects inconsistent frozen role modes, providers and concurrency', async () => {
     await freezeData(root);
-    await freezeConfig(root, ['--tiers', '1,3'], { OPENAI_API_KEY: 'synthetic-secret' });
+    await freezeConfig(root, ['--tiers', '1,3', '--judge', 'auto', '--judge-model', 'openai/gpt-6.3-astra'], {
+      OPENAI_API_KEY: 'synthetic-secret',
+    });
     const saved = JSON.parse(await read());
     for (const bad of [
       { localSubscription: true },
       { concurrency: 0 },
+      { models: { ...saved.models, judge: saved.models.matcher } },
       { auth: { ...saved.auth, judge: null } },
       { auth: { ...saved.auth, judge: { provider: 'openai', mode: 'subscription' } } },
       { auth: { ...saved.auth, matcher: { provider: 'anthropic', mode: 'api' } } },
@@ -182,6 +189,33 @@ describe('synthetic freeze', () => {
     expect(await freezeData(root)).toEqual({ tickets: 1, idOverlap: 1, textOverlap: 1 });
     expect(existsSync(join(root, manifest))).toBe(false);
   });
+  it('blocks every retired ID even with unrelated text and valid review metadata', async () => {
+    await put(
+      tickets,
+      HOLDOUT_NEGATIVES.map(({ id }) => row(id, fresh)),
+    );
+    await put(
+      labels,
+      HOLDOUT_NEGATIVES.map(({ id }) => ({ ...label, ticket_id: id })),
+    );
+    expect(await freezeData(root)).toEqual({ tickets: 10, idOverlap: 10, textOverlap: 0 });
+    expect(existsSync(join(root, manifest))).toBe(false);
+  });
+  it('blocks retired text reused under new IDs without exposing any cases', async () => {
+    const ids = HOLDOUT_NEGATIVES.map((_, i) => 'new-' + i);
+    await put(
+      tickets,
+      HOLDOUT_NEGATIVES.map(({ raw }, i) => ({
+        ticket_info: raw.toUpperCase().replace(/^TICKET .+/, 'Ticket ' + ids[i]),
+      })),
+    );
+    await put(
+      labels,
+      ids.map((ticket_id) => ({ ...label, ticket_id })),
+    );
+    expect(await freezeData(root)).toEqual({ tickets: 10, idOverlap: 0, textOverlap: 10 });
+    expect(existsSync(join(root, manifest))).toBe(false);
+  });
   it('rejects unmatched and unreviewed labels', async () => {
     for (const bad of [
       { ...label, reviewed_by: '' },
@@ -194,8 +228,33 @@ describe('synthetic freeze', () => {
   });
 });
 
-if (existsSync(manifest)) {
-  it('checks published data hashes without parsing the protected rows', async () => {
-    await verifyFreeze('.');
+describe('published freeze', () => {
+  it('checks the public snapshot and pinned API configuration without private rows', async () => {
+    const saved = JSON.parse(await readFile(manifest, 'utf8'));
+    const env = { OPENAI_API_KEY: 'offline-test', OPENAI_AUTH: 'api' };
+    const config = parseEvalArgs(
+      [
+        '--set',
+        'heldout',
+        '--tiers',
+        '1,3',
+        '--judge',
+        'off',
+        '--matcher-model',
+        'openai/gpt-6-luna',
+        '--concurrency',
+        '4',
+      ],
+      env,
+    );
+    const kb = createHash('sha256')
+      .update(await readFile(snapshot))
+      .digest('hex');
+    await assertFrozenConfig('.', config, env, { ...saved.hashes, kb });
   });
-}
+  if (existsSync(tickets) || existsSync(labels)) {
+    it('checks both private files when present without parsing the protected rows', async () => {
+      await verifyFreeze('.');
+    });
+  }
+});

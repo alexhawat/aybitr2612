@@ -8,7 +8,7 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Human reviews, freeze and independent scoring remain open. Live results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
+**Status:** Complete · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Holdout review and the configuration freeze are complete. [PR #65](https://github.com/alexhawat/aybitr2612/pull/65) records the [single holdout score](../docs/EVALUATION.md#frozen-api-evaluation). API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `8c0d05fb18ec5171df98f1cbce2e330ace0f77f1` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
@@ -41,17 +41,17 @@ This plan is mostly operation, not code.
 - **Scripts:** `scripts/freeze.ts` (overlap counts and two-stage freeze), `scripts/review-to-labels.ts` (new: raw review file to label file)
 - **Configuration:** `src/lib/config.ts` (pinned default model IDs only), `eval/thresholds.json` (written by `--tune` only)
 - **Tests (W1):** `tests/review-to-labels.test.ts`, `tests/freeze.test.ts`
-- **Docs:** `docs/EVALUATION.md`, `docs/BUILD_PLAN.md`
+- **Docs:** `docs/EVALUATION.md`, `docs/BUILD_PLAN.md`, `docs/frozen-results.json`, evaluation spec, README, design and wave status
 
 ## Docs ↔ code reconciliation
 
 | Doc § | Documented behaviour | Live code anchor | Drift? |
 |-------|----------------------|------------------|--------|
-| 08 §Datasets | `challenge` needs `eval/golden-set2.json` with review fields | only `eval/golden-set2-proposed.json` exists | N/A — W2 (gate `label-review`) |
-| 08 §Datasets | A fresh holdout, about two cases per article plus about ten unknown causes, frozen by hash | none | N/A — W3 (gate `holdout-author`) |
-| 04 §Request, 07 §Tier 3 defaults | Model IDs are candidates pending live verification | Anthropic confirmed in both roles, other providers pending | W4 |
+| 08 §Datasets | `challenge` needs `eval/golden-set2.json` with review fields | reviewed labels published in PR #55 | N/A — W2 (gate `label-review`) |
+| 08 §Datasets | A fresh holdout, about two cases per article plus about ten unknown causes, frozen by hash | 64 reviewed cases, hashes in PR #64 | N/A — W3 (gate `holdout-author`) |
+| 04 §Request, 07 §Tier 3 defaults | Model IDs are candidates pending live verification | Anthropic and OpenAI qualified in both chat roles | W4 |
 | 08 §Dev-only selection | Thresholds tuned on dev only | defaults 0.90, 0.50, 0.80 | N/A — W5 |
-| BUILD_PLAN stage 10 | Freeze the configuration, then score the holdout | none | N/A — W6 |
+| BUILD_PLAN stage 10 | Freeze the configuration, then score the holdout | scored once at `19d2d09` | N/A — W6 |
 
 ## Global conventions
 
@@ -78,7 +78,7 @@ The approved D8 revision and prompt extraction cover `scripts/freeze.ts`, `src/l
 | # | Topic | Decision |
 |---|-------|----------|
 | D1 | Review ingest | `scripts/review-to-labels.ts` converts a raw review file (the format of `hitl/aybi-ground-truth-review.raw.jsonl`) into a label file with `reviewed_by` and `reviewed_at`, keeps the proposal fields when a label changed, and fails on a missing or duplicate ID. The first golden set is reproduced byte for byte as its test. |
-| D2 | Holdout authorship | The holdout is written by an agent or person who has not seen `docs/specs/03-rules.md`, `src/` or the challenge set, and its labels are reviewed by a person. This session does not read it. Overlap with dev and challenge tickets is checked by ID and by near-duplicate text. |
+| D2 | Holdout authorship | The holdout is written by an agent or person who has not seen `docs/specs/03-rules.md`, `src/` or the challenge set, and its labels are reviewed by a person. This session does not read it. Check IDs and near-duplicate text against dev, challenge and all ten retired fixtures. |
 | D3 | Freeze by hash | `eval/FREEZE.json` records SHA-256 hashes of the holdout tickets, labels and KB snapshot, plus prompt fingerprints, authentication modes, concurrency, frozen tiers, models, judge policy and thresholds. `tests/freeze.test.ts` fails if a frozen file changes. |
 | D4 | Live qualification | Run `npm run smoke:models` for the available providers. Pin only model IDs that return a confirmed model ID and valid structured output. An unconfirmed ID is excluded from rankings and recorded. |
 | D5 | Order of experiments | Dev baseline with defaults; `--compare tiers`; `--compare judge`; `--compare models` if two or more models are available; `--compare providers` only with both decision keys; then `--tune`. Each report is kept. |
@@ -100,17 +100,17 @@ Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after 
 |------|-------|-------|------|--------|
 | W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
 | W1 | `test-creator` | RED suite | — | [x] |
-| W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [ ] |
-| W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [ ] |
+| W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [x] |
+| W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [x] |
 | W4 | `wave-plan-executor` (gate `chat-key`) | Live qualification and dev baseline | `docs/EVALUATION.md` | [x] |
 | W5 | `wave-plan-executor` (gates `chat-key`, optional `decision-key`) | Comparisons and tuning | `docs/EVALUATION.md` | [x] |
-| W6 | `wave-plan-executor` | Freeze and score the holdout once | `docs/EVALUATION.md` | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W6 | `wave-plan-executor` | Freeze and score the holdout once | `docs/EVALUATION.md` | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
-W2 and W3 await human review. W4 and W5 used development data only and proceeded in order while review was pending. W6 requires all four preceding steps.
+W2 and W3 are complete. W4 and W5 used development data only and proceeded in order while review was pending. W6 requires all four preceding steps.
 
 | File | Waves / plans | Note |
 |------|---------------|------|
@@ -125,7 +125,7 @@ W2 and W3 await human review. W4 and W5 used development data only and proceeded
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
-Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the independently drafted holdout remain open. Only Anthropic chat credentials were available. The operator authorized the live Anthropic development experiments while human review is pending. No decision key was available. Work on independent documentation may continue while these gates are open.
+At initial verification on 2026-12-27, baseline CI passed and both review gates were open. Only Anthropic chat credentials were available. The operator authorized the live Anthropic development experiments while human review was pending. No decision key was available then. W2 has since closed the Set 2 gate.
 
 ## Wave W1 — RED suite
 
@@ -147,9 +147,11 @@ Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the in
 **Owner:** `wave-plan-executor` · operator (gate `label-review`) · **Docs:** `eval/golden-set2.md`
 
 - [x] **W2.1** `scripts/review-to-labels.ts` (D1). W1.1 passes; turn it green.
-- [ ] **W2.2** Operator reviews the 50 proposals with the [Set 2 HITL workflow](../hitl/README.md) from [PR #49](https://github.com/alexhawat/aybitr2612/pull/49) and commits the raw review file.
-- [ ] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
-- [ ] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
+- [x] **W2.2** Operator reviews the 50 proposals with the [Set 2 HITL workflow](../hitl/README.md) from [PR #49](https://github.com/alexhawat/aybitr2612/pull/49) and retains the export privately. Publish reviewer role and date only to protect session metadata.
+- [x] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
+- [x] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
+
+[PR #55](https://github.com/alexhawat/aybitr2612/pull/55) recorded the [review](../eval/golden-set2.md), which confirmed all 50 proposals. Before rule changes, 25 of 50 cases were decided correctly and 25 deferred.
 
 **Wave acceptance:** the challenge set loads and scores; every label has review fields.
 
@@ -157,9 +159,11 @@ Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the in
 
 **Owner:** operator (gate `holdout-author`) · `wave-plan-executor` (freeze only)
 
-- [ ] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
-- [ ] **W3.2** Run the overlap check by script and record only its counts.
-- [ ] **W3.3** Write the data hashes into `eval/FREEZE.json` (D3). `tests/freeze.test.ts` data checks pass. Commit `eval: add the holdout and its content hashes`.
+[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. [PR #64](https://github.com/alexhawat/aybitr2612/pull/64) published the [freeze](../eval/FREEZE.json). The two exports provided 54 retained answers and ten independent replacements. Across 64 rows, ID and near-text overlap counts were both zero. Operator files remain private. Public CI verifies the public inputs and configuration, while the operator verifies all three hashes.
+
+- [x] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
+- [x] **W3.2** Run the overlap check by script and record only its counts.
+- [x] **W3.3** Write the data hashes into `eval/FREEZE.json` (D3). `tests/freeze.test.ts` data checks pass. Commit `eval: add the holdout and its content hashes`.
 
 **Wave acceptance:** the holdout exists, is hashed, and has not been read by a development wave.
 
@@ -183,19 +187,27 @@ At `a979b69`, the Anthropic subset of the smoke suite confirmed all three pinned
 - [x] **W5.2** `npm run eval -- --tune`. If no configuration qualifies, keep the defaults and say so.
 - [x] **W5.3** Record findings, including D6. Commit `eval: comparison reports and tuned thresholds`.
 
-The API baseline, available tier subset and judge comparison passed. Exclude the interrupted API model comparison. The [subscription comparison and tuning](../docs/EVALUATION.md#claude-code-subscription-results) used [PR #46](https://github.com/alexhawat/aybitr2612/pull/46) at `399a61c`. Sonnet 5.6 and Opus 5.6 scored 34/34, Haiku 5.5 scored 26/34. Retain Sonnet at 0.80 after the low-effort sweep and rules recheck. The approved follow-up at `9b95d2a` tested the second experiment for Haiku matching. See [subscription reruns](../docs/EVALUATION.md#subscription-reruns) for the three standalone matchers, judge checks and tier coverage. The rerun scored 33/34 for Haiku alone and 34/34 for Sonnet and Opus alone. All nine Claude pairs ran, as did judge off versus auto and always, rules, hints and audit. Tuning with Sonnet judging tested 0.70 only for Haiku, with 34/34 on the trial and the rules recheck. A fresh tier 3 run using the saved override scored 33/34. Live tier 2 remains pending at the operator’s request. ChatGPT checks use the [local launcher](../docs/SUBSCRIPTION_TESTS.md). The paced diagnostic reached all 34 tickets, judged 32 and scored 30/34. The off-policy replay scored 31/34. Unconfirmed model IDs cannot qualify. No holdout data was accessed.
+The API baseline, available tier subset and judge comparison passed. Exclude the interrupted API model comparison. The [subscription comparison and tuning](../docs/EVALUATION.md#claude-code-subscription-results) used [PR #46](https://github.com/alexhawat/aybitr2612/pull/46) at `399a61c`. Sonnet 5.6 and Opus 5.6 scored 34/34, Haiku 5.5 scored 26/34. Retain Sonnet at 0.80 after the low-effort sweep and rules recheck. The approved follow-up at `9b95d2a` tested the second experiment for Haiku matching. See [subscription reruns](../docs/EVALUATION.md#subscription-reruns) for the three standalone matchers, judge checks and tier coverage. The rerun scored 33/34 for Haiku alone and 34/34 for Sonnet and Opus alone. All nine Claude pairs ran, as did judge off versus auto and always, rules, hints and audit. Tuning with Sonnet judging tested 0.70 only for Haiku, with 34/34 on the trial and the rules recheck. A fresh tier 3 run using the saved override scored 33/34. Live tier 2 was deferred for these subscription trials. ChatGPT checks use the [local launcher](../docs/SUBSCRIPTION_TESTS.md). The paced diagnostic reached all 34 tickets, judged 32 and scored 30/34. The off-policy replay scored 31/34. Unconfirmed model IDs cannot qualify. No holdout data was accessed.
 
 **W5 cross-provider follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45).** At `3f75af6` with the PR #46 adapter, all six [mixed subscription configurations](../docs/EVALUATION.md#cross-provider-subscription-results) completed 34 development tickets each with tier 3 alone, automatic judging and a shared 0.80 threshold. ChatGPT judging scored 33/34 with each Claude matcher and introduced the same false match on INC-84115. With ChatGPT matching, Haiku, Sonnet and Opus judging scored 33/34, 32/34 and 34/34 respectively. The three off-policy replays had the same exact counts as their enabled runs. Missing Codex served IDs exclude these diagnostics from selection. Defaults and freeze status remain unchanged.
 
 **Wave acceptance:** each available comparison has a report; thresholds are tuned or the defaults are justified.
 
+### API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54)
+
+All five pinned chat models passed separate matcher and judge smoke checks. The [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison) uses seven configurations with and without Tier 1. Whenever judging is enabled, explicitly select a different model from the matcher. Apply this selection rule to the final configuration too. [PR #57](https://github.com/alexhawat/aybitr2612/pull/57) enforces distinct IDs and disables judging by default. The original comparison preceded the configuration freeze.
+
+The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. [PR #56](https://github.com/alexhawat/aybitr2612/pull/56) and [PR #60](https://github.com/alexhawat/aybitr2612/pull/60) subsequently raised [offline Tier 1 coverage](../docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) to 63/84. Recheck the configuration at the frozen revision. Do not rank incomplete model confirmations or use the holdout for tuning.
+
 ## Wave W6 — Freeze and holdout
 
 **Owner:** `wave-plan-executor` · **Docs:** `docs/EVALUATION.md`
 
-- [ ] **W6.1** Follow the [evaluation appendix](../docs/EVALUATION.md) with the selected API settings. Write the frozen configuration into `eval/FREEZE.json`. Commit `eval: freeze the configuration`.
-- [ ] **W6.2** Run the regression checks on dev and challenge at the frozen SHA with the same flags.
-- [ ] **W6.3** `npm run eval -- --set heldout` with the same flags once (D7). Record the result in `docs/EVALUATION.md` with its limits. Commit `eval: holdout result`.
+- [x] **W6.1** Follow the [evaluation appendix](../docs/EVALUATION.md) with the selected API settings. Write the frozen configuration into `eval/FREEZE.json`. Commit `eval: freeze the configuration`.
+- [x] **W6.2** Run the regression checks on dev and challenge at the frozen SHA with the same flags.
+- [x] **W6.3** `npm run eval -- --set heldout` with the same flags once (D7). Record the result in `docs/EVALUATION.md` with its limits. Commit `eval: holdout result`.
+
+[PR #64](https://github.com/alexhawat/aybitr2612/pull/64) merged before all three runs. All reports name `19d2d09`, the same prompt and KB hashes and the same API settings. Development scored 34/34 and Set 2 scored 49/50. The one independent evaluation scored 60/64. Private reports are retained under `out/holdout-review/independent-64/out/eval/`. Their [digests and aggregate metrics](../docs/frozen-results.json) permit verification without publishing cases.
 
 **Wave acceptance:** the holdout was scored once at the frozen SHA and the result is recorded.
 
@@ -203,24 +215,29 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0080-data-and-freeze/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0080-data-and-freeze/`, not committed):
   - the review-ingest script reproducing `eval/golden.json` byte for byte
   - each smoke result with the confirmed model ID, and the list of excluded IDs
   - every report file, with the source revision and file hashes it records
   - the git log showing the freeze commit before the holdout score
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no key in any committed file, report or log
   - no commit between the freeze and the holdout score touches rules, prompts, models or thresholds
   - the holdout files were not opened by any wave except the scoring run
   - no proposal file was scored
   - each result names its transport, and only the single frozen holdout score can be the headline
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** Partial verification at `9795e27`. Ten original tests failed before implementation, then turned green. An additional regression exercise verifies that disabled stages are absent from the frozen model list. Replaying all 34 original reviews reproduced the tracked golden file byte for byte, including one changed label. Freeze and overlap tests used synthetic cases. The [appendix](../docs/EVALUATION.md) also covers subsequent live development runs. No challenge or holdout score or final freeze is claimed.
+**Historical checkpoint:** Partial verification at `9795e27`. Ten original tests failed before implementation, then turned green. An additional regression exercise verifies that disabled stages are absent from the frozen model list. Replaying all 34 original reviews reproduced the tracked golden file byte for byte, including one changed label. Freeze and overlap tests used synthetic cases. The [appendix](../docs/EVALUATION.md) also covers subsequent live development runs. This early checkpoint preceded the final freeze.
 
-| Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
-|---------|-------|-----------|--------------------|----------|----------|
+**Verdict at `19d2d09`** — Pass for evaluation integrity. Public checks cover the KB, prompts and API configuration. The operator verified private hashes, unique joins and zero detected overlap. All 82 matcher calls confirmed the pinned model. No tuning or resolver changes followed scoring. The results PR publishes aggregates only.
+
+| Finding | Evidence | Disposition |
+|---|---|---|
+| Wrapper status missed | 0/4 child-error recall despite correct articles | Investigate parsing separately with new development fixtures |
+| False match on Set 2 | INC-37544 received KB-017 | Retain the regression result and the frozen model |
+| Low rule coverage | 3/64 independent tickets decided by rules | Use observed matcher traffic in cost estimates |
 
 **Acceptance:** `pass` against a verified SHA.
 
@@ -228,19 +245,19 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] The challenge set has reviewed labels
-- [ ] A fresh, hashed holdout exists
+- [x] The challenge set has reviewed labels
+- [x] A fresh, hashed holdout exists
 - [x] Working model IDs are pinned from live checks
 - [x] Comparisons and tuning are recorded
-- [ ] The holdout was scored exactly once after the freeze
-- [ ] WV `pass`; PR open
+- [x] The holdout was scored exactly once after the freeze
+- [x] WV `pass`; PR open
 
 ## Traceability
 

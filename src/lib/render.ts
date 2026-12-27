@@ -1,4 +1,5 @@
 /** Deterministic field provenance and terminal status selection (spec 06). */
+import { requiresChildError } from './child-diagnostic.js';
 import {
   checkTicketResult,
   TicketResultSchema,
@@ -72,13 +73,9 @@ export function renderFailure(
   });
 }
 
-export function needsChildError(ticket: ParsedTicket): boolean {
-  return ticket.flags.wrapperOnly;
-}
-
+// KB-016 has no note: it is child-diagnostic, so it always carries the child-run action.
 const notes = new Map([
   ['KB-010', 0],
-  ['KB-016', 0],
   ['KB-017', 2],
 ]);
 function operationalNote(article: Article, ticket: ParsedTicket) {
@@ -126,10 +123,20 @@ function provenance({ trail, ticket }: RenderInput, article: Article) {
       decidedBy: 'rule',
       ruleId: rules.ruleId,
       evidence: rules.evidence,
+      ...rules.explanation,
       summary: earlySummary(article, ticket),
     };
   if (classifier?.kind === 'decided')
-    return { decidedBy: 'classifier', summary: earlySummary(article, ticket) };
+    return {
+      decidedBy: 'classifier',
+      summary: earlySummary(article, ticket),
+      reasoning:
+        'The classifier ranked ' +
+        article.id +
+        ' first with probability ' +
+        classifier.top[0]!.probability +
+        '. The decision passed the configured selection checks.',
+    };
   const verified = verify?.candidates.find((c) => c.articleId === article.id);
   if (!verified || !matcher) throw new Error('Missing verified candidate');
   return {
@@ -142,7 +149,7 @@ function provenance({ trail, ticket }: RenderInput, article: Article) {
 
 function selected(input: RenderInput, id: string) {
   const article = sourceArticle(input.articles, id);
-  const child = needsChildError(input.ticket);
+  const child = requiresChildError(input.ticket, id);
   const action = child
     ? 'Open the failed child run and run the resolver on its underlying error.'
     : operationalNote(article, input.ticket);
@@ -171,7 +178,8 @@ function abstention({ trail, ticket, articles }: RenderInput) {
     status: 'no_match',
     decidedBy: judge ? 'matcher+judge' : 'matcher',
     summary: changed ? 'No candidate explained this ticket.' : matcher?.summary,
-    action: needsChildError(ticket)
+    // No article is selected here, so only the parsed wrapper flag applies.
+    action: ticket.flags.wrapperOnly
       ? 'Obtain the failed child error and resubmit.'
       : 'Escalate for engineering review and possible KB coverage.',
     ...(nearest ? { nearest } : {}),

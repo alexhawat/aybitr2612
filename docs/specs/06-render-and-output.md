@@ -4,25 +4,27 @@ Render is deterministic. Use the primary trail and the KB version loaded for thi
 
 ## Status and next action
 
-Apply the first matching row. A wrapper is identified by the parsed `flags.wrapperOnly`.
+Apply the first matching row. A selection needs the child error when the parsed `flags.wrapperOnly` is set **or** the selected article is child-diagnostic. Rendering and result validation share one helper, [`requiresChildError`](../../src/lib/child-diagnostic.ts), so they cannot disagree.
+
+An article is child-diagnostic when its resolution steps send the engineer to the child run for the real error and then back to the knowledge base, and it offers no fix of its own. The reviewed list is KB-009 and KB-016. KB-010 is not on it: it lists its own fixes per cause. The list is reviewed like a tier 1 rule. A new article renders as `matched` until someone checks it against this criterion and adds its ID to the list, with a test.
 
 | Condition | Status | `action` |
 | --- | --- | --- |
 | Processing failed, including an inconclusive required judge check with no acceptance | `failed` | Give a specific recovery step, such as retrying the unavailable check |
-| Article selected for a pure wrapper | `needs_child_error` | Open the failed child run and run the resolver on its underlying error |
+| Article selected for a pure wrapper, or a child-diagnostic article selected | `needs_child_error` | Open the failed child run and run the resolver on its underlying error |
 | Any other article selected | `matched` | Omit except for the notes below |
 | Selected tiers exhausted without a decision and tier 3 omitted | `deferred` | Run with tier 3 enabled or request manual review |
 | Tier 3 successfully concluded that no article fits | `no_match` | For a pure wrapper, obtain the child error and resubmit. Otherwise escalate for engineering review and possible KB coverage |
 
-For a matched KB-010 or KB-016, copy the first resolution step into `action` to direct the reader to the compute output or child run. For a KB-017 timeout in `Wait for non-empty file`, use the step that checks whether the export was written (step 3 in the snapshot). Omit the note if the corresponding step no longer exists.
+For a matched KB-010, copy the first resolution step into `action` to direct the reader to the compute output. KB-016 needs no note: it always carries the child-run action above. For a KB-017 timeout in `Wait for non-empty file`, use the step that checks whether the export was written (step 3 in the snapshot). Omit the note if the corresponding step no longer exists.
 
 ## Field provenance
 
 - Both article statuses carry the selected article's ID, title and complete ordered `resolution_steps` array unchanged as `resolutionSteps`. Only these statuses get a fix.
-- Rules give the primary rule ID and the raw evidence span defined in [03](03-rules.md). Classifier decisions omit evidence. On the matcher path use the **final selected** verified candidate's original ticket span and reasoning, including when a later candidate wins. Never emit blank evidence.
+- Rules give the primary rule ID and the raw evidence span defined in [03](03-rules.md). Rule explanations carry named expression matches and guard checks. Classifier decisions report the top probability and omit evidence because the classifier supplies scores only. On the matcher path use the **final selected** verified candidate's original ticket span and reasoning, including when a later candidate wins. Never emit blank evidence.
 - For a rule or classifier, use the article title as the summary. When available, append a dash and up to 200 characters from the first nonblank line of the inner error, falling back to the description. Use the matcher's factual summary when its answer stands. If the judge changes it, use the selected title for an acceptance. For a rejection, use “No candidate explained this ticket.”
 - Only a `no_match` with an explicit rejection gets `nearest`. Use the first rejected ID in verified order, its KB title and the judge's reason. For example, INC-84115 can cite KB-015 as rejected because the runtime itself was offline. A dropped quote or timed-out check cannot supply a rejection.
-- For `deferred`, summarize why the selected tiers stopped. Preserve rule hits and classifier hints in the trail only. Set `lowConfidence: false`. A failed final classifier call is a processing failure.
+- For `deferred`, summarize why the selected tiers stopped. In JSON keep rule hits and classifier hints in the trail only. Set `lowConfidence: false`. A failed final classifier call is a processing failure.
 - For `failed`, summarize the failed stage and store a sanitized cause in `error`. Omit `decidedBy` and any selected or nearest article. Preserve completed trail entries, including unsuccessful checks. Use `lowConfidence: false` unless [05](05-matcher-verify-judge.md) sets it. Set `kbFromSnapshot` from the run source on every row.
 
 ## Results file
@@ -36,6 +38,7 @@ Complete example for the input `[{}]` with `--tiers 1 --offline-kb`:
   "run": {
     "tiers": [1],
     "judgePolicy": "off",
+    "generationId": "f2d205b7-c19e-405a-9767-a5c87dce8f59",
     "startedAt": "2026-12-25T10:00:00Z",
     "ticketsFile": "invalid-row.json",
     "kbSource": "snapshot",
@@ -64,11 +67,15 @@ Complete example for the input `[{}]` with `--tiers 1 --offline-kb`:
 
 With `judgePolicy: "off"`, set `run.models.judge` to null. No judge calls, costs or timing entries may appear. For an enabled judge record the configured model even if no ticket reaches it.
 
-Validate the full output, including counts, before replacing the destination. Create missing parent directories. Write a temporary file in the same directory, close it and rename it over the destination. Clean up the temporary file on error. Keep any existing valid results if validation, writing or renaming fails.
+Validate the output and measurements together before publication. Reject either destination if it would replace an input. Create missing parent directories. Write both files to owner-only temporary files in the destination directory and close both before publishing either. Remove temporary files on a handled failure.
 
 ## Measurements and audit
 
-Write a separate `<out>.metrics.json` (append the suffix to the full output path) using the same replacement procedure. Pair files by `startedAt` and input path. Report a write failure even if the primary file was already committed. Never combine measurements with a different run.
+Append `.metrics.json` to the full output path. Each publication generates a UUID shared by `run.generationId` in the primary and `generationId` in its sidecar. Reject mismatches, including a missing ID on only one side. Check `startedAt` and input path as well. Legacy pairs and in-memory records can omit both IDs.
+
+An exclusive `<out>.publish` directory prevents concurrent writers to the same output. Keep a hard link to any existing primary at `<out>.publish/previous`. If the filesystem cannot create that link, fail before replacing either destination. Rename the primary, then the metrics. A failed second rename restores the old primary or removes the new one on first publication. Report a write failure in either case.
+
+The renames are individually atomic. Readers can observe different generations between them and must retry or reject the pair. A process crash or failed rollback can leave the publication directory in place. After confirming the writer has stopped, compare the primary and backup with the metrics. Restore a matching backup if necessary, or rerun to a fresh destination if no pair matches. Clear the stale lock only after recovery. Systems requiring an atomic switch for readers should publish a generation directory through a single atomic pointer change.
 
 - Record `startedAt`, `ticketsFile`, `elapsedMs` (wall time), `auditMs` and `rows`. Each row has `position`, `ticketId`, `primaryMs`, `calls` and optional `audit`. Each logical call records `purpose` (primary or audit), `stage`, `provider`, `modelId`, `elapsedMs` including retries, `attempts`, `inputTokens` and `outputTokens` summed across attempts. Use null for unknown token totals. Report totals separately by purpose. `summary.modelCalls` counts primary logical calls including repairs and failed calls. Transport retries increase attempts only.
 - With `--audit`, compare each rule or classifier decision with an independent matcher answer on the same ticket and KB, without hints, prior answers or judge input. Reuse an existing response only for identical model, prompt, settings and input. Apply the same structure, evidence and repair checks as [05](05-matcher-verify-judge.md). Compare the resulting matcher answer (including `none`) before judging. An article answer that lost its own evidence is an audit error. Record `decidedBy`, `articleId`, `matcherAnswer` and `agrees` in the audit object. Replace the last two fields with `error` if no usable response. Exclude errors from disagreement rates. Tickets already decided through the matcher and failed rows need no comparison.
@@ -82,11 +89,21 @@ Use a versioned rate table supplied by the deployment for each provider and mode
 
 Print one terminal row per position with ticket ID, status, article, decider, rule ID and applicable warnings or failure cause. Use a dash for absent fields. Follow with duplicate positions, counts by status and decider, usage and duration. Under audit, list disagreements and errors separately.
 
+For standard input only, append the selected title, Evidence, Reasoning, any next action and the numbered Resolution. Display each rule condition and its original excerpt where available. Print the final verified matcher quote and rationale for chat selections. Label the accepted judge verdict separately. For a classifier selection state that only scores were supplied. Without a selection show the summary, optional rejected alternative and next action. Escape terminal controls in displayed values without altering JSON. File-based commands retain the compact display.
+
+For standard input, show **Hints** only for `kind: hint` in the primary trail. Place it before any next action or resolution. Derive the display from the recorded result without changing JSON, votes, routing or usage.
+
+- Tier 1 lists every rule ID, target ID and all recorded [reasons](03-rules.md#evaluation) in order. Mark missing articles as diagnostic only. If a hit has no reason of its own, explain that another hit blocked the decision.
+- Tier 2 lists provider/model, only the [first choice](04-classifier.md), its probability when present and the recorded reason. A skipped or errored classifier supplies no hint.
+- Compare each suggestion with the **final** ID for `matched` and `needs_child_error`, including a judge's alternative. Only `none` agrees with `no_match`. For `deferred` and `failed`, state that no final decision exists. Agreement refers to article selection alone.
+
 ## Required tests
 
 - Validate the complete example and fixtures for the other four statuses. Assert exact KB steps, no fix on failure or abstention, and correct action for all three special articles.
-- Check KB-009 wrappers INC-76510, INC-39260 and INC-92238, named failures INC-38140 and INC-26226, a wrapper with no fit, and INC-16328 with a real leaf error.
+- Check KB-009 wrappers INC-76510, INC-39260 and INC-92238, the KB-016 parent INC-38140 (`needs_child_error`), the named failure INC-26226 (`matched`), a wrapper with no fit, and INC-16328 with a real leaf error.
+- For KB-009 and KB-016, check every selection route (rule, classifier, matcher, matcher with judge) on a ticket that is not a pure wrapper: each gives `needs_child_error` with the action. An article added at run time with similar steps stays `matched`.
 - Switch from a rejected first article to a second one and check its title, reasoning and original quote including curly quotes, CRLF and repeated spaces. Cover missing evidence, guard-only rules, description-only summaries, late failures and abstentions with and without a rejection.
 - Force out-of-order completion, duplicates, an invalid row and an empty batch. Reconcile all totals and positions. Simulate a write failure with an existing valid output.
 - Verify that deferrals count toward total inputs but never toward deciders or failures. Check stage timings under concurrency, cached pricing, missing rates and retry costs.
 - Compare audit on and off with fixed primary responses. Check hint isolation, disagreement, missing key, timeout, reuse, retry accounting and unknown token counts.
+- Check stdin hint agreement against a judge alternative and final `none`. Cover multiple rule reasons, missing articles, absent probabilities, failure and deferral. Omit the section for a direct decision without hints and for file input.

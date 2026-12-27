@@ -33,7 +33,9 @@ it('locks all 29 decisions to the correct ID, rule, article, evidence and status
     const index = articles.indexOf(Number(result.articleId.slice(3)));
     expect(result.ruleId, id).toBe('R' + String(index + 1).padStart(2, '0'));
     if (result.ruleId === 'R14') wrappers.push(id);
-    expect(label.expected_status, id).toBe(result.ruleId === 'R14' ? 'needs_child_error' : 'matched');
+    // R14 selects KB-009 and R13 selects KB-016, the two child-diagnostic articles.
+    const child = result.ruleId === 'R14' || result.ruleId === 'R13';
+    expect(label.expected_status, id).toBe(child ? 'needs_child_error' : 'matched');
   }
   expect(wrappers.sort()).toEqual(['INC-39260', 'INC-76510', 'INC-92238']);
   expect(decided).toHaveLength(29);
@@ -54,14 +56,40 @@ it('preserves named failures, source exclusions and category vetoes', () => {
   }
   const source = ticket('INC-16328').ticket_info + " Failure happened on 'Source' side";
   expect(run(source)).toEqual({ kind: 'none' });
-  for (const id of ['84115', '37025', '88871'])
+  for (const id of ['84115', '37544', '88871'])
     expect(run(ticket('INC-' + id).ticket_info), id).toEqual({ kind: 'none' });
+  const announce = run(ticket('INC-37025').ticket_info);
+  expect(announce).toMatchObject({ kind: 'decided', ruleId: 'R21', articleId: 'KB-017' });
+  if (announce?.kind === 'decided') expect(announce.hits.map((hit) => hit.ruleId)).toEqual(['R21']);
+  const ods = "Message:\nOperation on target Apply changes to ODS failed: Column 'x' not found in any table";
+  expect(run('Category: Integration runtime\n' + ods)).toMatchObject({
+    kind: 'hint',
+    hits: [{ ruleId: 'R23', reasons: ['category_mismatch'] }],
+  });
   const network = "Message:\nFailure happened on 'Source' side network-related error occurred";
   expect(run('Category: Integration runtime\n' + network)).toMatchObject({
     kind: 'hint',
     hits: [{ ruleId: 'R18', reasons: ['category_mismatch'] }],
   });
   expect(run('Category: Other\n' + network)).toMatchObject({ kind: 'decided', ruleId: 'R18' });
+});
+it('R18 recognizes the three source network failures in Set 2', () => {
+  for (const id of ['INC-88374', 'INC-52132', 'INC-94959']) {
+    expect(run(ticket(id).ticket_info), id).toMatchObject({
+      kind: 'decided',
+      ruleId: 'R18',
+      articleId: 'KB-015',
+    });
+  }
+});
+it('R18 does not inherit source context from a Fetch ancestor during target logging', () => {
+  const text = [
+    'Operation on target Fetch source table failed:',
+    'Operation on target Log Pipeline Start failed:',
+    'Cannot connect to SQL Database.',
+    'A network-related or instance-specific error occurred ...',
+  ].join('\n');
+  expect(run(text)).toEqual({ kind: 'none' });
 });
 it('does not infer rules from a new local article', () => {
   const articles = [...kb, extra];

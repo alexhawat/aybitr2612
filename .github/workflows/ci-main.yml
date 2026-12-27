@@ -95,8 +95,7 @@ jobs:
           "${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --exit-code 1 --log-opts="${range}" .
 
   fresh-clone:
-    # What a reviewer does: a clean checkout, a locked install, then run it with
-    # no key. Until the resolve command lands (plan 0060) this runs the tests.
+    # Exercise the documented offline command from a clean locked install.
     name: CI (fresh clone)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -109,8 +108,10 @@ jobs:
           node-version: 22
       - name: Locked install from scratch
         run: npm ci
-      - name: Run with no credentials
+      - name: Test without credentials
         run: npm test
+      - name: Resolve tickets offline with rules only
+        run: npm run resolve -- data/tickets.json --tiers 1 --offline-kb
 
   docs-links:
     name: CI (docs links)

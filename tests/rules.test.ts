@@ -49,6 +49,12 @@ function check(id: string, { signals, steps = [], duration }: Fixture, positive 
   }
   expect(result, text).toMatchObject({ kind: 'decided', ruleId: id });
   if (result?.kind === 'decided') {
+    expect(rule!.conditionNames).toHaveLength(rule!.all.length);
+    expect(result.explanation?.reasoning).toBe(rule!.reasoning);
+    const checks = result.explanation!.matchedConditions;
+    expect(checks.length).toBeGreaterThanOrEqual(2);
+    expect(checks.slice(0, rule!.all.length).map((c) => c.condition)).toEqual(rule!.conditionNames);
+    for (const c of checks) if (c.evidence) expect(text).toContain(c.evidence);
     expect(result.evidence.trim()).not.toBe('');
     expect(text).toContain(result.evidence);
     if (id === 'R14') expect(result.evidence).toBe(wrapper);
@@ -166,15 +172,30 @@ it('R17 scopes database availability to the target', () => {
     check('R17', { signals: [connection, unavailable, sink, reason] }, false);
   check('R17', { signals: [connection, unavailable, sink], steps: ['Copy Source'] }, false);
 });
-it('R18 requires a source or fetch network failure and excludes Sink', () => {
-  for (const step of ['fetch', copy, 'copy_data_to_lake']) minimal('R18', [network], [step]);
+it('R18 requires a source marker or a source-specific leaf and always excludes Sink', () => {
+  for (const step of [
+    'fetch',
+    'Fetch source table',
+    'Fetch Raw <SOURCE_TABLE> Incremental',
+    'Read source schema',
+    'Lookup last change on source',
+    'Lookup source columns',
+    copy,
+    'copy_data_to_lake',
+  ]) {
+    minimal('R18', [network], [step]);
+    check('R18', { signals: [network, sink], steps: [step] }, false);
+  }
   for (const error of [
     network,
     'network-related or instance-specific error occurred',
     'instance-specific error occurred',
   ])
     minimal('R18', [error, source]);
-  check('R18', { signals: [network, sink], steps: ['fetch'] }, false);
+  check('R18', { signals: [network, source, sink] }, false);
+  for (const leaf of ['Lookup target schema', 'Fetch target table', 'Fetch internal state', 'Prefetch']) {
+    check('R18', { signals: [network], steps: ['Fetch source table', leaf] }, false);
+  }
 });
 it('R19 requires a lone zero SQL number', () => {
   for (const code of [sql + '0', 'SqlErrorNumber=0']) minimal('R19', [severe, code]);
@@ -222,4 +243,86 @@ it('R23 requires an ODS update and a missing column', () => {
 it('R24 requires both catalog conflict signals', () => {
   for (const signal of ['ReferenceConflict', 'reference conflict'])
     minimal('R24', ['conflicting put-operation from commit', signal]);
+});
+
+it('R02 accepts SqlClient 2812 only with the generated dimension procedure', () => {
+  const proc = "Could not find stored procedure 'dm.udp_default_full_load_<ENTITY>_DIM_table'";
+  minimal('R02', ['SqlErrorNumber=2812', proc]);
+  check('R02', { signals: ['SqlErrorNumber=28120', proc] }, false);
+  check('R02', { signals: ['SqlErrorNumber=2812', proc.replace('udp_default', 'custom')] }, false);
+});
+
+it('R08 keeps the Central full upload, source timeout and sink exclusions', () => {
+  const steps = ['Central MW Full Load', 'Upload visit history Full'];
+  minimal('R08', [timeout], steps);
+  for (const other of ['Delta', 'Incremental'])
+    check('R08', { signals: [timeout], steps: [...steps, other] }, false);
+  check('R08', { signals: [timeout, sink], steps }, false);
+  check('R08', { signals: [timeout.replace('7200', '7201')], steps }, false);
+  check('R08', { signals: ["Activity timed out after '7200' seconds"], steps }, false);
+});
+
+it('R11 recognizes Central validation keys only with positive NULL counts', () => {
+  const steps = ['Central MW Daily Load', 'Reject invalid rows'];
+  for (const key of ['VISIT_ID', 'VISIT_REF', '<AREA_KEY>', '<VISIT_ID>', '<VISIT_REF>']) {
+    minimal('R11', [column + key], steps);
+    check('R11', { signals: [column.replace('15x', '0x') + key], steps }, false);
+    check('R11', { signals: [column + key], steps: ['Data Lake Daily', 'Reject invalid rows'] }, false);
+  }
+  for (const key of ['COMMENT_TEXT', '<COMMENT_TEXT>', 'VISIT_ID_EXTRA', 'VISIT_REF2', '<VISIT_ID'])
+    check('R11', { signals: [column + key], steps }, false);
+});
+
+it('R13 scopes child pointers with run IDs to a terminal Central failure', () => {
+  const fail = 'Fail - Central MW Full Load';
+  const pointer = 'See child pipeline run <UUID> for details';
+  for (const id of ['<UUID>', '12345678-9abc-4def-8012-3456789abcde'])
+    minimal('R13', [pointer.replace('<UUID>', id)], [fail]);
+  minimal('R13', [child.toUpperCase()], [fail]);
+  check('R13', { signals: [pointer], steps: [fail, 'Other'] }, false);
+  check('R13', { signals: [pointer.replace('<UUID>', 'unknown')], steps: [fail] }, false);
+});
+
+it('R14 allows a named Switch with no underlying error under ForEach', () => {
+  const steps = ['ForEach source table', 'Switch source type'];
+  minimal('R14', [wrapper], steps);
+  check('R14', { signals: [wrapper] }, false);
+  check('R14', { signals: [wrapper, network], steps }, false);
+  check('R14', { signals: [wrapper], steps: ['ForEach dataset', 'Switchboard'] }, false);
+});
+
+it('R20 recognizes staging copy variants and keeps the key and scope checks', () => {
+  const signals = [...staging.slice(0, 4), key + '(<TERMINAL>, <VISIT_ID>)'];
+  const steps = ['Copy Data Lake to staging'];
+  minimal('R20', signals, steps);
+  check('R20', { signals, steps: ['Copy staging to Data Lake'] }, false);
+  check('R20', { signals: [...signals, source], steps }, false);
+  for (const table of ['adm.Watermark', 'audit.FileRun', 'dm.sales_FACT'])
+    check('R20', { signals: signals.map((s) => s.replace('stg.sales', table)), steps }, false);
+  for (const value of ['(<HASH>)', '(<TERMINAL>, <HASH>)', '(<TERMINAL>, <lowercase>)'])
+    check('R20', { signals: [...staging.slice(0, 4), key + value], steps }, false);
+  const anonymized = signals.map((s) =>
+    s.replace('PK_stg_sales', 'PK_<SCHEMA>_<ENTITY>').replace('stg.sales', '<SCHEMA>.<ENTITY>'),
+  );
+  check('R20', { signals: anonymized, steps }, false);
+});
+
+it('R21 allows POST announcement only immediately below the named Central operation', () => {
+  const steps = ['Central MW Daily Load', 'Send file and Announce', 'POST announcement'];
+  const signals = ['The service is unavailable'];
+  minimal('R21', signals, steps.slice(0, 2));
+  check('R21', { signals, steps });
+  check('R21', { signals, steps: steps.slice(1) }, false);
+  check('R21', { signals, steps: [central, 'POST announcement'] }, false);
+  check('R21', { signals, steps: [central, 'Send file and Announce', 'Audit', 'POST announcement'] }, false);
+  check('R21', { signals, steps: [central, 'Send file and Announce', 'Log outage'] }, false);
+  check('R21', { signals: ['Activity timed out'], steps: [central, 'Wait for approval file'] }, false);
+});
+
+it('R23 requires an ODS update in the chain, including nested query failures', () => {
+  const signals = ["Column 'old_visit_ref' not found in any table"];
+  minimal('R23', signals, ['Apply changes to ODS']);
+  check('R23', { signals, steps: ['Apply changes to ODS', 'Query status', 'Fail1'] });
+  check('R23', { signals, steps: ['Apply changes to staging', 'Fail1'] }, false);
+  check('R23', { signals: ['Column not found'], steps: ['Apply changes to ODS'] }, false);
 });

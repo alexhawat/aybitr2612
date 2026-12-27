@@ -2,7 +2,9 @@
  * Data contracts: every object that crosses a step boundary.
  * Specification: docs/specs/01-data-contracts.md
  */
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { requiresChildError } from './child-diagnostic.js';
 
 // ---------------------------------------------------------------------------
 // Inputs
@@ -140,9 +142,22 @@ const hits = z
     return items.every((h) => h.reasons.includes('conflict') === conflict);
   });
 
+const conditionSchema = z.strictObject({ condition: nonblank, evidence: nonblank.optional() });
+export type RuleCondition = z.infer<typeof conditionSchema>;
+const ruleExplanation = z.strictObject({
+  reasoning: nonblank,
+  matchedConditions: z.array(conditionSchema).min(1),
+});
 export const RuleOutcomeSchema = z.discriminatedUnion('kind', [
   z
-    .strictObject({ kind: z.literal('decided'), articleId, ruleId: nonblank, evidence: nonblank, hits })
+    .strictObject({
+      kind: z.literal('decided'),
+      articleId,
+      ruleId: nonblank,
+      evidence: nonblank,
+      hits,
+      explanation: ruleExplanation.optional(),
+    })
     .refine(
       (o) =>
         o.ruleId === o.hits[0]?.ruleId &&
@@ -374,8 +389,14 @@ function consistentJudge(judge?: JudgeOutcome, verify?: VerifyOutcome) {
 
 const resultBase = { ticketId: nonblank, summary: nonblank, flags: ResultFlagsSchema, trail: TrailSchema };
 const articleFields = { articleId, articleTitle: nonblank, resolutionSteps: z.array(nonblank).min(1) };
-const ruleFields = { decidedBy: z.literal('rule'), ruleId: nonblank, evidence: nonblank };
-const classifierFieldsResult = { decidedBy: z.literal('classifier') };
+// Reports saved before rule explanations can still be scored.
+const ruleFields = {
+  decidedBy: z.literal('rule'),
+  ruleId: nonblank,
+  evidence: nonblank,
+  ...ruleExplanation.partial().shape,
+};
+const classifierFieldsResult = { decidedBy: z.literal('classifier'), reasoning: nonblank.optional() };
 const matcherFields = {
   decidedBy: z.enum(['matcher', 'matcher+judge']),
   evidence: nonblank,
@@ -409,6 +430,16 @@ const articleResult = z.discriminatedUnion('decidedBy', [
   ]),
 ]);
 
+function sameExplanation(
+  row: Extract<z.infer<typeof articleResult>, { decidedBy: 'rule' }>,
+  explanation?: z.infer<typeof ruleExplanation>,
+) {
+  return (
+    explanation?.reasoning === row.reasoning &&
+    isDeepStrictEqual(explanation?.matchedConditions, row.matchedConditions)
+  );
+}
+
 function selectedByTrail(row: z.infer<typeof articleResult>) {
   const { rules, classifier } = row.trail;
   switch (row.decidedBy) {
@@ -417,7 +448,8 @@ function selectedByTrail(row: z.infer<typeof articleResult>) {
         rules?.kind === 'decided' &&
         rules.articleId === row.articleId &&
         rules.ruleId === row.ruleId &&
-        rules.evidence === row.evidence
+        rules.evidence === row.evidence &&
+        sameExplanation(row, rules.explanation)
       );
     case 'classifier':
       return classifier?.kind === 'decided' && classifier.articleId === row.articleId;
@@ -470,7 +502,15 @@ export const TicketResultSchema = z.discriminatedUnion('status', [
 ]);
 export type TicketResult = z.infer<typeof TicketResultSchema>;
 
+function checkConditions(rule: RuleOutcome | undefined, rawText: string) {
+  if (rule?.kind !== 'decided') return;
+  for (const c of rule.explanation?.matchedConditions ?? []) {
+    if (c.evidence && !rawText.includes(c.evidence)) throw new Error('Missing rule condition evidence');
+  }
+}
+
 function checkTrail(trail: Trail, rawText: string, ids: Set<string>) {
+  checkConditions(trail.rules, rawText);
   if (trail.matcher) makeMatcherOutputSchema([...ids]).parse(trail.matcher);
   if (trail.classifier && 'top' in trail.classifier) {
     for (const option of trail.classifier.top) {
@@ -493,7 +533,7 @@ export function checkTicketResult(row: TicketResult, ticket: ParsedTicket, artic
       throw new Error('Wrong nearest title');
   }
   if (!('articleId' in row)) return;
-  if (ticket.flags.wrapperOnly !== (row.status === 'needs_child_error'))
+  if (requiresChildError(ticket, row.articleId) !== (row.status === 'needs_child_error'))
     throw new Error('Wrong wrapper status');
   if ('evidence' in row && !ticket.rawText.includes(row.evidence)) throw new Error('Missing evidence');
   checkArticle(row, articles);
@@ -518,6 +558,7 @@ export const RunOutputSchema = z.object({
       .refine((t) => t.every((v, i) => !i || t[i - 1]! < v)),
     judgePolicy: z.enum(['auto', 'always', 'off']),
     startedAt: z.iso.datetime(),
+    generationId: z.uuid().optional(),
     ticketsFile: z.string(),
     kbSource: z.enum(['endpoint', 'snapshot']),
     kbArticleCount: z.number().int().nonnegative(),

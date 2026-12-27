@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DEFAULTS } from './config.js';
 import { checkMeasurements, type Measurements, type MeasurementRow } from './measurements.js';
 import { RunOutputSchema, type RunOutput, type TicketResult } from './schemas.js';
+import { terminalText } from './ticket-details.js';
 import { sanitize } from './render.js';
 
 type Run = RunOutput['run'];
@@ -79,6 +80,7 @@ function validate(output: RunOutput, metrics: Measurements) {
   checkModels(run);
   checkMeasurements(metrics);
   if (
+    run.generationId !== metrics.generationId ||
     run.startedAt !== metrics.startedAt ||
     run.ticketsFile !== metrics.ticketsFile ||
     results.length !== metrics.rows.length
@@ -104,7 +106,7 @@ export function buildRunOutput(
   return validate({ run, results, summary: summarize(results, metrics.totals.primary.calls) }, metrics);
 }
 
-async function replace(path: string, text: string) {
+async function stage(path: string, text: string) {
   const tmp = resolve(dirname(path), '.aybi-' + randomUUID() + '.tmp');
   const handle = await fs.open(tmp, 'wx', 0o600);
   try {
@@ -113,10 +115,62 @@ async function replace(path: string, text: string) {
     } finally {
       await handle.close();
     }
-    await fs.rename(tmp, path);
+    return tmp;
   } catch (error) {
     await fs.rm(tmp, { force: true });
     throw error;
+  }
+}
+
+// Keep the old file reachable during both renames. A missing destination has no backup.
+async function preserve(path: string, backup: string) {
+  try {
+    await fs.link(path, backup);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+async function restore(path: string, backup: string) {
+  try {
+    await fs.rename(backup, path);
+  } catch (error) {
+    // Don't expose the new result alongside the old sidecar if rollback is blocked.
+    await fs.unlink(path);
+    throw error;
+  }
+}
+
+async function publish(path: string, sidecar: string, primary: string, measurements: string) {
+  const lock = path + '.publish';
+  const backup = resolve(lock, 'previous');
+  // One writer per output. Never remove a lock created by another writer.
+  await fs.mkdir(lock, { mode: 0o700 });
+  const pending: string[] = [];
+  let keepBackup = false;
+  try {
+    pending.push(await stage(path, primary));
+    pending.push(await stage(sidecar, measurements));
+    const previous = await preserve(path, backup);
+    await fs.rename(pending[0]!, path);
+    try {
+      await fs.rename(pending[1]!, sidecar);
+    } catch (error) {
+      // If restoration itself fails, retain the previous file and lock for recovery.
+      keepBackup = previous;
+      if (previous) await restore(path, backup);
+      else await fs.unlink(path);
+      keepBackup = false;
+      throw error;
+    }
+  } finally {
+    await Promise.all(pending.map((tmp) => fs.rm(tmp, { force: true })));
+    if (!keepBackup) {
+      await fs.rm(backup, { force: true });
+      await fs.rmdir(lock);
+    }
   }
 }
 
@@ -136,8 +190,9 @@ export async function writeResults(
   inputPaths: readonly string[] = [],
 ) {
   const parsed = validate(output, metrics);
-  const primary = JSON.stringify(parsed, null, 2) + '\n';
-  const measurements = JSON.stringify(metrics, null, 2) + '\n';
+  const generationId = randomUUID();
+  const primary = JSON.stringify({ ...parsed, run: { ...parsed.run, generationId } }, null, 2) + '\n';
+  const measurements = JSON.stringify({ ...metrics, generationId }, null, 2) + '\n';
   const paths = [parsed.run.ticketsFile, DEFAULTS.kbSnapshot, DEFAULTS.thresholdsFile, ...inputPaths];
   const inputs = await Promise.all(paths.map(canonical));
   const path = resolve(out);
@@ -145,8 +200,7 @@ export async function writeResults(
   if (inputs.includes(await canonical(path)) || inputs.includes(await canonical(sidecar)))
     throw new Error('Output would replace an input');
   await fs.mkdir(dirname(path), { recursive: true });
-  await replace(path, primary);
-  await replace(sidecar, measurements);
+  await publish(path, sidecar, primary, measurements);
 }
 
 function line(row: TicketResult, i: number) {
@@ -156,9 +210,9 @@ function line(row: TicketResult, i: number) {
   if (row.status === 'failed') warnings.push(row.error);
   return [
     i + 1,
-    row.ticketId,
+    terminalText(row.ticketId),
     row.status,
-    'articleId' in row ? row.articleId : '-',
+    'articleId' in row ? terminalText(row.articleId) : '-',
     'decidedBy' in row ? row.decidedBy : '-',
     'ruleId' in row ? row.ruleId : '-',
     warnings.join(', ') || '-',
@@ -170,9 +224,9 @@ function auditLines(metrics: Measurements) {
     errors = [];
   for (const { ticketId, audit } of metrics.rows) {
     if (!audit) continue;
-    if ('error' in audit) errors.push(ticketId + ' ' + audit.error);
+    if ('error' in audit) errors.push(terminalText(ticketId + ' ' + audit.error));
     else if (!audit.agrees)
-      disagreements.push(ticketId + ' ' + audit.articleId + ' vs ' + audit.matcherAnswer);
+      disagreements.push(terminalText(ticketId + ' ' + audit.articleId + ' vs ' + audit.matcherAnswer));
   }
   if (!metrics.rows.some((r) => r.audit)) return [];
   return ['Audit disagreements', ...disagreements, 'Audit errors', ...errors];
@@ -182,7 +236,7 @@ export function formatSummaryTable(output: RunOutput, metrics: Measurements) {
   const { results, summary } = validate(output, metrics);
   const lines = ['#\tTicket\tStatus\tArticle\tDecider\tRule\tWarnings', ...results.map(line)];
   for (const { ticketId, positions } of summary.duplicateIds)
-    lines.push('Duplicate ' + ticketId + ' ' + positions.join(','));
+    lines.push('Duplicate ' + terminalText(ticketId) + ' ' + positions.join(','));
   lines.push('Status ' + JSON.stringify(summary.byStatus), 'Decider ' + JSON.stringify(summary.byDecider));
   for (const [purpose, t] of Object.entries(metrics.totals)) {
     lines.push(

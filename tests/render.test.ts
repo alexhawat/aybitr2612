@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { formatTicketDetails, terminalText } from '../src/lib/ticket-details.js';
 import { ticket } from './fixtures/tickets.js';
 import snapshot from '../data/kb-articles.json';
 import type { Trail, ParsedTicket } from '../src/lib/schemas.js';
@@ -73,7 +74,6 @@ it('renders three KB-009 wrappers with all steps and no inferred leaf', () => {
 });
 it('renders named failures and the SQL leaf as matches', () => {
   for (const [id, index] of [
-    ['INC-38140', 16],
     ['INC-26226', 10],
     ['INC-16328', 14],
   ] as const) {
@@ -91,6 +91,77 @@ it('renders named failures and the SQL leaf as matches', () => {
     else expect(row).toHaveProperty('action', article.resolution_steps[0]);
   }
 });
+
+const childAction = 'Open the failed child run and run the resolver on its underlying error.';
+const kb = (id: string) => articles.find((a) => a.id === id)!;
+function matched(articleId: string, judged = false): Trail {
+  const candidate = { articleId, reasoning: 'Parent reports the child failed', evidence: quote };
+  const chosen = { answer: articleId, summary: 'Parent failure.', candidates: [candidate], confidence: 1 };
+  if (!judged) return { matcher: chosen, verify: { route: 'render', reasons: [], candidates: [candidate] } };
+  return {
+    matcher: chosen,
+    verify: { route: 'judge', reasons: [], candidates: [candidate] },
+    judge: {
+      verdicts: [{ articleId, outcome: 'accepted', reason: 'Explains the parent' }],
+      accepted: articleId,
+      unavailable: false,
+    },
+  };
+}
+function classified(articleId: string): Trail {
+  return {
+    classifier: {
+      kind: 'decided',
+      articleId,
+      top: [
+        { articleId, probability: 0.97 },
+        { articleId: 'KB-001', probability: 0.01 },
+      ],
+      provider: 'openai',
+      modelId: 'gpt-6-luna',
+    },
+  } as Trail;
+}
+
+it('asks for the child error whenever a child-diagnostic article is selected', () => {
+  // The ticket is not a pure wrapper: the status comes from the article alone.
+  for (const id of ['KB-009', 'KB-016'])
+    for (const trail of [rule(id, quote), matched(id), matched(id, true), classified(id)]) {
+      const row = renderResult({ ...base, trail });
+      expect(row).toMatchObject({
+        status: 'needs_child_error',
+        articleId: id,
+        action: childAction,
+        resolutionSteps: kb(id).resolution_steps,
+      });
+    }
+  // INC-38140 is the reviewed development case for KB-016.
+  const t = parsed('INC-38140');
+  const row = renderResult({ ...base, ticket: t, trail: rule('KB-016', t.rawText.slice(-30)) });
+  expect(row).toMatchObject({ status: 'needs_child_error', articleId: 'KB-016', action: childAction });
+});
+
+it('keeps ordinary articles, KB-010 and unreviewed new articles as matches', () => {
+  for (const id of ['KB-010', 'KB-014', 'KB-006', 'KB-015'])
+    for (const trail of [rule(id, quote), matched(id)])
+      expect(renderResult({ ...base, trail })).toMatchObject({ status: 'matched', articleId: id });
+  // A new article is not child-diagnostic until it is reviewed and listed, whatever its steps say.
+  const added = {
+    ...kb('KB-016'),
+    id: 'KB-028',
+    title: 'New parent wrapper',
+    resolution_steps: ['Open the child run and get the actual error.'],
+  };
+  const row = renderResult({ ...base, articles: [...articles, added], trail: matched('KB-028') });
+  expect(row).toMatchObject({ status: 'matched', articleId: 'KB-028' });
+  expect(row).not.toHaveProperty('action');
+});
+
+it('still treats a pure wrapper as needing the child error for any selected article', () => {
+  const row = renderResult({ ...base, ticket: parsed('test', true), trail: classified('KB-014') });
+  expect(row).toMatchObject({ status: 'needs_child_error', articleId: 'KB-014', action: childAction });
+});
+
 it('uses the export check only on a wait timeout when present', () => {
   const raw = parsed('INC-65642');
   const t = {
@@ -120,6 +191,8 @@ it('summarizes classifier decisions from descriptions and defers unresolved hint
     summary: articles[25]!.title + ' - ' + 'x'.repeat(200),
   });
   expect(row).not.toHaveProperty('evidence');
+  expect(formatTicketDetails(row)).toContain('The classifier supplied scores only.');
+  expect(formatTicketDetails(row)).toContain('ranked KB-026 first with probability 1');
   const trail = { classifier: { ...common, kind: 'hint', reason: 'veto' } } as const;
   const deferred = renderResult({ ...base, tiers: [2], trail });
   expect(deferred).toMatchObject({ status: 'deferred', trail, flags: { lowConfidence: false } });
@@ -136,7 +209,14 @@ it('uses final verified spans and distinguishes matcher from changed judge answe
     trail: { matcher, verify: { route: 'render', reasons: [], candidates } },
   });
   expect(direct).toMatchObject({ ...first, summary: matcher.summary, decidedBy: 'matcher' });
-  expect(renderResult({ ...base, trail: judgement })).toMatchObject({
+  expect(formatTicketDetails(direct)).toContain('Reasoning\n  Network');
+  expect(formatTicketDetails(direct)).toContain('“First”  result\\u000d\\u000asecond line');
+  const judged = renderResult({ ...base, trail: judgement });
+  const details = formatTicketDetails(judged);
+  expect(details).toContain('Reasoning\n  Date\n  Judge — Invalid date');
+  expect(details).not.toContain('Network');
+  expect(details).toContain('1. ' + terminalText(articles[10]!.resolution_steps[0]!));
+  expect(judged).toMatchObject({
     ...second,
     decidedBy: 'matcher+judge',
     summary: articles[10]!.title,
@@ -162,6 +242,8 @@ it('distinguishes rejection, unavailability and direct none for a wrapper', () =
     nearest: { articleId: 'KB-015', articleTitle: articles[14]!.title, rejectedBecause: 'Offline' },
   });
   expect(JSON.stringify(row)).not.toContain('resolutionSteps');
+  expect(formatTicketDetails(row)).toContain('Rejected KB-015 — Offline');
+  expect(formatTicketDetails(row)).not.toMatch(/Resolution|Evidence/);
   trail.judge = { accepted: null, unavailable: true, verdicts: [{ ...rejected, outcome: 'unavailable' }] };
   const failure = renderResult({ ...base, ticket: t, trail });
   expect(failure).toMatchObject({ status: 'failed', trail, flags: { lowConfidence: true } });
@@ -225,4 +307,64 @@ it('limits direct warnings to disabled judging and handles exhausted evidence', 
     error: 'No verified candidates',
     trail: failed,
   });
+});
+
+it('escapes terminal controls without changing source text', () => {
+  expect(terminalText('keep\u001b[31m\r\u202e')).toBe('keep\\u001b[31m\\u000d\\u202e');
+  const failed = renderFailure('T', 'Timeout', true);
+  expect(formatTicketDetails(failed)).toContain(failed.action);
+  expect(formatTicketDetails(failed)).not.toContain('Resolution');
+});
+
+it('compares each hint with the accepted article, ignoring classifier runners-up', () => {
+  const trail: Trail = {
+    ...judgement,
+    rules: {
+      kind: 'hint',
+      hits: [
+        { ruleId: 'R01', articleId: 'KB-011', reasons: ['article_changed', 'conflict', 'rules_disabled'] },
+        { ruleId: 'R02', articleId: 'KB-999', reasons: ['article_missing', 'conflict'] },
+      ],
+    },
+    classifier: {
+      kind: 'hint',
+      provider: 'openai',
+      modelId: 'm\n',
+      reason: 'Conflicting rule vote',
+      top: [
+        { articleId: 'KB-015', probability: 0.98 },
+        { articleId: 'KB-011', probability: 0.02 },
+      ],
+    },
+  };
+  const details = formatTicketDetails(renderResult({ ...base, trail }));
+  expect(details).toContain(
+    'Tier 1 · R01 → KB-011\n    KB article version differs from the rule. Rules pointed to different articles. Rules were set to hint only. Agrees with final decision (KB-011).',
+  );
+  expect(details).toContain(
+    'Tier 1 · R02 → KB-999\n    Article missing from the KB (diagnostic only). Rules pointed to different articles. Disagrees',
+  );
+  expect(details).toContain(
+    'Tier 2 · openai/m\\u000a → KB-015 (probability 0.98)\n    Conflicting rule vote. Disagrees with final decision (KB-011).',
+  );
+  expect(details).not.toContain('0.02');
+});
+
+it('distinguishes final none from a failed run without inventing a score', () => {
+  const trail: Trail = {
+    classifier: {
+      kind: 'hint',
+      provider: 'openai',
+      modelId: 'm',
+      reason: 'No probabilities returned',
+      top: [{ articleId: 'none', probability: null }],
+    },
+    matcher: { ...matcher, answer: 'none', candidates: [] },
+    verify: { route: 'render', reasons: ['none'], candidates: [] },
+  };
+  expect(formatTicketDetails(renderResult({ ...base, trail }))).toContain(
+    '→ none\n    No probabilities returned. Agrees with final decision (none).',
+  );
+  const failed = renderResult({ ...base, trail, failure: { stage: 'render', error: 'failure' } });
+  expect(formatTicketDetails(failed)).toContain('No final decision (failed).');
 });

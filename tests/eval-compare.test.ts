@@ -139,17 +139,18 @@ it('runs seven independent tier plans plus hint arms, reporting raw choices even
 });
 it('holds the counterpart fixed and runs matcher-major matrices with a common threshold', async () => {
   const list = models.join(',');
+  const judgeModels = ['openai/gpt-6.3-astra', 'anthropic/claude-haiku-5-5'];
   for (const flags of [
     ['--matcher-models', list, '--judge', 'off'],
-    ['--matcher-model', models[0]!, '--judge-models', list],
-    ['--matcher-models', list, '--judge-models', list],
+    ['--matcher-model', models[0]!, '--judge', 'auto', '--judge-models', judgeModels.join(',')],
+    ['--matcher-models', list, '--judge', 'auto', '--judge-models', judgeModels.join(',')],
   ]) {
     const run = vi.fn((plan: RunConfig, _settings?: { matcherThreshold?: number }) =>
       judged(plan, plan.matcherModel === models[1]),
     );
     const report = await compare(config('models', ...flags), run, sample);
     const matchers = flags.includes('--matcher-models') ? models : [models[0]];
-    const judges = flags.includes('off') ? [null] : models;
+    const judges = flags.includes('off') ? [null] : judgeModels;
     expect(run.mock.calls.map(([p, s]) => [p.matcherModel, p.judgeModel, s?.matcherThreshold])).toEqual(
       matchers.flatMap((m) => judges.map((j) => [m, j, thresholds.default.matcher.minConfidence])),
     );
@@ -194,7 +195,7 @@ it('exposes zero eligible checks and scores the first schema-valid answer before
     ...(await execute(plan, sample)),
     rawMatcher: { correction: 'KB-001', regression: 'none' },
   }));
-  const report = await compare(config('judge'), run, sample);
+  const report = await compare(config('judge', '--judge', 'auto'), run, sample);
   expect(report.arms[1]).toMatchObject({
     rawMatcher: { numerator: 1, denominator: 4 },
     finalChoice: { numerator: 0, denominator: 4 },
@@ -255,7 +256,7 @@ it('replays a dropped winner as failed and leaves earlier failures untouched', a
       judge: async () => ({ output: { explains: true, reason: 'Matched.' } }),
     }),
   );
-  const report = await compare(config('judge'), run, dataset);
+  const report = await compare(config('judge', '--judge', 'auto'), run, dataset);
   expect(report.arms[1]!.replay).toMatchObject({
     offExact: { numerator: 0, denominator: 2 },
     enabledExact: { numerator: 1, denominator: 2 },
@@ -271,7 +272,7 @@ it('retains first answers, excludes inherited keys and counts processing failure
     unchanged: 'KB-001',
   });
   const run = async (plan: RunConfig) => ({ ...(await judged(plan)), rawMatcher });
-  const report = await compare(config('judge'), run, sample);
+  const report = await compare(config('judge', '--judge', 'auto'), run, sample);
   expect(report.arms[1]!.rawMatcher).toMatchObject({ numerator: 1, denominator: 4 });
   expect(report.arms[1]!.firstAnswers).toMatchObject({ timeout: 'KB-001', unchanged: 'KB-001' });
 });

@@ -2,22 +2,103 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The [Anthropic checks](docs/EVALUATION.md#qualification-and-setup) confirmed Sonnet 5.6 as the default matcher and judge with an Anthropic key alone. OpenAI and decision providers await qualification.
+## Quick start with Make
 
-## Reviewer quick start
+With GNU Make, Node.js 22.x (22.13 or newer) and npm, run these commands from the repository root. You can also [use npm directly](#resolve-new-tickets-from-the-cli).
 
-Use Node.js 22.x (22.13 or newer in that series) and npm. The current review branch is `test`.
+```sh
+make setup
+make sample-offline
+```
 
-1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
-2. Install the locked dependencies with `npm ci`.
-3. Run `cp .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. OpenAI also enables automatic decision requests. Use `--tier2 off` for chat only. The example uses the KB endpoint with a local fallback.
-4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. Check for individual failures even when the command succeeds.
+`make setup` runs `npm ci`, creates `out/` and copies `.env.example` only if `.env` is missing. The offline sample needs no key.
 
-**No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
+**For new tickets**, set `OPENAI_API_KEY` in `.env`, save the [JSON input](#resolve-new-tickets-from-the-cli) as `out/tickets.json`, then run
 
-## Use your own tickets
+```sh
+make resolve
+```
 
-Save a UTF-8 JSON array as `my-tickets.json`. Each entry needs nonblank `ticket_info`. An optional `id` identifies the result unless the first line already contains a ticket header.
+This runs the exact inference command below. Rules run first, then GPT-6 Luna handles unresolved tickets with the recommended settings. Tier 2 and judging are off. `make resolve`, `make paste` and `make sample` can send ticket and KB content to the configured provider and incur charges.
+
+| Command | What it does |
+|---|---|
+| `make` or `make help` | List shortcuts without running inference |
+| `make install` | Install locked dependencies only |
+| `make resolve` / `make offline` | Write `out/new-results.json` or rules-only `out/new-results-offline.json` |
+| `make paste` / `make paste-offline` | Read [one pasted ticket](#paste-one-ticket) with the recommended tiers or local rules only |
+| `make sample` / `make sample-offline` | Run the bundled tickets into `out/sample-results.json` or `out/sample-results-offline.json` |
+| `make eval-offline` | Score rules on development and Set 2 |
+| `make test`, `make lint`, `make typecheck` | Run individual checks |
+| `make ci` | Run local CI and check documentation links |
+| `make kb` | Start the [local KB server](#test-a-new-kb-article-locally) |
+
+Each resolver command also writes a `.metrics.json` file next to the results. Repeating a command replaces its previous output.
+
+## Paste one ticket
+
+Run `make paste` after setup. Paste **one** ticket into the running command, press **Enter**, then **Ctrl+D** on an empty line (macOS or Linux). Paste the original multiline text or a quoted JSON string like this one, including both double quotes.
+
+```text
+"Ticket OPS-17\nMessage:\nInternalServerError executing request"
+```
+
+Read `out/pasted-result.json` for the full result. For rules only, run `make paste-offline` and read `out/pasted-result-offline.json`. The example resolves to KB-025. Each command reads until end of input. Start it again for another ticket.
+
+On macOS, `pbpaste | make paste` reads the clipboard directly. The equivalent npm command accepts the same standard input.
+
+```sh
+npm run resolve -- - --tiers 1,3 --judge off --offline-kb --out out/pasted-result.json
+```
+
+The dash reads one ticket in memory. There is no temporary input file. Results may include sensitive excerpts. Use the batch command below for multiple tickets.
+
+### What a match shows
+
+Both paste commands print the selected article and three sections after the summary. File-based runs keep the compact table, even for one row. Both paths save the same detailed JSON.
+
+| Section | What to check | JSON fields |
+|---|---|---|
+| Evidence | Exact ticket excerpts. Rules list each matched condition, including activity names. Absence checks have no quote. | `evidence`, `matchedConditions` for rules |
+| Reasoning | The rule author’s explanation or the final verified candidate’s model rationale. | `reasoning` |
+| Resolution | The selected article’s steps in their original order. Check any next action first, especially for a missing child error. | `resolutionSteps`, optional `action` |
+
+For example, R20 combines a sink-side SQL 2627 error, the duplicate key and the lake copy activity. Its explanation identifies a staging business-key collision without a model call. A judge’s acceptance reason is shown separately if available. The optional Tier 2 classifier returns scores only, so its explanation reports the winning probability without inventing a ticket quote. When there is no selection, the CLI shows a summary and next action instead of a fix.
+
+### When a tier gives a hint
+
+Both paste commands show **Hints** only when a tier suggested an answer without deciding. Each entry explains why and compares the suggestion with the final article or `none`. A deferred or failed ticket has no final decision. See `trail.rules.hits` and `trail.classifier` in the JSON.
+
+This saved development example (INC-41544) used rules in hint mode and the optional classifier. Only its first choice counts as a vote.
+
+```text
+Hints
+  Tier 1 · R02 → KB-007
+    Rules were set to hint only. Agrees with final decision (KB-007).
+  Tier 2 · openai/gpt-6-luna → KB-008 (probability 0.98)
+    Conflicting rule vote. Disagrees with final decision (KB-007).
+```
+
+`make paste` runs tiers 1 and 3, so only rule hints can appear there. To include Tier 2, configure a [decision provider](docs/specs/04-classifier.md) and run `npm run resolve -- - --tiers 1,2,3 --judge off --offline-kb` (API charges may apply). To see a rule hint locally, try this category mismatch. R18 suggests KB-015 and defers.
+
+```sh
+printf '%s\n' 'Ticket TEST-HINT' 'Category: Integration runtime' 'Message:' \
+  "Failure happened on 'Source' side network-related error occurred" | make paste-offline
+```
+
+## Resolve new tickets from the CLI
+
+**1. Set up once.** Use Node.js 22.x (22.13 or newer) and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+cp -n .env.example .env
+mkdir -p out
+```
+
+Set `OPENAI_API_KEY` in `.env`. The copy command preserves an existing file. With the [recommended settings](.env.example), rules run first and GPT-6 Luna handles unresolved tickets. Tier 2 and judging stay off. Luna receives ticket content and KB information and can incur API charges.
+
+**2. Save your tickets** as a UTF-8 JSON array in `out/tickets.json`. Use one object per ticket. File input requires a single JSON array regardless of filename extension. It cannot read JSONL directly. Only `ticket_info` is required. A first line like `Ticket OPS-17` takes precedence over `id`.
 
 ```json
 [
@@ -28,9 +109,40 @@ Save a UTF-8 JSON array as `my-tickets.json`. Each entry needs nonblank `ticket_
 ]
 ```
 
-Try `npm run resolve -- my-tickets.json --tiers 1 --offline-kb --out out/my-results.json` without a key. The example matches KB-025. With a configured provider, run `npm run resolve -- my-tickets.json --out out/my-results.json`. Use a separate output path for each batch you want to keep. A deferred ticket needs further investigation. For `needs_child_error`, inspect the failing child run before applying a fix.
+**3. Run inference** with the bundled KB and read the results.
 
-**Data handling.** Enabled models send ticket content and KB information to the configured providers and may incur charges. Use approved inputs. The `--offline-kb` flag selects the local KB snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
+```sh
+npm run resolve -- out/tickets.json --tiers 1,3 --judge off --offline-kb --out out/new-results.json
+```
+
+Open `out/new-results.json` for the status, suggested article and resolution steps in input order. The example matches KB-025. Timing and model usage are in `out/new-results.json.metrics.json`. Change `--out` to keep previous batches. If the status is `needs_child_error`, retrieve the underlying child error before applying a fix.
+
+For a **fully offline** run without an API key, change `--tiers 1,3` to `--tiers 1`. Unresolved tickets return `deferred`. The `--offline-kb` flag alone selects the snapshot and still allows model calls.
+
+## Reviewer quick start
+
+Use Node.js 22.x (22.13 or newer in that series) and npm. The current review branch is `test`.
+
+1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
+2. Install the locked dependencies with `npm ci`.
+3. Run `cp -n .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. An API key alone leaves the classifier off. The example uses the bundled KB. Set `KB_URL` to use an endpoint instead.
+4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. A failed row makes `resolve` exit 1 after writing both files. Deferrals and empty batches count as successful processing.
+
+**No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. Four of the 29 are `needs_child_error`: the article was found, but the ticket only reports a parent failure, so fetch the child run's error first. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
+
+**Automation.** Use [exit codes](docs/specs/07-cli-and-config.md#exit-codes) to distinguish processing or publication failures (1) from invalid configuration or input (2). Verify that `run.generationId` in the results matches `generationId` in the metrics before combining them. See [output publication and recovery](docs/specs/06-render-and-output.md#measurements-and-audit) for interrupted writes.
+
+### Frozen evaluation and defaults
+
+The [development comparison](docs/EVALUATION.md#distinct-model-api-comparison) supports rules followed by GPT-6 Luna with judging off. This is the default when OpenAI is available, including with both keys. For Anthropic alone the default is rules followed by Sonnet 5.6 with judging off. The [frozen API evaluation](docs/EVALUATION.md#frozen-api-evaluation) scored **60/64 (93.75%)** on independent tickets. All four errors had the correct article but missed the need to request a child error. Tier 1 handled three tickets and Luna handled 61.
+
+```sh
+npm run resolve -- data/tickets.json --tier2 off --judge off --matcher-model openai/gpt-6-luna
+```
+
+To enable the classifier, choose `--tier2 openai`, `--tier2 typesafe`, a plan containing tier 2 or an explicit `DECISION_PROVIDER`. To enable judging, use `--judge auto` or `--judge always`. A judge must use a different model. With Luna matching and only an OpenAI key, explicitly select a different judge with `--judge-model`. With Anthropic available, the judge for Luna or Sonnet defaults to Haiku 5.5. See [model selection](docs/specs/07-cli-and-config.md#tier-3-defaults).
+
+[API comparisons](docs/EVALUATION.md#distinct-model-api-comparison) cover both chat providers and a separate OpenAI Decisions trial. TypeSafe Jev remains untested live.
 
 ## Check the current checkout
 
@@ -73,7 +185,7 @@ Use `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for the corresponding provider. Runn
 
 Run `npm run eval -- --tiers 1` without credentials to score the 34 reviewed development tickets. The command prints exact accuracy, coverage, errors and deferrals. Detailed JSON reports under `out/eval/` include predictions and ticket-level measurements. Keep them private.
 
-The default set is `dev`. A missing or unreviewed set stops the command before inference, including when you request `--set all`. Comparisons are independent dev runs. `npm run eval -- --tune` makes repeated provider calls and can update `eval/thresholds.json` after a successful dev recheck.
+The default set is `dev`. A missing or unreviewed set stops the command before inference, including when you request `--set all`. Comparisons are independent dev runs. `npm run eval -- --tune --judge auto` makes repeated provider calls and can update `eval/thresholds.json` after a successful dev recheck.
 
 ## Tier controls
 
@@ -90,10 +202,10 @@ npm run resolve -- data/tickets.json --tiers 1,2,3
 npm run eval -- --tiers 2,3
 npm run eval -- --compare providers --tier2 typesafe
 npm run eval -- --compare tiers
-npm run eval -- --compare judge
+npm run eval -- --compare judge --judge auto
 ```
 
-The [judge comparison](docs/specs/08-evaluation.md#judge-comparison) compares matcher-only inference with the default conditional judge. Add `--judge always` to compare against checking every verified candidate list. Evidence validation remains active in all modes.
+The [judge comparison](docs/specs/08-evaluation.md#judge-comparison) compares matcher-only inference with the optional conditional judge. Replace `--judge auto` with `--judge always` to compare against checking every verified candidate list. Evidence validation remains active in all modes.
 
 The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) measures model cost, elapsed time, decision coverage and accuracy on the same inputs. Each plan runs separately and can incur provider charges.
 
@@ -102,13 +214,13 @@ The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) meas
 Use [model overrides](docs/specs/07-cli-and-config.md#chat-model-selection) to pin a pair for inference or scoring. Use plural flags for [comparisons](docs/specs/08-evaluation.md#model-comparison) on dev.
 
 ```sh
-npm run resolve -- data/tickets.json --tiers 3 --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
-npm run eval -- --tiers 3 --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
+npm run resolve -- data/tickets.json --tiers 3 --judge auto --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
+npm run eval -- --tiers 3 --judge auto --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
 npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,openai/gpt-6.3-astra,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need access to both chat providers. For a single-provider comparison, specify two or more IDs from that provider. The [live results](docs/EVALUATION.md#qualification-and-setup) cover Anthropic at low effort. The [offline router test](tests/model-routing.test.ts) checks that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema. The interrupted model comparison does not support a ranking.
+These examples need access to both chat providers. For a single-provider comparison, specify two or more IDs from that provider. The [live results](docs/EVALUATION.md#qualification-and-setup) include the earlier Anthropic baseline. The [distinct-model tests](docs/EVALUATION.md#distinct-model-api-comparison) also cover OpenAI at low effort. The [offline router test](tests/model-routing.test.ts) checks that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema. The interrupted model comparison does not support a ranking.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |
@@ -135,8 +247,12 @@ Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts
 
 The [KB snapshot](data/kb-articles.json) contains 27 articles. The [34 original tickets](data/tickets.json) have [reviewed labels](eval/golden.json) and a [review table](eval/golden.md). The [initial proposals](eval/expected.json) and [human review records](hitl/) document how the labels were obtained.
 
-The [50 synthetic tickets](data/tickets-set2.json) have [proposed labels](eval/golden-set2-proposed.json) and a [review table](eval/golden-set2-proposed.md). They have already informed rule design and belong to regression testing. A fresh, independently reviewed holdout is still pending.
+The [50 synthetic tickets](data/tickets-set2.json) have [reviewed labels](eval/golden-set2.json) and a [review table](eval/golden-set2.md). The reviewer confirmed all 50 [initial proposals](eval/golden-set2-proposed.json). They have already informed rule design and belong to regression testing. The [freeze manifest](eval/FREEZE.json) pins 64 private, independently reviewed cases. Only the operator has the inputs needed for full hash verification.
 
 ## Development
 
 Pull requests go into `test`; only `test` is merged into `main`. Run all checks locally with `npm run ci`. The branch flow, the checks, the size limits and how to request an exemption are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Offline checks
+
+Run `npm run ci` after a locked install. Its coverage gate applies to `src/lib/**/*.ts` only. Run `npm run coverage:all` for a separate, informational report over all TypeScript under `src/`. Check the [reviewed regression results](docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) locally with `npm run eval -- --tiers 1` and `npm run eval -- --set challenge --tiers 1`. See [the contributor guide](CONTRIBUTING.md) for the release checks.

@@ -18,7 +18,7 @@ Two synthetic cases changed the rules. INC-37025 exposed a Central announcement 
 
 ## D4. Support a single reviewer key
 
-A single OpenAI or Anthropic account can run the chat path. Tier 2 uses native decision probabilities from OpenAI or Jev. [Provider selection](specs/07-cli-and-config.md#tier-2-credentials) keeps decision API charges separate from chat subscriptions and requires explicit opt-in for Jev.
+A single OpenAI or Anthropic account can run the chat path. Tier 2 uses native decision probabilities from OpenAI or Jev. [Provider selection](specs/07-cli-and-config.md#tier-2-credentials) keeps decision API charges separate from chat subscriptions and requires explicit opt-in for either classifier. The [OpenAI Decisions trial](EVALUATION.md#separate-openai-decisions-comparison) added five calls after rules without resolving any deferrals.
 
 ## D5. Start with one choice
 
@@ -34,7 +34,7 @@ A single proposed article leaves no fallback when evidence fails. Ranked candida
 
 ## D8. Ask the judge about a single cause
 
-The default checks uncertain cases to limit cost. Disabling the judge measures the matcher with the same evidence checks. Checking every eligible answer also reveals whether reviewing confident matches helps. Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
+The default keeps the judge off because [paired replay](EVALUATION.md#distinct-model-api-comparison) found no improvements after rules on development data. Opt in with `--judge auto` for uncertain cases or `--judge always` for all verified lists. The judge must be a different model from the matcher. Checking every eligible answer also reveals whether reviewing confident matches helps. Showing one candidate without the matcher's rationale reduces anchoring. Code controls the order and stops at acceptance. A provider outage gives no evidence against an article, so record it separately from rejection.
 
 ## D9. Ground evidence in the input
 
@@ -44,9 +44,11 @@ Whitespace and quotation marks can change in a model response. Compare normalise
 
 Generating a tailored fix risks adding actions outside the approved article. Returning the article's steps unchanged makes the proposal auditable.
 
-## D11. Use ticket evidence to detect a pure wrapper
+## D11. Detect a wrapper from ticket evidence or a child-diagnostic article
 
-Several articles share wrapper tags. The review changed INC-38140 to `matched` because the message identifies the failed middleware run. INC-26226 also identifies a specific failed job. A generic inner-activity failure still needs child evidence. [Worked examples](PROJECT_OVERVIEW.md) explain the distinction.
+Several articles share wrapper tags. A result is `needs_child_error` when the ticket is a pure wrapper, or when the selected article is child-diagnostic: its steps send the engineer to the child run for the real error and back to the knowledge base, and it offers no fix of its own. KB-009 and KB-016 qualify. KB-010 does not, because it lists its own fixes per cause, so INC-26226 stays `matched`.
+
+The 2026-12-26 review had changed INC-38140 (KB-016) to `matched` because the message identifies the failed middleware run. On 2026-12-27 the owner reversed that, after the independent run returned `matched` for all four tickets that needed a child error. The reversal and the matching Set 2 change (INC-99832) are recorded in [label amendments](../eval/label-amendments.json); the raw review is unchanged. The list is reviewed like a rule: a new article renders as `matched` until someone adds it. [Worked examples](PROJECT_OVERVIEW.md) explain the distinction.
 
 ## D12. Isolate row failures
 

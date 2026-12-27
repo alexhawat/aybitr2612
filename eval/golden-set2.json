@@ -1,0 +1,590 @@
+[
+  {
+    "ticket_id": "INC-44368",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "Value: 'RSH'. Allowed values: LOAD, DISCHARGE, SHIFT",
+    "notes": "Central rejected a populated move code. The middleware needs a mapping to an accepted type.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-88374",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-015"
+    ],
+    "evidence": "The wait operation timed out.),Server=10.24.8.16",
+    "notes": "The source connection times out at a private terminal address. Check the route from the runtime to SQL.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-30666",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-019"
+    ],
+    "evidence": "System.OutOfMemoryException' was thrown.,Source=Oracle.ManagedDataAccess",
+    "notes": "The Oracle reader ran out of memory during a full extract. Splitting the read limits buffering.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-53800",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-021"
+    ],
+    "evidence": "Column 'gate_lane' not found in any table",
+    "notes": "The ODS insert still selects a field the source no longer has. Update the source mapping.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-35884",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-023"
+    ],
+    "evidence": "Key 'raw.TOS.<ENTITY>' has conflicting put-operation from commit <HASH>",
+    "notes": "A competing catalog commit updated the same key during refresh. Retrying against the new head should work.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-47216",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-027"
+    ],
+    "evidence": "total_moves, discharge_moves and load_moves are NULL in the MW view",
+    "notes": "The visit exists and its moves are in the fact table. The middleware lacks the visit totals.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-41195",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "EquipmentClass must be one of [QC, RTG, TT, OTHER]. Received 'E-RTG'",
+    "notes": "The new equipment class goes through unchanged and fails the Central enumeration check.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-94959",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-015"
+    ],
+    "evidence": "No connection could be made because the target machine actively refused it.",
+    "notes": "The terminal SQL listener refused the runtime connection before schema discovery. Check the source service and port.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-23583",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-019"
+    ],
+    "evidence": "Type=System.OutOfMemoryException,Message=Exception of type 'System.OutOfMemoryException' was thrown.,Source=Oracle.ManagedDataAccess",
+    "notes": "The managed reader exhausts memory while streaming the archive. Range partitions would reduce each read.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-22193",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-021"
+    ],
+    "evidence": "Column 'old_visit_ref' not found in any table",
+    "notes": "The ODS projection requests the retired visit reference. Reconcile it with the current field list.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-19380",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-023"
+    ],
+    "evidence": "NessieReferenceConflictException: The following conflicts have been detected: Key 'lake.<SOURCE>.<SOURCE_TABLE>'",
+    "notes": "Both runs published metadata for the same table together. Offset the refreshes if it recurs.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-49314",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-027"
+    ],
+    "evidence": "CAST(NULL AS BIGINT) AS LoadMoves",
+    "notes": "The view projects a constant NULL for a move measure that has source rows. It needs a per-visit aggregate.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-75732",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "[DIVERTED], expected one of [PLANNED, ACTIVE, CLOSED]",
+    "notes": "The visit status falls outside the interface list. Confirm how Central wants diverted visits classified.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-52132",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-015"
+    ],
+    "evidence": "A socket operation was attempted to an unreachable network.),Server=192.168.42.7",
+    "notes": "The runtime lost its route to the terminal subnet during the lookup. Restore the tunnel before retrying.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-52029",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-019"
+    ],
+    "evidence": "Type=System.OutOfMemoryException,Message=Insufficient memory to continue the execution of the program.,Source=Oracle.ManagedDataAccess",
+    "notes": "The full Oracle read exhausts memory on the copy worker. Partitioning the read or dropping large object columns addresses it.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-23751",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-021"
+    ],
+    "evidence": "Column 'iso_size_type' not found in any table",
+    "notes": "The insert uses a field name the source no longer provides. Align the ODS projection with the current export.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-70566",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-023"
+    ],
+    "evidence": "Key 'staging.<SOURCE>.<ENTITY>' has conflicting put-operation from commit <HASH>",
+    "notes": "A concurrent writer changed the catalog version for the staging key. Retrying the commit addresses the conflict.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-47532",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-027"
+    ],
+    "evidence": "all three move counters come through as NULL before we send the file",
+    "notes": "The move detail exists but the outbound view lacks all three totals. Verify the view definition since the report alone cannot prove placeholders.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-15439",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-002"
+    ],
+    "evidence": "[Flight SQL] (100) Flight returned timeout error, with message: Deadline Exceeded",
+    "notes": "The source Flight endpoint missed its deadline while reading metadata.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-24697",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-003"
+    ],
+    "evidence": "Error code 8645.",
+    "notes": "Inner code 8645 identifies a wait for SQL query memory. Stagger the competing loads.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-94446",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-005"
+    ],
+    "evidence": "'dm.<ENTITY> DIM'. The duplicate key value is (<HASH>)",
+    "notes": "Duplicate hash key on a data mart dimension. Find the rows behind the hash and correct the deduplication or mapping.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-33439",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-007"
+    ],
+    "evidence": "Could not find stored procedure 'dm.udp_default_full_load_<ENTITY>_DIM_table'",
+    "notes": "The generated full-load procedure for the dimension is missing. Check the deployment package.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-16261",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-026"
+    ],
+    "evidence": "Every block is short in the warehouse, both 20 ft and 40 ft",
+    "notes": "The warehouse undercounts across blocks and sizes. Check which timestamp drives incremental selection.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-29331",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-010"
+    ],
+    "evidence": "Transform job execution failed with error state: Terminated",
+    "notes": "The external transform reached a terminal failure state. Its run output is needed to choose the compute fix.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-57726",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-012"
+    ],
+    "evidence": "Found 31x NULL values in column: <AREA_KEY>",
+    "notes": "A key column is NULL for 31 rows in the Central upload validation. Unmapped reference data is the usual cause.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-99832",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-016"
+    ],
+    "evidence": "Fail - Central MW Full Load failed: Central MW Full Load failed.",
+    "notes": "The parent deliberately reports the failed middleware run after the mart finishes. Investigate and rerun that child separately.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false,
+    "amended_from": "matched",
+    "amended_by": "repository owner",
+    "amended_at": "2026-12-27",
+    "amended_reason": "Child-diagnostic policy: selecting KB-009 or KB-016 means the ticket carries a wrapper condition and the child error is still needed."
+  },
+  {
+    "ticket_id": "INC-33362",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-018"
+    ],
+    "evidence": "Query source database timeout after '7200' seconds.",
+    "notes": "The full middleware read reaches the two-hour query limit. Review the history plan or split the date range.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-78584",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-020"
+    ],
+    "evidence": "SQL1109N  The command was not processed because the database manager failed to load the following DLL",
+    "notes": "The IBM client cannot load its library after a runtime update. Check the driver installation and PATH.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-84175",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-001"
+    ],
+    "evidence": "Folder already exists at path: \"<DATA_LAKE>\".staging.TOS.<ENTITY>",
+    "notes": "The child identifies an existing staging folder. Clear that entity’s leftover path before retrying.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-41954",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-004"
+    ],
+    "evidence": "A severe error occurred on the current command. The results, if any, should be discarded.,Source=.Net SqlClient Data Provider,SqlErrorNumber=0",
+    "notes": "SQL error 0 interrupted the source read, so the file write could not finish.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-55643",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-006"
+    ],
+    "evidence": "'stg.<ENTITY>'. The duplicate key value is (<TERMINAL>, <VISIT_ID>)",
+    "notes": "The staging sink rejects a readable key repeated within one extract. Keep the latest version in that batch.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-88879",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-011"
+    ],
+    "evidence": "Input text cannot be formatted to date Details Invalid format: \"23/11/2026 18:07\"",
+    "notes": "The staging parser rejects a day-first timestamp. Adjust the conversion to handle the supplied format.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-22954",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-014"
+    ],
+    "evidence": "Database '<DATABASE>' on server '<SQL_SERVER>' is not currently available.",
+    "notes": "The target is unavailable before the logging procedure can execute. A grant would have no effect.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-37025",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-017"
+    ],
+    "evidence": "The service is unavailable. No healthy upstream for /landing/announce",
+    "notes": "The exported file exists and the Central announcement endpoint has no healthy upstream. Check Central availability before resending.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-98393",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-022"
+    ],
+    "evidence": "GET source reference schema failed: Invoking endpoint failed with HttpStatusCode - '502 : BadGateway'",
+    "notes": "The source gateway failed before the schema arrived. Retry the reference call before considering mapping changes.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-53692",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-008"
+    ],
+    "evidence": "EXECUTE permission was denied on the object 'udp_InsertWatermark', database '<DATABASE>', schema 'adm'",
+    "notes": "The child reached SQL and lacks permission on the admin watermark procedure. Restore the schema grant.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-88871",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-013"
+    ],
+    "evidence": "Value 'EXTRA' is not one of [REGULAR, INDUCEMENT]",
+    "notes": "The null count is zero. The only rejected field contains an unmapped call type.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-15485",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-003"
+    ],
+    "evidence": "Error code 1104. A severe error occurred on the current command.",
+    "notes": "The inner storage code 1104 explains why the command aborted. Free space before retrying.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-44663",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "'audit.FileRun'. The duplicate key value is (<UUID>, <FILE_NAME>)",
+    "notes": "The duplicate identifies a file audit record. Neither mart hashing nor staging deduplication changes audit inserts.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-12102",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "EXECUTE permission was denied on the object 'udp_default_full_load_<ENTITY>_DIM_table', database '<DATABASE>', schema 'dm'",
+    "notes": "The mart procedure exists but the caller lacks execution rights in dm. Neither generating the procedure nor granting adm access would help.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-37544",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "waiting for '<TERMINAL>/control/<UUID>.approved'",
+    "notes": "The timeout is on an approval file. No source query or landing request started.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-44758",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "warehouse shows 412 TEU more than TOS, all in block <BLOCK>",
+    "notes": "An overcount confined to one block. The yard article addresses an undercount across all blocks.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-91361",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "ORA-01652: unable to extend temp segment by 128 in tablespace TEMP",
+    "notes": "Oracle exhausted temporary tablespace on the server. Adding memory to the copy worker does not address that limit.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-16135",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "401 : Unauthorized', message - '{\"error\":\"invalid_token\",\"error_description\":\"The access token expired\"}",
+    "notes": "The reference API rejected an expired token. The gateway retry article assumes a transient upstream failure.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-11482",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "row number 418: found more columns than expected column count: 12",
+    "notes": "One row has more columns than expected, so the file reader fails. The KB has no delimited-file parsing fix.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-41923",
+    "expected_status": "no_match",
+    "expected_article_ids": [],
+    "evidence": "Host key fingerprint mismatch. Expected fingerprint: <EXPECTED_HASH>. Actual fingerprint: <ACTUAL_HASH>",
+    "notes": "SFTP host verification failed. No article covers host identity verification.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-94750",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "evidence": "Inner activity name: Switch, Error: Activity failed because an inner activity failed",
+    "notes": "The loop names a Switch but gives no child diagnostic. Inspect the failed iteration.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-49426",
+    "expected_status": "needs_child_error",
+    "expected_article_ids": [
+      "KB-009"
+    ],
+    "evidence": "Inner activity name: Switch source type, Error: Activity failed because an inner activity failed",
+    "notes": "The routing branch is named but its failed operation is absent. Retrieve the child run error.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-62673",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-024"
+    ],
+    "evidence": "Duration: 604800",
+    "notes": "A full raw copy ends with an empty error exactly seven days later. The timeout is inferred, so verify that throughput stalled.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  },
+  {
+    "ticket_id": "INC-81507",
+    "expected_status": "matched",
+    "expected_article_ids": [
+      "KB-025"
+    ],
+    "evidence": "InternalServerError executing request",
+    "notes": "Only the orchestration request error is present. The platform article fits this pattern, though transience is unconfirmed.",
+    "reviewed_by": "human reviewer",
+    "reviewed_at": "2026-12-27",
+    "changed_in_review": false
+  }
+]

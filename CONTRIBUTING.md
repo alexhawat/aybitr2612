@@ -97,6 +97,10 @@ A disable comment without a reason is itself an error.
 
 ## Coverage
 
+The fresh-clone job runs `npm ci`, `npm test` and `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Both the tests and the resolver run without credentials. Use `npm audit --omit=dev` for production dependencies and `npm audit` to include tooling. The scoped override for `readdir-glob@3.0.1` reuses the patched minimatch already in the development tree. Recheck it when upgrading Archiver.
+
+Run `npm run coverage:all` for a separate whole-source report in `coverage/all/`. It does not update the baseline.
+
 Coverage of `src/lib` is a ratchet: it may rise, never fall. The baseline is in `coverage-baseline.json`.
 
 After adding tests, raise the baseline:

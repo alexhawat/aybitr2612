@@ -81,7 +81,7 @@ Turn a finished trail into a result, and a batch of results into a file.
 | D4 | Summary | Rule or classifier: the article title, then a dash and up to 200 characters of the first non-blank line of the inner error, falling back to the description. Matcher: its summary when its answer stands; the selected title after a judge acceptance; "No candidate explained this ticket." after a rejection. |
 | D5 | Nearest | Only on a `no_match` with an explicit rejection: the first rejected ID in verified order, its title and the judge reason. Never from a dropped quote or a timed-out check. Its steps are not copied. |
 | D6 | Failure text | `error` holds a sanitised cause: no keys, headers, prompts or raw responses. `sanitize` is one function with its own tests, including a planted secret. |
-| D7 | File write | Build the whole file in memory, write to a temporary file in the same folder, then rename. A crash leaves no partial file. The output path may not be an input path. |
+| D7 | File write | Updated in [PR #58](https://github.com/alexhawat/aybitr2612/pull/58). Validate and stage both files, tag them with a shared generation ID and publish by individual renames with rollback. See [06](../docs/specs/06-render-and-output.md#measurements-and-audit) for recovery. Neither output may overwrite an input. |
 | D8 | Measurements | W0 reads spec 06 §Measurements and audit and records the exact field list. Unknown costs stay unknown; they are never guessed. |
 
 ## Out of scope
@@ -117,7 +117,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 - [x] **W1.1** `tests/render.test.ts` (`green after W2`), from hand-built trails:
   - each status row; the order when two rows could apply
-  - KB-009 on a pure wrapper gives `needs_child_error`; INC-38140 (KB-016) and INC-26226 (KB-010) give `matched` with the note
+  - KB-009 on a pure wrapper gives `needs_child_error`; INC-26226 (KB-010) gives `matched` with the note. Since 2026-12-27 INC-38140 (KB-016) gives `needs_child_error`: KB-009 and KB-016 are child-diagnostic (spec 06)
   - the KB-017 wait-timeout note; no note when the step is missing
   - a matched result carries the article steps exactly and in order
   - summary text for rule, classifier, matcher, judge acceptance and judge rejection
@@ -195,7 +195,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 ## Success criteria
 
 - [x] Five statuses render as specified
-- [x] Results are written atomically in input order
+- [x] Results retain input order. Each file is replaced atomically and paired by generation ID.
 - [x] Measurements are recorded without guessing costs
 - [x] WV `pass`; PR open
 
@@ -208,3 +208,11 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 | 06 §Results file | W3 |
 | 06 §Measurements and audit | W3 |
 | 01 §TicketResult | W2 |
+
+## Match explanations in [PR #70](https://github.com/alexhawat/aybitr2612/pull/70)
+
+Results carry the rule explanation or the verified selected candidate rationale. The classifier reports its top probability without a fabricated quote. Steps remain an exact copy of the KB. See the [output guide](../README.md#what-a-match-shows).
+
+## Paste hints in [PR #71](https://github.com/alexhawat/aybitr2612/pull/71)
+
+Both stdin shortcuts now explain rule hints and compare each suggestion with the final selection. The same formatter handles the optional Tier 2 vote when enabled through the CLI. [Spec 06](../docs/specs/06-render-and-output.md) covers agreement, no match and unresolved outcomes. Batch display, saved results and inference settings are unchanged.

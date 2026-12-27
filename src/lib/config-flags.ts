@@ -38,7 +38,7 @@ function readArguments(argv: readonly string[], options: Record<string, unknown>
   const paths: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (!arg.startsWith('-')) {
+    if (arg === '-' || !arg.startsWith('-')) {
       requireConfig(arg.trim(), 'Empty path');
       paths.push(arg);
       continue;
@@ -79,14 +79,18 @@ function checkExperiment(flags: Flags) {
   );
   if (tune) {
     requireConfig(!compare && !rules, 'Tuning controls rules and cannot run with a comparison');
-    requireConfig(!judge || judge === 'auto', 'Tuning requires automatic judging');
+    requireConfig(judge === 'auto', 'Tuning requires --judge auto');
     return;
   }
   if (compare === 'audit') return;
   requireConfig(!rules, 'Comparison controls --rules');
   if (compare === 'providers') requireConfig(tier2 === 'typesafe', 'Opt in with --tier2 typesafe');
   if (['models', 'judge'].includes(compare!)) requireConfig(!tier2, 'Comparison excludes --tier2');
-  if (compare === 'judge') requireConfig(judge !== 'off', 'Judge comparison requires an enabled judge');
+  if (compare === 'judge')
+    requireConfig(
+      judge === 'auto' || judge === 'always',
+      'Judge comparison requires --judge auto or --judge always',
+    );
 }
 
 export function parseFlags(argv: readonly string[], command: 'resolve' | 'eval') {

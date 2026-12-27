@@ -214,3 +214,7 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
 The classifier imports its instructions and fallback criterion from [classifier.json](../src/prompts/classifier.json).
+
+## API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54)
+
+OpenAI Decisions made 13 decisions on 34 development tickets, with 12 correct and 21 deferrals. The TypeSafe comparison remains open. See the [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison).

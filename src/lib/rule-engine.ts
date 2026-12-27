@@ -1,11 +1,13 @@
 /** Deterministic rule evaluation and evidence extraction per spec 03. */
-import type { Article, ParsedTicket, RuleHit, RuleOutcome } from './schemas.js';
+import type { Article, ParsedTicket, RuleCondition, RuleHit, RuleOutcome } from './schemas.js';
 import type { Rule } from './rules.js';
 
 export type RulesMode = 'off' | 'hint' | 'decide';
 
 interface Match {
   rule: Rule;
+  patterns: { condition: string; offset: number; length: number }[];
+  guards: RuleCondition[];
   start: number;
   end: number;
 }
@@ -13,14 +15,21 @@ interface Match {
 function match(ticket: ParsedTicket, rule: Rule): Match | undefined {
   let start = Infinity;
   let end = 0;
-  for (const pattern of rule.all) {
+  const patterns: Match['patterns'] = [];
+  for (const [index, pattern] of rule.all.entries()) {
     const found = pattern.exec(ticket.innermostError);
     if (!found) return;
+    patterns.push({
+      condition: rule.conditionNames?.[index] ?? 'Pattern ' + (index + 1),
+      offset: found.index,
+      length: found[0].length,
+    });
     start = Math.min(start, found.index);
     end = Math.max(end, found.index + found[0].length);
   }
-  if (rule.guard && !rule.guard(ticket)) return;
-  return { rule, start, end };
+  const guarded = rule.guard?.(ticket);
+  if (guarded === false) return;
+  return { rule, start, end, patterns, guards: Array.isArray(guarded) ? guarded : [] };
 }
 
 /** The parser collapses CRLF to LF. Translate offsets only for the winning hit. */
@@ -48,6 +57,22 @@ function evidence({ rawText, innermostError }: ParsedTicket, { rule, start, end 
     .lastIndexOf(innermostError);
   if (base < 0 || !Number.isFinite(start)) return;
   return rawText.slice(originalOffset(rawText, base + start), originalOffset(rawText, base + end));
+}
+
+// Use offsets in the winning raw span so repeated text in a description cannot
+// change the original whitespace or line endings of any individual quote.
+function explanation(ticket: ParsedTicket, primary: Match, span: string) {
+  const { rule, patterns, guards, start } = primary;
+  if (!rule.reasoning) return {};
+  const matchedConditions: RuleCondition[] = patterns.map(({ condition, offset, length }) => ({
+    condition,
+    evidence: span.slice(originalOffset(span, offset - start), originalOffset(span, offset - start + length)),
+  }));
+  matchedConditions.push(...guards);
+  if (rule.categoryAreas && !ticket.flags.defaultCategory && ticket.categoryArea) {
+    matchedConditions.push({ condition: 'Compatible category', evidence: ticket.categoryArea });
+  }
+  return { explanation: { reasoning: rule.reasoning, matchedConditions } };
 }
 
 function hit(ticket: ParsedTicket, rule: Rule, article: Article | undefined): RuleHit {
@@ -91,6 +116,7 @@ export function evaluateRules(
     ruleId: primary.rule.id,
     articleId: primary.rule.articleId,
     evidence: span,
+    ...explanation(ticket, primary, span),
     hits,
   };
 }

@@ -1,0 +1,217 @@
+{
+  "revision": "19d2d0993bc93d0a7253cb705e9f70dba9e8c4e6",
+  "manifestSha256": "e68ebaa28c4b27a10d5b693c55cf13e962061e61faf6c99ba3ff15b1856663b1",
+  "runs": [
+    {
+      "set": "dev",
+      "reportSha256": "b5e62b846871d4b15ec406d70dc4f8613526207c23a3696dc69081292a6b092a",
+      "hashes": {
+        "tickets": "4894979376252cd514ce4c58ee84fa807417d589a87e45034308bc95b717b778",
+        "labels": "286bbb43241d3e9c0d663afc8b80df11273fe69864b82f2990a047175d52451f",
+        "kb": "7b69d79e22598a4bf4a1b50944dbe6ba1e075ac986f1fa719947999eca8480b0",
+        "thresholds": "e2fe24adcca4e44299d3fe58e7b83ce5cfd7586997c1844b10da2a7991ceb5f6"
+      },
+      "elapsedMs": 4815,
+      "apiCalls": 5,
+      "inputTokens": 17883,
+      "cachedInputTokens": 0,
+      "outputTokens": 1281,
+      "counts": {
+        "exact": [
+          34,
+          34
+        ],
+        "articleAccuracy": [
+          30,
+          30
+        ],
+        "falseMatchRate": [
+          0,
+          34
+        ],
+        "missedMatchRate": [
+          0,
+          30
+        ],
+        "noMatchRecall": [
+          4,
+          4
+        ],
+        "coverage": [
+          34,
+          34
+        ],
+        "decisionAccuracy": [
+          34,
+          34
+        ],
+        "deferralRate": [
+          0,
+          34
+        ],
+        "failureRate": [
+          0,
+          34
+        ],
+        "ruleExact": [
+          29,
+          29
+        ],
+        "classifierExact": [
+          0,
+          0
+        ],
+        "matcherExact": [
+          5,
+          5
+        ],
+        "matcher+judgeExact": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "set": "challenge",
+      "reportSha256": "7e81b70ce7b67ba50f120eeab3b0eb5578790f97ec66c9e8854fff99d86570bc",
+      "hashes": {
+        "tickets": "09aa1f19b9bfe57411c59ab087fc73670541755d7772cee5162ea5bce87f2f66",
+        "labels": "edc82242a983fc9a2671b3126e05e79a38d70a976c4480563a361627cdad0761",
+        "kb": "7b69d79e22598a4bf4a1b50944dbe6ba1e075ac986f1fa719947999eca8480b0",
+        "thresholds": "e2fe24adcca4e44299d3fe58e7b83ce5cfd7586997c1844b10da2a7991ceb5f6"
+      },
+      "elapsedMs": 7782,
+      "apiCalls": 16,
+      "inputTokens": 55810,
+      "cachedInputTokens": 0,
+      "outputTokens": 2759,
+      "counts": {
+        "exact": [
+          49,
+          50
+        ],
+        "articleAccuracy": [
+          42,
+          42
+        ],
+        "falseMatchRate": [
+          1,
+          50
+        ],
+        "missedMatchRate": [
+          0,
+          42
+        ],
+        "noMatchRecall": [
+          7,
+          8
+        ],
+        "coverage": [
+          50,
+          50
+        ],
+        "decisionAccuracy": [
+          49,
+          50
+        ],
+        "deferralRate": [
+          0,
+          50
+        ],
+        "failureRate": [
+          0,
+          50
+        ],
+        "ruleExact": [
+          34,
+          34
+        ],
+        "classifierExact": [
+          0,
+          0
+        ],
+        "matcherExact": [
+          15,
+          16
+        ],
+        "matcher+judgeExact": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "set": "heldout",
+      "reportSha256": "1603a21981bae8c88c2a9c9e245728a3579e0e050d0e0f717432048010a1e6bb",
+      "hashes": {
+        "tickets": "0630ccfe6bda51570550f0c14c755036d607354012c8e77b98b02a6683d90e34",
+        "labels": "feb8373e8b0f7d8a28993cbf8da2e21b5bf99abfb688f7acb587256945a97879",
+        "kb": "7b69d79e22598a4bf4a1b50944dbe6ba1e075ac986f1fa719947999eca8480b0",
+        "thresholds": "e2fe24adcca4e44299d3fe58e7b83ce5cfd7586997c1844b10da2a7991ceb5f6"
+      },
+      "elapsedMs": 23446,
+      "apiCalls": 61,
+      "inputTokens": 205689,
+      "cachedInputTokens": 0,
+      "outputTokens": 8116,
+      "counts": {
+        "exact": [
+          60,
+          64
+        ],
+        "articleAccuracy": [
+          54,
+          54
+        ],
+        "falseMatchRate": [
+          0,
+          64
+        ],
+        "missedMatchRate": [
+          0,
+          54
+        ],
+        "noMatchRecall": [
+          10,
+          10
+        ],
+        "coverage": [
+          64,
+          64
+        ],
+        "decisionAccuracy": [
+          60,
+          64
+        ],
+        "deferralRate": [
+          0,
+          64
+        ],
+        "failureRate": [
+          0,
+          64
+        ],
+        "ruleExact": [
+          3,
+          3
+        ],
+        "classifierExact": [
+          0,
+          0
+        ],
+        "matcherExact": [
+          57,
+          61
+        ],
+        "matcher+judgeExact": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "countFormat": [
+    "numerator",
+    "denominator"
+  ]
+}

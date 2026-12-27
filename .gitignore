@@ -7,3 +7,11 @@ out/
 *.db-*
 .DS_Store
 coverage/
+
+# Local human review responses contain private session metadata.
+/hitl/aybi-set2-review.raw.jsonl
+/hitl/aybi-holdout-review.raw.jsonl
+
+# Operator-only inputs for the published evaluation manifest.
+/data/tickets-heldout.json
+/eval/golden-heldout.json

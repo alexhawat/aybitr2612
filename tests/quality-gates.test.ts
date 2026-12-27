@@ -147,7 +147,7 @@ describe('guard scripts [W3]', () => {
 type Workflow = {
   on: Record<string, { branches?: string[] }>;
   permissions: unknown;
-  jobs: Record<string, { name: string; needs?: string[]; steps?: { uses?: string }[] }>;
+  jobs: Record<string, { name: string; needs?: string[]; steps?: { uses?: string; run?: string }[] }>;
 };
 const workflow = (name: string) => parse(readFileSync(`.github/workflows/${name}`, 'utf8')) as Workflow;
 
@@ -170,6 +170,16 @@ describe('CI workflows [W3]', () => {
     expect(wf.jobs.gate!.needs!.sort()).toEqual(others.sort());
     for (const job of ['checks', 'workflows', 'secrets', 'fresh-clone', 'docs-links', 'audit'])
       expect(others).toContain(job);
+  });
+
+  it('checks the offline reviewer path after a fresh install', () => {
+    const commands = workflow('ci-main.yml').jobs['fresh-clone']!.steps!.map((step) => step.run);
+    const install = commands.indexOf('npm ci');
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(commands.indexOf('npm test')).toBeGreaterThan(install);
+    expect(commands.indexOf('npm run resolve -- data/tickets.json --tiers 1 --offline-kb')).toBeGreaterThan(
+      install,
+    );
   });
 
   it('names every CI job with the prefix mergeCraft waits for', () => {

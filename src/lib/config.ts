@@ -10,11 +10,13 @@ export const DEFAULTS = {
   thresholdsFile: 'eval/thresholds.json',
 } as const;
 
-// The first ID is the default. Wave 0080 confirmed all three Anthropic IDs in both roles.
-// OpenAI and the decision providers still await live qualification.
+// Each provider’s first ID is its default matcher. Wave 0080 confirmed all five chat IDs in both roles.
+const luna = 'openai/gpt-6-luna';
+const haiku = 'anthropic/claude-haiku-5-5';
+const sonnet = 'anthropic/claude-sonnet-5-6';
 const chatModels = {
-  openai: ['openai/gpt-6-luna', 'openai/gpt-6.3-astra'],
-  anthropic: ['anthropic/claude-sonnet-5-6', 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-6'],
+  openai: [luna, 'openai/gpt-6.3-astra'],
+  anthropic: [sonnet, haiku, 'anthropic/claude-opus-5-6'],
 };
 export const decisionModels = { openai: 'gpt-6-luna', typesafe: 'jev-1.16.0' };
 type Env = NodeJS.ProcessEnv;
@@ -26,7 +28,7 @@ function classifierSetting(flags: Flags, env: Env, list?: string): Tier2Setting 
     requireConfig(!flags.tier2 || flags.tier2 === 'off', '--tier2 conflicts with selected tiers');
     return 'off';
   }
-  const setting = ProviderSetting.safeParse(flags.tier2 ?? (env.DECISION_PROVIDER?.trim() || 'auto'));
+  const setting = ProviderSetting.safeParse(flags.tier2 ?? (env.DECISION_PROVIDER?.trim() || 'off'));
   requireConfig(setting.success, 'Invalid DECISION_PROVIDER');
   if (list && setting.data === 'off') {
     requireConfig(!flags.tier2, 'Tier 2 cannot be disabled in this plan');
@@ -72,7 +74,7 @@ export function resolveTierPlan(flags: Flags, env: Env) {
     }),
   );
   requireConfig(rulesMode !== 'hint' || tiers.length > 1, 'Rule hints need a later tier');
-  const judgePolicy = flags.judge ?? (tiers.includes(3) ? 'auto' : 'off');
+  const judgePolicy = flags.judge ?? 'off';
   requireConfig(judgePolicy === 'off' || tiers.includes(3), 'Judging requires tier 3');
   return { tiers, rulesMode, judgePolicy, setting } as const;
 }
@@ -112,9 +114,15 @@ function availableModels(
   return chatModels[provider];
 }
 
-function modelList(role: 'matcher' | 'judge', flags: Flags, env: Env, supported: string[]) {
+function modelList(
+  role: 'matcher' | 'judge',
+  flags: Flags,
+  env: Env,
+  selection: { supported: string[]; fallback?: string },
+) {
+  const { supported, fallback } = selection;
   const id = flags[`${role}-model`] ?? env[role.toUpperCase() + '_MODEL']?.trim();
-  const values = flags[`${role}-models`]?.split(',') ?? (id ? [id] : supported.slice(0, 1));
+  const values = flags[`${role}-models`]?.split(',') ?? (id ? [id] : fallback ? [fallback] : []);
   requireConfig(new Set(values).size === values.length, 'Duplicate ' + role + ' model');
   requireConfig(
     values.every((value) => supported.includes(value)),
@@ -127,13 +135,29 @@ function chatRoles(plan: Plan, flags: Flags, env: Env) {
   const chat = plan.tiers.includes(3);
   const judge = plan.judgePolicy !== 'off';
   requireConfig(chat || !flags['matcher-model'], 'Matcher requires tier 3');
-  requireConfig(judge || !flags['judge-model'], 'Judge model requires enabled judge');
+  requireConfig(
+    judge || (!flags['judge-model'] && !flags['judge-models']),
+    'Judge models require --judge auto or --judge always',
+  );
   if (judge) requireConfig((env.JUDGE_MODE?.trim() || 'llm') === 'llm', 'Invalid JUDGE_MODE');
-  return { chat, judge };
+  const required = chat && (judge || flags.tiers || flags.compare || flags.tune);
+  return { chat, judge, required };
 }
 
-function requiresChat(flags: Flags) {
-  return flags.tiers || flags.compare || flags.tune;
+export function requireDistinctModels(matcher: string | null, judge: string | null) {
+  requireConfig(!judge || matcher !== judge, 'Matcher and judge must use different models');
+}
+
+function selectJudges(flags: Flags, env: Env, supported: string[], matchers: readonly string[]) {
+  // Avoid silently opting into Astra or Opus for a single-provider invocation.
+  const defaults = [haiku, luna, sonnet];
+  const fallback = defaults.find((id) => supported.includes(id) && !matchers.includes(id));
+  const judges = modelList('judge', flags, env, { supported, fallback });
+  requireConfig(judges.length, 'Choose a different --judge-model or use --judge off');
+  for (const matcher of matchers) {
+    for (const judge of judges) requireDistinctModels(matcher, judge);
+  }
+  return judges;
 }
 
 export function selectProviders(
@@ -143,17 +167,17 @@ export function selectProviders(
   developmentModels: readonly string[] = [],
 ) {
   const tier2 = classifier(plan, flags, env);
-  const { chat, judge } = chatRoles(plan, flags, env);
+  const { chat, judge, required } = chatRoles(plan, flags, env);
   const openai = chat ? availableModels(env, flags, 'openai', developmentModels) : [];
   const anthropic = chat ? availableModels(env, flags, 'anthropic', developmentModels) : [];
   const empty = Object.freeze([]);
-  const matcherModels = chat ? modelList('matcher', flags, env, [...anthropic, ...openai]) : empty;
+  const supported = [...openai, ...anthropic];
+  const matcherModels = chat
+    ? modelList('matcher', flags, env, { supported, fallback: supported[0] })
+    : empty;
   const matcherModel = matcherModels[0] ?? null;
-  if (chat && requiresChat(flags)) requireConfig(matcherModel, 'Chat credentials required');
-  const preferred = matcherModel?.startsWith('openai/')
-    ? [...anthropic, ...openai]
-    : [...openai, ...anthropic];
-  const judgeModels = judge ? modelList('judge', flags, env, preferred) : empty;
+  if (required) requireConfig(matcherModel, 'Chat credentials required');
+  const judgeModels = judge ? selectJudges(flags, env, supported, matcherModels) : empty;
   return { tier2, matcherModels, matcherModel, judgeModels, judgeModel: judgeModels[0] ?? null };
 }
 
@@ -180,7 +204,7 @@ function common(flags: Flags, env: Env, developmentModels: readonly string[] = [
 
 export function parseResolveArgs(argv: readonly string[], env: Env) {
   const { flags, paths } = parseFlags(argv, 'resolve');
-  const ticketsFile = resolve(paths[0]!);
+  const ticketsFile = paths[0] === '-' ? '-' : resolve(paths[0]!);
   const out = resolve(flags.out ?? DEFAULTS.outFile);
   const inputs = [ticketsFile, resolve(DEFAULTS.kbSnapshot), resolve(DEFAULTS.thresholdsFile)];
   requireConfig(
