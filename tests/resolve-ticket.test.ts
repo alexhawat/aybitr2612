@@ -79,8 +79,8 @@ it('stops at a rule decision before either model and handles unavailable chat cr
   expect(missing.result).toMatchObject({
     status: 'failed',
     action: expect.stringMatching(/API key.*sign in locally/),
-    trail: { classifier: { kind: 'skipped' } },
   });
+  expect(missing.result.trail).not.toHaveProperty('classifier');
   expect(classifier).not.toHaveBeenCalled();
   expect(match).not.toHaveBeenCalled();
 });
@@ -194,7 +194,11 @@ it('continues past classifier errors, applies matcher threshold overrides and se
     output: { explains: true, reason: 'Missing file.' },
     usage: { inputTokens: 3, outputTokens: 1 },
   });
-  const response = await routeTicket(row, kb, config('2,3'), {
+  const judged = parseResolveArgs(['tickets.json', '--tiers', '2,3', '--judge', 'auto'], {
+    OPENAI_API_KEY: 'mock',
+    ANTHROPIC_API_KEY: 'mock',
+  });
+  const response = await routeTicket(row, kb, judged, {
     classifier,
     match,
     judge,
@@ -210,4 +214,13 @@ it('continues past classifier errors, applies matcher threshold overrides and se
     { stage: 'matcher', charges: [{ cachedInputTokens: 3 }] },
     { stage: 'judge', inputTokens: 3 },
   ]);
+});
+
+it('rejects a programmatic self-judge before calling either model', async () => {
+  const plan = config('3');
+  const match = vi.fn();
+  await expect(
+    routeTicket(row, kb, { ...plan, judgePolicy: 'auto', judgeModel: plan.matcherModel }, { match }),
+  ).rejects.toThrow(/different models/);
+  expect(match).not.toHaveBeenCalled();
 });

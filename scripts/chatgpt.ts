@@ -2,7 +2,7 @@ import { CODEX_MODEL } from '../src/local/diagnostics.js';
 import { installLocalSubscription } from '../src/local/subscription.js';
 import { probeRole } from './model-cases.js';
 
-// Pin both roles even on machines also configured for Claude. Block .env API defaults.
+// Pin the matcher even on machines also configured for Claude. Block .env API defaults.
 process.env.OPENAI_AUTH = 'subscription';
 process.env.ANTHROPIC_AUTH = 'api';
 for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'TYPESAFE_AI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'])
@@ -36,8 +36,6 @@ else if (process.argv[2] === 'judge' || process.argv[2] === 'batch') {
     '--concurrency',
     '1',
     '--matcher-model',
-    CODEX_MODEL,
-    '--judge-model',
     CODEX_MODEL,
     ...process.argv.slice(3),
   ];

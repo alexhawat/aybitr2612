@@ -233,3 +233,7 @@ Reports and freezes record [shared prompt hashes](../src/prompts/versions.ts). A
 ## API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54)
 
 The nine tier configurations ran on the reviewed development set. Set 2 resolver outputs are saved separately for scoring after human review. See the [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison).
+
+## Defaults follow-up in [PR #57](https://github.com/alexhawat/aybitr2612/pull/57)
+
+Judge comparisons require `--judge auto` or `--judge always`. Tuning requires `--judge auto`. All comparison arms and frozen configurations must use distinct matcher and judge IDs when judging is enabled. See [model comparisons](../docs/specs/08-evaluation.md#model-comparison).

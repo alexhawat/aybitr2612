@@ -15,8 +15,9 @@ import type { Measurements } from '../src/lib/measurements.js';
 
 const labels = ExpectedLabelsSchema.parse(golden);
 const env = { OPENAI_API_KEY: 'o', ANTHROPIC_API_KEY: 'a' };
-const active = parseEvalArgs(['--tune'], env);
-const disabled = parseEvalArgs(['--tune', '--tier2', 'off'], env);
+const tuneFlags = ['--tune', '--judge', 'auto', '--matcher-model', 'anthropic/claude-sonnet-5-6'];
+const active = parseEvalArgs([...tuneFlags, '--tier2', 'openai'], env);
+const disabled = parseEvalArgs([...tuneFlags, '--tier2', 'off'], env);
 const original = {
   default: { classifier: { minProbability: 0.9, minGap: 0.5 }, matcher: { minConfidence: 0.8 } },
   overrides: [

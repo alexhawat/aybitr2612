@@ -3,7 +3,7 @@ import { Mastra } from '@mastra/core';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { z } from 'zod';
 import { auditDecision } from '../../lib/audit.js';
-import { DEFAULTS, type RunConfig } from '../../lib/config.js';
+import { DEFAULTS, requireDistinctModels, type RunConfig } from '../../lib/config.js';
 import { loadArticles, type LoadedKb } from '../../lib/kb.js';
 import { buildMeasurements, type Measurements } from '../../lib/measurements.js';
 import { renderFailure } from '../../lib/render.js';
@@ -37,6 +37,7 @@ interface Batch extends Input {
 }
 
 async function prepare({ ticketsFile, config }: Input, deps: BatchDeps): Promise<Batch> {
+  requireDistinctModels(config.matcherModel, config.judgeModel);
   const startedAt = new Date().toISOString();
   const start = performance.now();
   let rows: TicketRow[];

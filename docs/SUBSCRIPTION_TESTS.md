@@ -8,13 +8,13 @@ Use these commands from the repository root with dependencies installed. The dev
 
 1. Run `codex --version` and `codex login status`. If needed, run `codex login` and choose ChatGPT. See [Codex authentication](https://developers.openai.com/codex/auth/) and [noninteractive execution](https://developers.openai.com/codex/noninteractive/).
 2. Run `npm run smoke:chatgpt` for one synthetic matcher case and one synthetic judge case. If the CLI refuses the requested model or authentication fails, stop and check access.
-3. To reproduce the [paced diagnostic](EVALUATION.md#chatgpt-subscription-diagnostics) in a single pass, run `npm run batch:chatgpt -- --judge always`. This asks the judge about every eligible ticket. Omit the judge flag for automatic checks.
-4. Run `npm run eval:chatgpt` for two independent passes over development tickets. The first runs the matcher alone. The second uses automatic judging. Both skip rules and the classifier.
-5. To compare checking every eligible answer against an independent baseline, run `npm run eval:chatgpt -- --judge always`. This includes a fresh matcher-only baseline. Tickets without verified candidates can still bypass the judge.
+3. Run `npm run batch:chatgpt` for one matcher-only pass over the development tickets.
+4. If your Codex login supports a second model, run `npm run eval:chatgpt -- --judge auto --judge-model openai/gpt-6-luna` to compare a fresh matcher-only baseline with automatic judging. Replace `auto` with `always` to check every eligible answer. For just the judged pass, use `batch:chatgpt` with the same flags.
+5. The tested ChatGPT account could not access GPT-6 Luna through Codex. Use the [cross-provider commands](#cross-provider-comparisons) with Claude Code if you only have one supported ChatGPT model. The two smoke probes are independent. Evaluations require different matcher and judge models.
 
 Run only one batch at a time. The launcher uses one worker and spaces successive chat calls by at least 16 seconds after rate limits interrupted faster runs. Budget roughly 20 minutes for a single pass with 34 matcher calls and 40 candidate checks. The interval is a local choice and subscription limits can vary. Batch time and the 30-second attempt timeout include pacing. On HTTP 429, allow the subscription to recover before another run. Check failed counts and judge availability before interpreting scores.
 
-The [launcher](../scripts/chatgpt.ts) sets subscription mode for this process only, disables API keys and pins both roles to `openai/gpt-5.6-luna`. No ChatGPT token belongs in `.env`. The two OpenAI API candidates were unavailable on the tested ChatGPT account. The resolver never substitutes another model on failure.
+The [launcher](../scripts/chatgpt.ts) sets subscription mode for this process only, disables API keys and pins the matcher to `openai/gpt-5.6-luna`. No ChatGPT token belongs in `.env`. The two OpenAI API candidates were unavailable on the tested ChatGPT account. The resolver never substitutes another model on failure.
 
 A valid reply with no served model ID verifies the output format and task behavior only. The probe prints a warning and the comparison records `rankEligible: false`. Leave these results out of model rankings, tuning and frozen selection. A conflicting ID is an error. The strict qualification checks still require a served ID.
 
@@ -29,15 +29,17 @@ S=anthropic/claude-sonnet-5-6
 O=anthropic/claude-opus-5-6
 node --env-file=.env --import tsx scripts/smoke-models.ts anthropic
 npm run eval -- --local-subscription --compare models --judge off --matcher-models "$H,$S,$O"
-npm run eval -- --local-subscription --compare models --judge auto --matcher-models "$H,$S,$O" --judge-models "$H,$S,$O"
-npm run eval -- --local-subscription --compare judge --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --compare models --judge auto --matcher-model "$H" --judge-models "$S,$O"
+npm run eval -- --local-subscription --compare models --judge auto --matcher-model "$S" --judge-models "$H,$O"
+npm run eval -- --local-subscription --compare models --judge auto --matcher-model "$O" --judge-models "$H,$S"
+npm run eval -- --local-subscription --compare judge --judge auto --matcher-model "$H" --judge-model "$S"
 npm run eval -- --local-subscription --compare judge --judge always --matcher-model "$H" --judge-model "$S"
-npm run eval -- --local-subscription --tiers 1,3 --matcher-model "$H" --judge-model "$S"
-npm run eval -- --local-subscription --tiers 1,3 --rules hint --matcher-model "$H" --judge-model "$S"
-npm run eval -- --local-subscription --compare audit --tier2 off --matcher-model "$S" --judge-model "$S"
+npm run eval -- --local-subscription --tiers 1,3 --judge auto --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --tiers 1,3 --judge auto --rules hint --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --compare audit --tier2 off --matcher-model "$S" --judge off
 ```
 
-The full matrix runs nine independent batches. Haiku 5.5 alone used the [component and quote instructions](experiments/matcher-haiku.json) for matching. All judges use the [same instructions](../src/prompts/judge.json). See [development results](EVALUATION.md#subscription-reruns) for the controls and limitations. Run tuning in an isolated copy because a successful sweep writes thresholds.
+The four model comparisons run three matcher-only batches and six judged batches. In historical trials, Haiku 5.5 alone used the [component and quote instructions](experiments/matcher-haiku.json) for matching. All judges use the [same instructions](../src/prompts/judge.json). See [development results](EVALUATION.md#subscription-reruns) for the controls and limitations. Run tuning in an isolated copy because a successful sweep writes thresholds.
 
 ## Cross-provider comparisons
 

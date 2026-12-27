@@ -1,7 +1,7 @@
 /** Dev-only threshold selection and atomic publication, spec 08. */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { ConfigError, DEFAULTS, type RunConfig } from '../config.js';
+import { ConfigError, DEFAULTS, requireDistinctModels, type RunConfig } from '../config.js';
 import {
   ThresholdsFileSchema,
   type ExpectedLabel,
@@ -25,6 +25,7 @@ function selectedModels(config: RunConfig) {
   const [provider, modelId] = config.matcherModel?.split('/') ?? [];
   if (!provider || !modelId || !config.judgeModel || config.judgePolicy !== 'auto')
     throw new ConfigError('Tuning requires both chat models and automatic judging');
+  requireDistinctModels(config.matcherModel, config.judgeModel);
   return { matcher: { provider, modelId }, classifier: config.tier2 };
 }
 type Models = ReturnType<typeof models>;
