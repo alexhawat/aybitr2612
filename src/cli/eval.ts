@@ -5,6 +5,7 @@ import { createScorer, runEvals } from '@mastra/core/evals';
 import { ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
 import { loadDataset, type Dataset } from '../lib/eval/datasets.js';
 import { metricTable, type RunArm } from '../lib/eval/report.js';
+import { tune } from '../lib/eval/tune.js';
 import { score } from '../lib/scoring.js';
 import { formatSummaryTable } from '../lib/results.js';
 import { InputError } from '../lib/tickets.js';
@@ -78,6 +79,11 @@ async function provenance(dataset: Dataset, config: Config) {
 }
 async function evaluate(dataset: Dataset, config: Config) {
   const run = runner(dataset);
+  if (config.tune) {
+    const report = await tune(config, run, dataset.labels);
+    console.log(report.reason ?? JSON.stringify(report.winner));
+    return { failed: !report.winner, report };
+  }
   const result = await run(config);
   const scores = score(result.output.results, dataset.labels, dataset.kb.articles);
   console.log(formatSummaryTable(result.output, result.metrics));
