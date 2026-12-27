@@ -255,6 +255,62 @@ Across the six runs, all 204 evaluations of the 34 tickets completed and neither
 | ChatGPT | Sonnet | 319.81 | 53.36 | −2.94 pp | −4.07 |
 | ChatGPT | Opus | 352.80 | 29.27 | +2.94 pp | +22.64 |
 
+## API cost projections and judge value
+
+**Rules followed by Haiku without a judge is the lowest-cost candidate we measured that makes a decision on all 34 tickets.** On the saved rules-first batch, removing Sonnet judging in replay left one missed article. Keeping the judge recovered that article at an estimated additional $1.26 per 1,000 inputs. This is a candidate for further evaluation. The default configuration is unchanged.
+
+### Cost per ticket and at scale
+
+These estimates use [Anthropic standard API prices](https://platform.claude.com/docs/en/about-claude/pricing#model-pricing) checked on 2026-12-27. Rates are USD per million tokens, with Haiku requests below 100,000 input tokens. Recheck prices before budgeting.
+
+| Model | Input | Output |
+|---|---:|---:|
+| Haiku 5.5 | $0.10 | $0.50 |
+| Sonnet 5.6 | $2.00 | $10.00 |
+| Opus 5.6 | $4.00 | $20.00 |
+
+| Configuration | Dev exact | Matcher / judge calls per 34 | USD per ticket | USD per 1,000 | USD per million |
+|---|---:|---:|---:|---:|---:|
+| Rules only | 29/34 (85.3%) | 0 / 0 | 0 | 0 | 0 |
+| Rules + Haiku, judge off (replay) | 33/34 (97.1%) | 5 / 0 | 0.000123 | 0.12 | 123 |
+| Rules + Haiku, automatic Sonnet judge | 34/34 (100%) | 5 / 11 | 0.001381 | 1.38 | 1,381 |
+| Rules + Sonnet, judge off (replay) | 34/34 (100%) | 5 / 0 | 0.002459 | 2.46 | 2,459 |
+| Haiku only | 33/34 (97.1%) | 34 / 0 | 0.000805 | 0.80 | 805 |
+| Haiku, automatic Haiku judge | 33/34 (97.1%) | 34 / 17 | 0.000900 | 0.90 | 900 |
+| Haiku, automatic Sonnet judge | 34/34 (100%) | 34 / 13 | 0.002269 | 2.27 | 2,269 |
+| Sonnet only | 34/34 (100%) | 34 / 0 | 0.016093 | 16.09 | 16,093 |
+
+The rows use the [rules-first checks](#rules-hints-and-audit) and [standalone and paired Claude batches](#subscription-reruns) at 0.80, before the Haiku override. Replay rows reuse the saved verified proposals and remove judge calls. Each volume is rounded independently. Rules alone deferred five cases. No row includes tier 2, infrastructure, review labor, cache or batch discounts. Subscription quota and actual bills cannot be inferred from these projections.
+
+**How to reproduce the estimates.** Use measured Sonnet API tokens as a proxy for each role because the subscription reports lack comparable billing data. Multiply each token count by the corresponding input or output rate, divide by one million, sum both roles and divide by 34 for the average per incoming ticket. Scale the judge totals by the observed number of candidate checks divided by eight. For example, the five rules-first Haiku calls cost an estimated (31,005 × $0.10 + 2,161 × $0.50) / 1,000,000 = $0.004181 per 34 inputs.
+
+| Sonnet API sample | Matcher input / output tokens | Judge input / output tokens |
+|---|---:|---:|
+| Rules first, 5 matcher calls and 8 checks | 31,005 / 2,161 | 9,513 / 1,209 |
+| Tier 3 only, 34 matcher calls and 8 checks | 209,468 / 12,821 | 9,513 / 1,161 |
+
+The second row combines the independent judge-off matcher sample and the judge portion of the enabled sample. Different prompts and output lengths affect actual Haiku consumption. The biggest uncertainty for rules-first deployments is how often new tickets pass through the rules to the matcher. The observed 5/34 rate comes from tickets used to develop those rules.
+
+### What the judge changed
+
+Independent runs measure end-to-end accuracy, calls and latency. To isolate the judge, [paired replay](../src/lib/eval/judge-replay.ts) renders the same verified proposals with judging disabled and compares both outcomes with the reviewed labels. A correction turns a wrong outcome into a correct one. A regression does the reverse. Changes between two wrong outcomes count as neither. The following rows use one automatic tier 3 run per pair with no classifier or rules.
+
+| Matcher | Judge | Corrections | Regressions | Net correct tickets |
+|---|---|---:|---:|---:|
+| Haiku | Haiku | 1 | 1 | 0 |
+| Haiku | Sonnet | 1 | 0 | +1 |
+| Haiku | Opus | 1 | 1 | 0 |
+| Sonnet | Haiku | 0 | 0 | 0 |
+| Sonnet | Sonnet | 0 | 0 | 0 |
+| Sonnet | Opus | 0 | 0 | 0 |
+| Haiku | ChatGPT | 0 | 1 | −1 |
+| Sonnet | ChatGPT | 0 | 1 | −1 |
+| Opus | ChatGPT | 0 | 1 | −1 |
+
+These are repeated observations on the same small set. All three Claude judges recovered INC-61993 for Haiku. ChatGPT made the same false match on INC-84115 three times, and its served model ID was unconfirmed. On a fresh Haiku run at 0.70, Sonnet corrected INC-61993 but lost INC-92238. The [always-on test](#haiku-matcher-with-sonnet-judge) also broke even with two corrections and two regressions.
+
+For a cost-sensitive deployment, compare rules followed by Haiku with judging off, the same path with automatic Sonnet judging, and rules followed by Sonnet with judging off on human-reviewed Set 2. Keep deterministic evidence verification and the single repair allowance in all three. Check false matches, missed articles, failures and calls separately. Select a configuration before the independent holdout run. A single recovered ticket on development data does not establish a reliable return on judge spend.
+
 ## Development baseline with rules only
 
 Run `npm run eval -- --tiers 1` from the repository root. This uses the pinned 27-article snapshot, excludes the classifier and chat stages, and makes zero provider calls. The report in `out/eval/` records the source revision, file hashes, settings, per-ticket predictions and timings.
