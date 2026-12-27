@@ -14,7 +14,7 @@ import { formatSummaryTable } from '../lib/results.js';
 import { InputError } from '../lib/tickets.js';
 import { createResolver } from '../mastra/workflows/resolve-tickets.js';
 import { CHAT_EFFORT } from '../mastra/agents/chat-config.js';
-import { loadEnvironment, preflightSubscriptions } from './preflight.js';
+import { loadEnvironment, parseEvaluation, preflightSubscriptions } from './preflight.js';
 
 type Config = ReturnType<typeof parseEvalArgs>;
 
@@ -62,7 +62,7 @@ function revision() {
     return 'unknown';
   }
 }
-async function provenance(dataset: Dataset, config: Config) {
+async function provenance(dataset: Dataset, config: Config, minimumCallIntervalMs: number) {
   const providers = new Set([...config.matcherModels, ...config.judgeModels].map((id) => id.split('/')[0]!));
   const auth = Object.fromEntries(
     [...providers].map((p) => [
@@ -74,6 +74,7 @@ async function provenance(dataset: Dataset, config: Config) {
     revision: revision(),
     config,
     auth,
+    minimumCallIntervalMs,
     effort: CHAT_EFFORT,
     hashes: { ...dataset.hashes, thresholds: await hash(DEFAULTS.thresholdsFile) },
     prompts: promptVersions,
@@ -109,19 +110,19 @@ async function evaluate(dataset: Dataset, config: Config) {
 
 async function main(argv: string[]) {
   const env = loadEnvironment();
-  const config = parseEvalArgs(argv, env);
+  const config = await parseEvaluation(argv, env);
   const names = config.set === 'all' ? (['dev', 'challenge', 'heldout'] as const) : [config.set];
   const datasets: Dataset[] = [];
   for (const name of names) datasets.push(await loadDataset(name));
   const heldout = datasets.find((dataset) => dataset.name === 'heldout');
   if (heldout) await assertFrozenConfig('.', config, env, heldout.hashes);
-  await preflightSubscriptions(config);
+  const interval = await preflightSubscriptions(config);
   await mkdir('out/eval', { recursive: true });
   const dir = await mkdtemp('out/eval/run-');
   let code = 0;
   for (const dataset of datasets) {
     console.log('Evaluation set', dataset.name);
-    const record = await provenance(dataset, { ...config, set: dataset.name });
+    const record = await provenance(dataset, { ...config, set: dataset.name }, interval);
     const { failed, report } = await evaluate(dataset, record.config);
     const file = dir + '/' + dataset.name + '.json';
     await writeFile(file, JSON.stringify({ ...record, ...report }, null, 2) + '\n', { mode: 0o600 });
