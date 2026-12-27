@@ -12,7 +12,7 @@ The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](
 - **Stage 5, scoring.** On the reviewed development set, `npm run eval -- --tiers 1` scored 29/34 exact with five deferrals, no false matches and no failures. Tiers 2 and 3 were disabled. Model qualification and independent evaluation remain open.
 - **Stage 8, classifier.** The [tier 2 classifier](../plans/0030-classifier-wave-plan.md) uses native OpenAI Decisions or TypeSafe Jev. Offline tests cover request fields, probability validation, thresholds and rule vetoes. Live decision provider qualification remains open.
 
-The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) runs end to end. The [evaluation command](../plans/0070-evaluation-wave-plan.md) scores reviewed datasets and supports dev-only tuning and comparisons.
+The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) passed both live Anthropic runs before tuning. It scored 34/34 on reviewed development tickets and processed all 50 Set 2 tickets without scoring them. The [evaluation command](../plans/0070-evaluation-wave-plan.md) scores reviewed datasets and supports dev-only tuning and comparisons.
 
 ## Remaining milestones
 
