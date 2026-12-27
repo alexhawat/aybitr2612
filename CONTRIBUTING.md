@@ -12,6 +12,7 @@ work branch  --pull request, squash-->  test  --pull request, merge commit-->  m
 - **`test`** is the integration branch. Every work pull request targets `test`.
 - **Only `test` may be merged into `main`.** A pull request into `main` from any other branch fails the `Merge source (test only)` check.
 - Into `test`, squash. From `test` into `main`, use a merge commit: a squash would make the two branches diverge after every promotion.
+- After a promotion, `main` has one merge commit that `test` does not. That is expected. The `main` ruleset therefore does not require the pull request to be up to date with `main`; the `test` ruleset does require work branches to be up to date with `test`.
 
 ## Checks
 
