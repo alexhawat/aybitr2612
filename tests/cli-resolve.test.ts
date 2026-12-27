@@ -116,3 +116,33 @@ it('requires local login before processing any subscription batch', () => {
   expect(result.stderr).toMatch(/login/i);
   expect(existsSync(out)).toBe(false);
 }, 25000);
+
+it('loads the Claude setup token from .env for an explicit local run and keeps it out of reports', () => {
+  const token = 'test-setup-token';
+  writeFileSync(
+    join(cwd, '.env'),
+    'ANTHROPIC_AUTH=subscription\nANTHROPIC_API_KEY=unused\nCLAUDE_CODE_OAUTH_TOKEN=' + token + '\n',
+    { mode: 0o600 },
+  );
+  writeFileSync(
+    join(cwd, 'claude'),
+    '#!' +
+      process.execPath +
+      '\n' +
+      `
+    if (process.env.CLAUDE_CODE_OAUTH_TOKEN !== 'test-setup-token' || process.env.ANTHROPIC_API_KEY) process.exit(1);
+    if (process.argv[2] === 'auth') return console.log('{"loggedIn":true,"authMethod":"oauth_token","apiProvider":"firstParty"}');
+    console.log(JSON.stringify({subtype:'success',structured_output:{answer:'none',confidence:1,summary:'No cause found.',candidates:[]},modelUsage:{'claude-sonnet-5-6':{}}}));
+  `,
+    { mode: 0o700 },
+  );
+  const result = invoke(
+    [{ id: 'demo', ticket_info: 'Unclassified issue' }],
+    ['--tiers', '3', '--judge', 'off', '--local-subscription'],
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(output().results[0]?.status).toBe('no_match');
+  const metrics = readFileSync(out + '.metrics.json', 'utf8');
+  expect(JSON.parse(metrics).rows[0].calls[0].auth).toBe('subscription');
+  expect([result.stdout, result.stderr, readFileSync(out, 'utf8'), metrics].join('')).not.toContain(token);
+}, 25000);
