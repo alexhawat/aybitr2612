@@ -1,6 +1,6 @@
 # 01 Data contracts
 
-These are the target step contracts. [Current Zod schemas](../../src/lib/schemas.ts) cover the initial shapes. Rule hits, verification routes, judge outcomes, reporting and stricter validation below still require implementation. Validate individual records at step boundaries and check relationships against the ticket, loaded articles and trail before writing.
+The [Zod schemas](../../src/lib/schemas.ts) define step records, rule hits, verification routes and judge outcomes. [Output and reporting](06-render-and-output.md) defines how the CLI presents the validated trail. Validate individual records at step boundaries and check relationships against the ticket, loaded articles and trail before writing.
 
 ## Inputs
 

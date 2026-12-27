@@ -65,6 +65,27 @@ Both paste commands print the selected article and three sections after the summ
 
 For example, R20 combines a sink-side SQL 2627 error, the duplicate key and the lake copy activity. Its explanation identifies a staging business-key collision without a model call. A judge’s acceptance reason is shown separately if available. The optional Tier 2 classifier returns scores only, so its explanation reports the winning probability without inventing a ticket quote. When there is no selection, the CLI shows a summary and next action instead of a fix.
 
+### When a tier gives a hint
+
+Both paste commands show **Hints** only when a tier suggested an answer without deciding. Each entry explains why and compares the suggestion with the final article or `none`. A deferred or failed ticket has no final decision. See `trail.rules.hits` and `trail.classifier` in the JSON.
+
+This saved development example (INC-41544) used rules in hint mode and the optional classifier. Only its first choice counts as a vote.
+
+```text
+Hints
+  Tier 1 · R02 → KB-007
+    Rules were set to hint only. Agrees with final decision (KB-007).
+  Tier 2 · openai/gpt-6-luna → KB-008 (probability 0.98)
+    Conflicting rule vote. Disagrees with final decision (KB-007).
+```
+
+`make paste` runs tiers 1 and 3, so only rule hints can appear there. To include Tier 2, configure a [decision provider](docs/specs/04-classifier.md) and run `npm run resolve -- - --tiers 1,2,3 --judge off --offline-kb` (API charges may apply). To see a rule hint locally, try this category mismatch. R18 suggests KB-015 and defers.
+
+```sh
+printf '%s\n' 'Ticket TEST-HINT' 'Category: Integration runtime' 'Message:' \
+  "Failure happened on 'Source' side network-related error occurred" | make paste-offline
+```
+
 ## Resolve new tickets from the CLI
 
 **1. Set up once.** Use Node.js 22.x (22.13 or newer) and npm. Run these commands from the repository root.
