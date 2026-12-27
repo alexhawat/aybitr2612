@@ -8,18 +8,17 @@ import { z } from 'zod';
 // Inputs
 // ---------------------------------------------------------------------------
 
-/** One element of the tickets file. The ID is inside the text, not a field. */
+const nonblank = z.string().regex(/\S/);
+const articleId = nonblank.refine((id) => id === id.trim() && id !== 'none');
+
 export const RawTicketSchema = z.looseObject({
-  ticket_info: z.string().min(1),
-  /** Not in the sample data. Used only when the text carries no ID. */
-  id: z.string().min(1).optional(),
+  ticket_info: nonblank,
+  id: nonblank.optional(),
 });
 export type RawTicket = z.infer<typeof RawTicketSchema>;
 
-const nonblank = z.string().regex(/\S/);
-
 export const ArticleSchema = z.looseObject({
-  id: nonblank.refine((id) => id === id.trim() && id !== 'none'),
+  id: articleId,
   title: nonblank,
   category: nonblank,
   last_updated: z.iso.date(),
@@ -44,42 +43,60 @@ export const ArticlesSchema = z
 // Parse
 // ---------------------------------------------------------------------------
 
-export const TicketFlagsSchema = z.object({
-  /** innermostError is empty. */
-  emptyError: z.boolean(),
-  /** The message is only a wrapper with no underlying error. */
-  wrapperOnly: z.boolean(),
-  /** The message appears cut off. A weak hint only. */
-  truncated: z.boolean(),
-  hasDescription: z.boolean(),
-  /** The category is absent or the ticket system's default best guess. */
-  defaultCategory: z.boolean(),
+export const LoadedKbSchema = z.object({
+  articles: ArticlesSchema,
+  source: z.enum(['endpoint', 'snapshot']),
 });
+
+const localTimestamp = z
+  .string()
+  .refine(
+    (value) =>
+      /^\d{4}-\d{2}-\d{2} [0-2]\d:[0-5]\d:[0-5]\d$/.test(value) &&
+      Number(value.slice(11, 13)) < 24 &&
+      z.iso.date().safeParse(value.slice(0, 10)).success,
+  );
+
+export const TicketFlagsSchema = z
+  .object({
+    /** innermostError is empty. */
+    emptyError: z.boolean(),
+    /** The message is only a wrapper with no underlying error. */
+    wrapperOnly: z.boolean(),
+    /** The message appears cut off. A weak hint only. */
+    truncated: z.boolean(),
+    hasDescription: z.boolean(),
+    /** The category is absent or the ticket system's default best guess. */
+    defaultCategory: z.boolean(),
+  })
+  .refine((f) => !f.wrapperOnly || f.emptyError);
 export type TicketFlags = z.infer<typeof TicketFlagsSchema>;
 
-export const ParsedTicketSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().nullable(),
-  environment: z.string().nullable(),
-  jobName: z.string().nullable(),
-  start: z.string().nullable(),
-  end: z.string().nullable(),
-  durationSeconds: z.number().nonnegative().nullable(),
-  /** The category line as written. Never one of a rule's two signals. */
-  category: z.string().nullable(),
-  /** The part before " > ", for example "Source system". */
-  categoryArea: z.string().nullable(),
-  /** The ticket system's own rule name, for example "ir_offline". */
-  categoryRule: z.string().nullable(),
-  description: z.string().nullable(),
-  /** Step names from the wrapper prefixes, outermost first. */
-  targetChain: z.array(z.string()),
-  /** Message text after the wrappers are removed. May be empty. */
-  innermostError: z.string(),
-  /** The original ticket_info, used by the evidence check. */
-  rawText: z.string(),
-  flags: TicketFlagsSchema,
-});
+export const ParsedTicketSchema = z
+  .object({
+    id: nonblank,
+    title: z.string().nullable(),
+    environment: z.string().nullable(),
+    jobName: z.string().nullable(),
+    start: localTimestamp.nullable(),
+    end: localTimestamp.nullable(),
+    durationSeconds: z.number().int().nonnegative().nullable(),
+    /** The category line as written. Never one of a rule's two signals. */
+    category: z.string().nullable(),
+    /** The part before " > ", for example "Source system". */
+    categoryArea: z.string().nullable(),
+    /** The ticket system's own rule name, for example "ir_offline". */
+    categoryRule: z.string().nullable(),
+    description: z.string().nullable(),
+    /** Step names from the wrapper prefixes, outermost first. */
+    targetChain: z.array(z.string()),
+    /** Message text after the wrappers are removed. May be empty. */
+    innermostError: z.string(),
+    /** The original ticket_info, used by the evidence check. */
+    rawText: z.string(),
+    flags: TicketFlagsSchema,
+  })
+  .refine((t) => t.flags.emptyError === (t.innermostError.length === 0));
 export type ParsedTicket = z.infer<typeof ParsedTicketSchema>;
 
 // ---------------------------------------------------------------------------
@@ -87,67 +104,90 @@ export type ParsedTicket = z.infer<typeof ParsedTicketSchema>;
 // ---------------------------------------------------------------------------
 
 export const RuleHintReasonSchema = z.enum([
-  'article_changed',
   'article_missing',
-  'conflict',
+  'article_changed',
   'category_mismatch',
+  'conflict',
   'rules_disabled',
 ]);
 
-export const RuleHintSchema = z.object({
-  ruleId: z.string(),
-  articleId: z.string(),
-  reason: RuleHintReasonSchema,
+const reasonRank = {
+  article_missing: 0,
+  article_changed: 0,
+  category_mismatch: 1,
+  conflict: 2,
+  rules_disabled: 3,
+};
+export const RuleHitSchema = z.strictObject({
+  ruleId: nonblank,
+  articleId,
+  reasons: z
+    .array(RuleHintReasonSchema)
+    .refine((rs) => rs.every((r, i) => i === 0 || reasonRank[r] > reasonRank[rs[i - 1]!])),
 });
-export type RuleHint = z.infer<typeof RuleHintSchema>;
+export type RuleHit = z.infer<typeof RuleHitSchema>;
+
+const hits = z
+  .array(RuleHitSchema)
+  .min(1)
+  .refine((items) =>
+    items.every(
+      (hit, i) => i === 0 || items[i - 1]!.ruleId.localeCompare(hit.ruleId, 'en', { numeric: true }) < 0,
+    ),
+  )
+  .refine((items) => {
+    const conflict = new Set(items.map((h) => h.articleId)).size > 1;
+    return items.every((h) => h.reasons.includes('conflict') === conflict);
+  });
 
 export const RuleOutcomeSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('decided'),
-    articleId: z.string(),
-    ruleId: z.string(),
-    /** The matched text. May be empty for guard-only rules. */
-    evidence: z.string(),
-  }),
-  z.object({ kind: z.literal('hint'), hints: z.array(RuleHintSchema).min(1) }),
-  z.object({ kind: z.literal('none') }),
+  z
+    .strictObject({ kind: z.literal('decided'), articleId, ruleId: nonblank, evidence: nonblank, hits })
+    .refine(
+      (o) =>
+        o.ruleId === o.hits[0]?.ruleId &&
+        o.hits.every((h) => h.articleId === o.articleId && !h.reasons.length),
+    ),
+  z.strictObject({ kind: z.literal('hint'), hits }).refine((o) => o.hits.some((h) => h.reasons.length)),
+  z.strictObject({ kind: z.literal('none') }),
 ]);
 export type RuleOutcome = z.infer<typeof RuleOutcomeSchema>;
-
-// ---------------------------------------------------------------------------
-// Tier 2: classifier
-// ---------------------------------------------------------------------------
 
 export const DecisionProviderSchema = z.enum(['openai', 'typesafe']);
 export type DecisionProvider = z.infer<typeof DecisionProviderSchema>;
 
-export const ClassifierOptionSchema = z.object({
-  /** An article ID, or "none". */
-  articleId: z.string(),
-  /** Null when the provider returns no probabilities. */
-  probability: z.number().min(0).max(1).nullable(),
+const unit = z.number().min(0).max(1);
+export const ClassifierOptionSchema = z.strictObject({
+  articleId: nonblank,
+  probability: unit.nullable(),
 });
 
-const classifierTop = z.array(ClassifierOptionSchema).max(3);
+function distinct(items: { articleId: string }[]) {
+  return new Set(items.map((i) => i.articleId)).size === items.length;
+}
+
+const classifierTop = z
+  .array(ClassifierOptionSchema)
+  .min(1)
+  .max(3)
+  .refine(distinct)
+  .refine((items) =>
+    items.every(({ probability }, i) => {
+      if (probability === null) return items.length === 1;
+      if (i === 0) return true;
+      const previous = items[i - 1]!.probability;
+      return previous !== null && (i === 1 ? previous > probability : previous >= probability);
+    }),
+  );
+const classifierFields = { top: classifierTop, provider: DecisionProviderSchema, modelId: nonblank };
 
 export const ClassifierOutcomeSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('decided'),
-    articleId: z.string(),
-    top: classifierTop,
-    provider: DecisionProviderSchema,
-    modelId: z.string(),
-  }),
-  z.object({
-    kind: z.literal('hint'),
-    top: classifierTop,
-    provider: DecisionProviderSchema,
-    modelId: z.string(),
-    /** Why it did not decide. */
-    reason: z.string(),
-  }),
-  z.object({ kind: z.literal('skipped'), reason: z.string() }),
-  z.object({ kind: z.literal('error'), reason: z.string() }),
+  z
+    .strictObject({ kind: z.literal('decided'), articleId, ...classifierFields })
+    .refine((o) => o.top[0]?.articleId === o.articleId && o.top[0].probability !== null),
+  z.strictObject({ kind: z.literal('hint'), ...classifierFields, reason: nonblank }),
+  z.strictObject({ kind: z.literal('skipped'), reason: nonblank }),
+  z.strictObject({ kind: z.literal('error'), reason: nonblank }),
 ]);
 export type ClassifierOutcome = z.infer<typeof ClassifierOutcomeSchema>;
 
@@ -164,7 +204,7 @@ const candidateShape = z.strictObject({
   reasoning: z.string(),
 });
 export const CandidateSchema = candidateShape.extend({
-  articleId: nonblank,
+  articleId,
   evidence: nonblank,
   reasoning: nonblank,
 });
@@ -216,130 +256,268 @@ export const VerifyReasonSchema = z.enum([
   'low_confidence',
   'hint_disagreement',
   'evidence_rejected',
+  'no_verified_candidates',
 ]);
 export type VerifyReason = z.infer<typeof VerifyReasonSchema>;
+const verified = z.array(CandidateSchema).max(3).refine(distinct);
+const reasons = z.array(VerifyReasonSchema).refine((rs) => new Set(rs).size === rs.length);
 
 export const VerifyOutcomeSchema = z
-  .object({
-    route: z.enum(['render', 'judge']),
-    reasons: z.array(VerifyReasonSchema),
-    /** Candidates whose evidence passed the check. */
-    candidates: z.array(CandidateSchema),
-  })
-  .refine((o) => (o.route === 'render') === (o.reasons.length === 0), {
-    message: 'Route is "render" exactly when there are no reasons',
-    path: ['route'],
+  .discriminatedUnion('route', [
+    z.strictObject({ route: z.literal('render'), reasons, candidates: verified }),
+    z.strictObject({ route: z.literal('judge'), reasons, candidates: verified.min(1) }),
+    z.strictObject({ route: z.literal('retry'), reasons, candidates: verified.max(0) }),
+    z.strictObject({ route: z.literal('failed'), reasons, candidates: verified }),
+  ])
+  .refine((o) => {
+    const exhausted = o.reasons.includes('no_verified_candidates');
+    if (o.route === 'retry') return exhausted;
+    if (o.route === 'failed')
+      return o.candidates.length === 0 ? exhausted : !exhausted && o.reasons.includes('evidence_rejected');
+    return !exhausted && (o.candidates.length > 0 || o.reasons.includes('none'));
   });
 export type VerifyOutcome = z.infer<typeof VerifyOutcomeSchema>;
 
-export const JudgeVerdictSchema = z.object({
-  articleId: z.string(),
-  explains: z.boolean(),
-  reason: z.string(),
+function consistentVerification(v: VerifyOutcome, m: MatcherOutput) {
+  const none = m.answer === NO_ARTICLE;
+  if (v.reasons.includes('none') !== none) return false;
+  if (v.reasons.includes('no_verified_candidates') !== (m.candidates.length > 0 && v.candidates.length === 0))
+    return false;
+  let next = 0;
+  for (const c of v.candidates) {
+    const i = m.candidates.findIndex(
+      (p, i) => i >= next && p.articleId === c.articleId && p.reasoning === c.reasoning,
+    );
+    if (i < 0) return false;
+    next = i + 1;
+  }
+  return v.route !== 'render' || none || v.candidates.some((c) => c.articleId === m.answer);
+}
+
+/** Validate the policy-dependent routing table after shape validation. */
+export function checkVerifyOutcome(
+  v: VerifyOutcome,
+  m: MatcherOutput,
+  policy: 'off' | 'auto' | 'always',
+  canRepair: boolean,
+) {
+  if (!consistentVerification(v, m)) throw new Error('Verification disagrees with matcher');
+  let expected: VerifyOutcome['route'] = 'render';
+  if (v.reasons.includes('no_verified_candidates')) expected = canRepair ? 'retry' : 'failed';
+  else if (policy === 'off') {
+    if (m.answer !== NO_ARTICLE && !v.candidates.some((c) => c.articleId === m.answer)) expected = 'failed';
+  } else if (v.candidates.length && (policy === 'always' || v.reasons.length)) expected = 'judge';
+  if (v.route !== expected) throw new Error('Unexpected verification route');
+}
+
+export const JudgeVerdictSchema = z.strictObject({
+  articleId,
+  outcome: z.enum(['accepted', 'rejected', 'unavailable']),
+  reason: nonblank,
 });
 
-export const JudgeOutcomeSchema = z.object({
-  /** One per candidate checked, in order. */
-  verdicts: z.array(JudgeVerdictSchema).max(3),
-  /** The first candidate the judge accepted. */
-  accepted: z.string().nullable(),
-  /** True when a judge call failed and a candidate could not be confirmed. */
-  unavailable: z.boolean(),
-});
+export const JudgeOutcomeSchema = z
+  .strictObject({
+    verdicts: z.array(JudgeVerdictSchema).min(1).max(3).refine(distinct),
+    accepted: articleId.nullable(),
+    unavailable: z.boolean(),
+  })
+  .refine((o) => {
+    const winner = o.verdicts.find((v) => v.outcome === 'accepted');
+    return (
+      (!winner || winner === o.verdicts.at(-1)) &&
+      (winner?.articleId ?? null) === o.accepted &&
+      o.unavailable === o.verdicts.some((v) => v.outcome === 'unavailable')
+    );
+  });
 export type JudgeOutcome = z.infer<typeof JudgeOutcomeSchema>;
 
-// ---------------------------------------------------------------------------
-// Output
-// ---------------------------------------------------------------------------
-
-/** matched, needs_child_error and no_match are the names in eval/golden.json. */
-export const ResultStatusSchema = z.enum(['matched', 'needs_child_error', 'no_match', 'failed']);
+export const ResultStatusSchema = z.enum(['matched', 'needs_child_error', 'no_match', 'deferred', 'failed']);
 export type ResultStatus = z.infer<typeof ResultStatusSchema>;
-
 export const DeciderSchema = z.enum(['rule', 'classifier', 'matcher', 'matcher+judge']);
 export type Decider = z.infer<typeof DeciderSchema>;
+export const ResultFlagsSchema = z.strictObject({ lowConfidence: z.boolean(), kbFromSnapshot: z.boolean() });
 
-export const ResultFlagsSchema = z.object({
-  /** Matcher and judge disagreed, or the judge was unavailable. */
-  lowConfidence: z.boolean(),
-  /** Articles came from the snapshot, not the endpoint. */
-  kbFromSnapshot: z.boolean(),
-});
+const matcherSchema = z
+  .strictObject({
+    answer: nonblank,
+    confidence: unit,
+    candidates: z.array(CandidateSchema).max(3),
+    summary: nonblank,
+  })
+  .refine((m) => m.answer === NO_ARTICLE || m.candidates[0]?.articleId === m.answer);
 
-/** How far the ticket got, tier by tier. */
-export const TrailSchema = z.object({
-  rules: RuleOutcomeSchema.optional(),
-  classifier: ClassifierOutcomeSchema.optional(),
-  matcher: z
-    .object({
-      answer: z.string(),
-      confidence: z.number(),
-      candidates: z.array(CandidateSchema),
-      summary: z.string(),
-    })
-    .optional(),
-  verify: VerifyOutcomeSchema.optional(),
-  judge: JudgeOutcomeSchema.optional(),
-});
+export const TrailSchema = z
+  .strictObject({
+    rules: RuleOutcomeSchema.optional(),
+    classifier: ClassifierOutcomeSchema.optional(),
+    matcher: matcherSchema.optional(),
+    verify: VerifyOutcomeSchema.optional(),
+    judge: JudgeOutcomeSchema.optional(),
+  })
+  .refine(({ rules, classifier, matcher, verify, judge }) => {
+    if (rules?.kind === 'decided' && (classifier || matcher)) return false;
+    if (matcher && classifier?.kind === 'decided') return false;
+    if (verify && (!matcher || !consistentVerification(verify, matcher))) return false;
+    return consistentJudge(judge, verify);
+  });
 export type Trail = z.infer<typeof TrailSchema>;
 
-const resultBase = {
-  ticketId: z.string().min(1),
-  /** What failed, in one sentence. */
-  summary: z.string(),
-  flags: ResultFlagsSchema,
-  trail: TrailSchema,
+function consistentJudge(judge?: JudgeOutcome, verify?: VerifyOutcome) {
+  if (!judge) return true;
+  if (verify?.route !== 'judge') return false;
+  return (
+    (judge.accepted !== null || judge.verdicts.length === verify.candidates.length) &&
+    judge.verdicts.every((v, i) => verify.candidates[i]?.articleId === v.articleId)
+  );
+}
+
+const resultBase = { ticketId: nonblank, summary: nonblank, flags: ResultFlagsSchema, trail: TrailSchema };
+const articleFields = { articleId, articleTitle: nonblank, resolutionSteps: z.array(nonblank).min(1) };
+const ruleFields = { decidedBy: z.literal('rule'), ruleId: nonblank, evidence: nonblank };
+const classifierFieldsResult = { decidedBy: z.literal('classifier') };
+const matcherFields = {
+  decidedBy: z.enum(['matcher', 'matcher+judge']),
+  evidence: nonblank,
+  reasoning: nonblank,
+};
+const matchedFields = {
+  ...resultBase,
+  ...articleFields,
+  status: z.literal('matched'),
+  action: nonblank.optional(),
+};
+const childFields = {
+  ...resultBase,
+  ...articleFields,
+  status: z.literal('needs_child_error'),
+  action: nonblank,
 };
 
-const articleFields = {
-  articleId: z.string(),
-  articleTitle: z.string(),
-  /** Copied from the article unchanged. */
-  resolutionSteps: z.array(z.string()).min(1),
-  decidedBy: DeciderSchema,
-  ruleId: z.string().optional(),
-  /** Literal text from the ticket. Classifier decisions have none. */
-  evidence: z.string().optional(),
-  reasoning: z.string().optional(),
-};
+const articleResult = z.discriminatedUnion('decidedBy', [
+  z.discriminatedUnion('status', [
+    z.strictObject({ ...matchedFields, ...ruleFields }),
+    z.strictObject({ ...childFields, ...ruleFields }),
+  ]),
+  z.discriminatedUnion('status', [
+    z.strictObject({ ...matchedFields, ...classifierFieldsResult }),
+    z.strictObject({ ...childFields, ...classifierFieldsResult }),
+  ]),
+  z.discriminatedUnion('status', [
+    z.strictObject({ ...matchedFields, ...matcherFields }),
+    z.strictObject({ ...childFields, ...matcherFields }),
+  ]),
+]);
 
-export const TicketResultSchema = z.discriminatedUnion('status', [
-  z.object({
-    ...resultBase,
-    status: z.literal('matched'),
-    ...articleFields,
-    /** Optional note, for example that a job run output must be read. */
-    action: z.string().optional(),
-  }),
-  z.object({
-    ...resultBase,
-    status: z.literal('needs_child_error'),
-    ...articleFields,
-    action: z.string(),
-  }),
-  z.object({
+function selectedByTrail(row: z.infer<typeof articleResult>) {
+  const { rules, classifier } = row.trail;
+  switch (row.decidedBy) {
+    case 'rule':
+      return (
+        rules?.kind === 'decided' &&
+        rules.articleId === row.articleId &&
+        rules.ruleId === row.ruleId &&
+        rules.evidence === row.evidence
+      );
+    case 'classifier':
+      return classifier?.kind === 'decided' && classifier.articleId === row.articleId;
+    default:
+      return selectedByMatcher(row);
+  }
+}
+
+function selectedByMatcher(
+  row: Extract<z.infer<typeof articleResult>, { decidedBy: 'matcher' | 'matcher+judge' }>,
+) {
+  const { verify, judge, matcher } = row.trail;
+  const selected = row.decidedBy === 'matcher+judge' ? judge?.accepted : matcher?.answer;
+  if (row.decidedBy === 'matcher' && verify?.route !== 'render') return false;
+  const c = verify?.candidates.find((c) => c.articleId === selected);
+  return c?.articleId === row.articleId && c.evidence === row.evidence && c.reasoning === row.reasoning;
+}
+
+const noMatch = z
+  .strictObject({
     ...resultBase,
     status: z.literal('no_match'),
-    decidedBy: DeciderSchema,
-    action: z.string(),
-    /** The closest article and why it was rejected, when there is one. */
-    nearest: z
-      .object({ articleId: z.string(), articleTitle: z.string(), rejectedBecause: z.string() })
-      .optional(),
-  }),
-  z.object({
-    ...resultBase,
-    status: z.literal('failed'),
-    action: z.string(),
-    error: z.string(),
-  }),
+    decidedBy: matcherFields.decidedBy,
+    action: nonblank,
+    nearest: z.strictObject({ articleId, articleTitle: nonblank, rejectedBecause: nonblank }).optional(),
+  })
+  .refine(({ trail, decidedBy, nearest }) => {
+    if (decidedBy === 'matcher')
+      return !nearest && trail.verify?.route === 'render' && trail.matcher?.answer === NO_ARTICLE;
+    const judge = trail.judge;
+    if (!judge || judge.accepted || judge.unavailable) return false;
+    const first = judge.verdicts[0];
+    return !nearest || (nearest.articleId === first?.articleId && nearest.rejectedBecause === first.reason);
+  });
+
+export const TicketResultSchema = z.discriminatedUnion('status', [
+  articleResult.refine(selectedByTrail),
+  noMatch,
+  z
+    .strictObject({ ...resultBase, status: z.literal('deferred'), action: nonblank })
+    .refine(
+      ({ trail, flags }) =>
+        !trail.matcher &&
+        trail.rules?.kind !== 'decided' &&
+        trail.classifier?.kind !== 'decided' &&
+        trail.classifier?.kind !== 'error' &&
+        !flags.lowConfidence,
+    ),
+  z.strictObject({ ...resultBase, status: z.literal('failed'), action: nonblank, error: nonblank }),
 ]);
 export type TicketResult = z.infer<typeof TicketResultSchema>;
+
+function checkTrail(trail: Trail, rawText: string, ids: Set<string>) {
+  if (trail.matcher) makeMatcherOutputSchema([...ids]).parse(trail.matcher);
+  if (trail.classifier && 'top' in trail.classifier) {
+    for (const option of trail.classifier.top) {
+      if (option.articleId !== NO_ARTICLE && !ids.has(option.articleId))
+        throw new Error('Unknown classifier article');
+    }
+  }
+  for (const candidate of trail.verify?.candidates ?? []) {
+    if (!rawText.includes(candidate.evidence)) throw new Error('Missing verified span');
+  }
+}
+
+/** Check a parsed result against the unchanged ticket and this run's article set. */
+export function checkTicketResult(row: TicketResult, ticket: ParsedTicket, articles: readonly Article[]) {
+  if (row.ticketId !== ticket.id) throw new Error('Wrong ticket');
+  checkTrail(row.trail, ticket.rawText, new Set(articles.map((a) => a.id)));
+  if (row.status === 'no_match' && row.nearest) {
+    const nearest = row.nearest;
+    if (articles.find((a) => a.id === nearest.articleId)?.title !== nearest.articleTitle)
+      throw new Error('Wrong nearest title');
+  }
+  if (!('articleId' in row)) return;
+  if (ticket.flags.wrapperOnly !== (row.status === 'needs_child_error'))
+    throw new Error('Wrong wrapper status');
+  if ('evidence' in row && !ticket.rawText.includes(row.evidence)) throw new Error('Missing evidence');
+  checkArticle(row, articles);
+}
+
+function checkArticle(row: z.infer<typeof articleResult>, articles: readonly Article[]) {
+  const article = articles.find((a) => a.id === row.articleId);
+  if (
+    article?.title !== row.articleTitle ||
+    article.resolution_steps.length !== row.resolutionSteps.length ||
+    article.resolution_steps.some((step, i) => row.resolutionSteps[i] !== step)
+  )
+    throw new Error('Mismatched article fields');
+}
 
 /** The results file. Specification: docs/specs/06-render-and-output.md */
 export const RunOutputSchema = z.object({
   run: z.object({
-    startedAt: z.string(),
+    tiers: z
+      .array(z.union([z.literal(1), z.literal(2), z.literal(3)]))
+      .min(1)
+      .refine((t) => t.every((v, i) => !i || t[i - 1]! < v)),
+    judgePolicy: z.enum(['auto', 'always', 'off']),
+    startedAt: z.iso.datetime(),
     ticketsFile: z.string(),
     kbSource: z.enum(['endpoint', 'snapshot']),
     kbArticleCount: z.number().int().nonnegative(),
@@ -350,6 +528,9 @@ export const RunOutputSchema = z.object({
     }),
   }),
   summary: z.object({
+    duplicateIds: z.array(
+      z.strictObject({ ticketId: nonblank, positions: z.array(z.number().int().positive()).min(2) }),
+    ),
     total: z.number().int().nonnegative(),
     byStatus: z.record(ResultStatusSchema, z.number().int().nonnegative()),
     byDecider: z.record(DeciderSchema, z.number().int().nonnegative()),
@@ -368,7 +549,7 @@ export type RunOutput = z.infer<typeof RunOutputSchema>;
 /** One entry of eval/golden.json (and of the proposal, eval/expected.json). Specification: docs/specs/08-evaluation.md */
 export const ExpectedLabelSchema = z
   .looseObject({
-    ticket_id: z.string().min(1),
+    ticket_id: nonblank,
     expected_status: z.enum(['matched', 'needs_child_error', 'no_match']),
     /** Empty for no_match. A result is correct when its article is in the list. */
     expected_article_ids: z.array(z.string()),
