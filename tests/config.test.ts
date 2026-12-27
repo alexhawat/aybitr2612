@@ -13,12 +13,11 @@ function run(flags: string, env: NodeJS.ProcessEnv = keys) {
   return config.parseResolveArgs([input, ...flags.split(' ').filter(Boolean)], env);
 }
 function evaluate(flags: string, env: NodeJS.ProcessEnv = keys) {
-  const { parseEvalArgs } = config as typeof config & { parseEvalArgs: typeof config.parseResolveArgs };
-  return parseEvalArgs(flags.split(' ').filter(Boolean), env);
+  return config.parseEvalArgs(flags.split(' ').filter(Boolean), env);
 }
 
 for (const list of ['1', '2', '3', '1,2', '1,3', '2,3', '1,2,3']) {
-  it.fails('resolves both commands with tiers ' + list + ' [green after W3]', () => {
+  it('resolves both commands with tiers ' + list, () => {
     const expected = {
       tiers: list.split(',').map(Number),
       judgePolicy: list.includes('3') ? 'auto' : 'off',
@@ -29,7 +28,7 @@ for (const list of ['1', '2', '3', '1,2', '1,3', '2,3', '1,2,3']) {
   });
 }
 
-it.fails('resolves immutable defaults and options [green after W3]', () => {
+it('resolves immutable defaults and options', () => {
   const defaults = run('');
   expect(defaults).toMatchObject({
     ticketsFile: resolve(input),
@@ -94,11 +93,11 @@ for (const flags of [
   '--set dev',
   '--matcher-models ' + pair,
 ]) {
-  it.fails('resolve rejects ' + flags + ' [green after W3]', () => {
+  it('resolve rejects ' + flags, () => {
     expect(() => run(flags)).toThrow(invalid);
   });
 }
-it.fails('checks input and associated output paths [green after W3]', () => {
+it('checks input and associated output paths', () => {
   for (const args of [
     [],
     [''],
@@ -139,11 +138,11 @@ for (const flags of [
   '--audit',
   'file.json',
 ]) {
-  it.fails('eval rejects ' + flags + ' [green after W3]', () => {
+  it('eval rejects ' + flags, () => {
     expect(() => evaluate(flags)).toThrow(invalid);
   });
 }
-it.fails('resolves experiment settings and preflights every arm [green after W3]', () => {
+it('resolves experiment settings and preflights every arm', () => {
   expect(evaluate('--compare judge --judge always')).toMatchObject({ tiers: [3], judgePolicy: 'always' });
   expect(evaluate('--compare tiers --tier2 typesafe')).toMatchObject({ tier2: { provider: 'typesafe' } });
   expect(evaluate('--compare providers --tier2 typesafe')).toMatchObject({ tiers: [2, 3] });
@@ -167,7 +166,7 @@ for (let mask = 0; mask < 8; mask++) {
     ANTHROPIC_API_KEY: mask & 2 ? 'a' : '',
     TYPESAFE_AI_API_KEY: mask & 4 ? 't' : '',
   };
-  it.fails('selects implicit providers with key mask ' + mask + ' [green after W3]', () => {
+  it('selects implicit providers with key mask ' + mask, () => {
     const a = expect.stringMatching(/^anthropic\//);
     const o = expect.stringMatching(/^openai\//);
     expect(run('', env)).toMatchObject({
@@ -178,7 +177,7 @@ for (let mask = 0; mask < 8; mask++) {
   });
 }
 
-it.fails('honours model and provider overrides and ignores disabled roles [green after W3]', () => {
+it('honours model and provider overrides and ignores disabled roles', () => {
   const env = {
     ...keys,
     DECISION_PROVIDER: 'off',
@@ -204,7 +203,7 @@ it.fails('honours model and provider overrides and ignores disabled roles [green
   ).toMatchObject({ matcherModel: openai, judgeModel: openai });
 });
 
-it.fails('isolates subscription chat from decision billing [green after W3]', () => {
+it('isolates subscription chat from decision billing', () => {
   for (const provider of ['OPENAI', 'ANTHROPIC']) {
     const env = { ...keys, [provider + '_AUTH']: 'subscription' };
     expect(() => run('', env)).toThrow(invalid);
@@ -219,7 +218,7 @@ it.fails('isolates subscription chat from decision billing [green after W3]', ()
   expect(() => run('--local-subscription --tiers 2', env)).toThrow(invalid);
 });
 
-it.fails('rejects invalid provider settings and missing explicit credentials [green after W3]', () => {
+it('rejects invalid provider settings and missing explicit credentials', () => {
   for (const flags of [
     '--tiers 2',
     '--tiers 3',

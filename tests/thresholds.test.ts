@@ -1,3 +1,4 @@
+import { lookupThresholds } from '../src/lib/thresholds.js';
 import { describe, expect, it } from 'vitest';
 import { ThresholdsFileSchema } from '../src/lib/schemas.js';
 import defaults from '../eval/thresholds.json';
@@ -12,18 +13,17 @@ const classifier = {
 const file = (overrides: unknown[]) => ({ default: defaults.default, overrides });
 
 describe('thresholds', () => {
-  it.fails('looks up each stage, provider and model [green after W3]', async () => {
+  it('looks up each stage, provider and model', () => {
     const config = ThresholdsFileSchema.parse(
       file([matcher, classifier, { ...matcher, modelId: 'b', values: { minConfidence: 0.3 } }]),
     );
-    const { lookupThresholds } = await import('../src/lib/' + 'thresholds.js');
     expect(lookupThresholds('matcher', 'openai', 'a', config)).toEqual(matcher.values);
     expect(lookupThresholds('classifier', 'openai', 'a', config)).toEqual(classifier.values);
     expect(lookupThresholds('matcher', 'openai', 'b', config)).toEqual({ minConfidence: 0.3 });
     expect(lookupThresholds('matcher', 'anthropic', 'a', config)).toEqual(defaults.default.matcher);
     expect(lookupThresholds('classifier', 'openai', 'b')).toEqual(defaults.default.classifier);
   });
-  it.fails('migrates only empty legacy provider maps [green after W3]', () => {
+  it('migrates only empty legacy provider maps', () => {
     expect(ThresholdsFileSchema.parse({ default: defaults.default, providers: {} })).toEqual(file([]));
     expect(
       ThresholdsFileSchema.safeParse({ default: defaults.default, providers: { openai: defaults.default } })
