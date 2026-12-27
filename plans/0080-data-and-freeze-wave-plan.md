@@ -8,7 +8,7 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Holdout review and the configuration freeze are complete. Independent scoring is next. API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
+**Status:** Complete · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Holdout review and the configuration freeze are complete. RESULT_PR records the [single holdout score](../docs/EVALUATION.md#frozen-api-evaluation). API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `8c0d05fb18ec5171df98f1cbce2e330ace0f77f1` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
@@ -41,17 +41,17 @@ This plan is mostly operation, not code.
 - **Scripts:** `scripts/freeze.ts` (overlap counts and two-stage freeze), `scripts/review-to-labels.ts` (new: raw review file to label file)
 - **Configuration:** `src/lib/config.ts` (pinned default model IDs only), `eval/thresholds.json` (written by `--tune` only)
 - **Tests (W1):** `tests/review-to-labels.test.ts`, `tests/freeze.test.ts`
-- **Docs:** `docs/EVALUATION.md`, `docs/BUILD_PLAN.md`
+- **Docs:** `docs/EVALUATION.md`, `docs/BUILD_PLAN.md`, `docs/frozen-results.json`, evaluation spec, README, design and wave status
 
 ## Docs ↔ code reconciliation
 
 | Doc § | Documented behaviour | Live code anchor | Drift? |
 |-------|----------------------|------------------|--------|
 | 08 §Datasets | `challenge` needs `eval/golden-set2.json` with review fields | reviewed labels published in PR #55 | N/A — W2 (gate `label-review`) |
-| 08 §Datasets | A fresh holdout, about two cases per article plus about ten unknown causes, frozen by hash | none | N/A — W3 (gate `holdout-author`) |
-| 04 §Request, 07 §Tier 3 defaults | Model IDs are candidates pending live verification | Anthropic confirmed in both roles, other providers pending | W4 |
+| 08 §Datasets | A fresh holdout, about two cases per article plus about ten unknown causes, frozen by hash | 64 reviewed cases, hashes in PR #64 | N/A — W3 (gate `holdout-author`) |
+| 04 §Request, 07 §Tier 3 defaults | Model IDs are candidates pending live verification | Anthropic and OpenAI qualified in both chat roles | W4 |
 | 08 §Dev-only selection | Thresholds tuned on dev only | defaults 0.90, 0.50, 0.80 | N/A — W5 |
-| BUILD_PLAN stage 10 | Freeze the configuration, then score the holdout | none | N/A — W6 |
+| BUILD_PLAN stage 10 | Freeze the configuration, then score the holdout | scored once at `19d2d09` | N/A — W6 |
 
 ## Global conventions
 
@@ -104,9 +104,9 @@ Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after 
 | W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [x] |
 | W4 | `wave-plan-executor` (gate `chat-key`) | Live qualification and dev baseline | `docs/EVALUATION.md` | [x] |
 | W5 | `wave-plan-executor` (gates `chat-key`, optional `decision-key`) | Comparisons and tuning | `docs/EVALUATION.md` | [x] |
-| W6 | `wave-plan-executor` | Freeze and score the holdout once | `docs/EVALUATION.md` | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W6 | `wave-plan-executor` | Freeze and score the holdout once | `docs/EVALUATION.md` | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -204,8 +204,10 @@ The separate nine-way dev comparison used OpenAI Decisions, Luna matching and au
 **Owner:** `wave-plan-executor` · **Docs:** `docs/EVALUATION.md`
 
 - [x] **W6.1** Follow the [evaluation appendix](../docs/EVALUATION.md) with the selected API settings. Write the frozen configuration into `eval/FREEZE.json`. Commit `eval: freeze the configuration`.
-- [ ] **W6.2** Run the regression checks on dev and challenge at the frozen SHA with the same flags.
-- [ ] **W6.3** `npm run eval -- --set heldout` with the same flags once (D7). Record the result in `docs/EVALUATION.md` with its limits. Commit `eval: holdout result`.
+- [x] **W6.2** Run the regression checks on dev and challenge at the frozen SHA with the same flags.
+- [x] **W6.3** `npm run eval -- --set heldout` with the same flags once (D7). Record the result in `docs/EVALUATION.md` with its limits. Commit `eval: holdout result`.
+
+[PR #64](https://github.com/alexhawat/aybitr2612/pull/64) merged before all three runs. All reports name `19d2d09`, the same prompt and KB hashes and the same API settings. Development scored 34/34 and Set 2 scored 49/50. The one independent evaluation scored 60/64. Private reports are retained under `out/holdout-review/independent-64/out/eval/`. Their [digests and aggregate metrics](../docs/frozen-results.json) permit verification without publishing cases.
 
 **Wave acceptance:** the holdout was scored once at the frozen SHA and the result is recorded.
 
@@ -213,24 +215,29 @@ The separate nine-way dev comparison used OpenAI Decisions, Luna matching and au
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0080-data-and-freeze/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0080-data-and-freeze/`, not committed):
   - the review-ingest script reproducing `eval/golden.json` byte for byte
   - each smoke result with the confirmed model ID, and the list of excluded IDs
   - every report file, with the source revision and file hashes it records
   - the git log showing the freeze commit before the holdout score
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no key in any committed file, report or log
   - no commit between the freeze and the holdout score touches rules, prompts, models or thresholds
   - the holdout files were not opened by any wave except the scoring run
   - no proposal file was scored
   - each result names its transport, and only the single frozen holdout score can be the headline
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** Partial verification at `9795e27`. Ten original tests failed before implementation, then turned green. An additional regression exercise verifies that disabled stages are absent from the frozen model list. Replaying all 34 original reviews reproduced the tracked golden file byte for byte, including one changed label. Freeze and overlap tests used synthetic cases. The [appendix](../docs/EVALUATION.md) also covers subsequent live development runs. No challenge or holdout score or final freeze is claimed.
+**Historical checkpoint:** Partial verification at `9795e27`. Ten original tests failed before implementation, then turned green. An additional regression exercise verifies that disabled stages are absent from the frozen model list. Replaying all 34 original reviews reproduced the tracked golden file byte for byte, including one changed label. Freeze and overlap tests used synthetic cases. The [appendix](../docs/EVALUATION.md) also covers subsequent live development runs. This early checkpoint preceded the final freeze.
 
-| Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
-|---------|-------|-----------|--------------------|----------|----------|
+**Verdict at `19d2d09`** — Pass for evaluation integrity. Public checks cover the KB, prompts and API configuration. The operator verified private hashes, unique joins and zero detected overlap. All 82 matcher calls confirmed the pinned model. No tuning or resolver changes followed scoring. The results PR publishes aggregates only.
+
+| Finding | Evidence | Disposition |
+|---|---|---|
+| Wrapper status missed | 0/4 child-error recall despite correct articles | Investigate parsing separately with new development fixtures |
+| False match on Set 2 | INC-37544 received KB-017 | Retain the regression result and the frozen model |
+| Low rule coverage | 3/64 independent tickets decided by rules | Use observed matcher traffic in cost estimates |
 
 **Acceptance:** `pass` against a verified SHA.
 
@@ -238,8 +245,8 @@ The separate nine-way dev comparison used OpenAI Decisions, Luna matching and au
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Reviewed data, live qualification, comparisons and freeze` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
@@ -249,8 +256,8 @@ The separate nine-way dev comparison used OpenAI Decisions, Luna matching and au
 - [x] A fresh, hashed holdout exists
 - [x] Working model IDs are pinned from live checks
 - [x] Comparisons and tuning are recorded
-- [ ] The holdout was scored exactly once after the freeze
-- [ ] WV `pass`; PR open
+- [x] The holdout was scored exactly once after the freeze
+- [x] WV `pass`; PR open
 
 ## Traceability
 
