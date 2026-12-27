@@ -159,7 +159,7 @@ At initial verification on 2026-12-27, baseline CI passed and both review gates 
 
 **Owner:** operator (gate `holdout-author`) · `wave-plan-executor` (freeze only)
 
-[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. FREEZE_PR guards the data freeze against their IDs and normalized text. The original review remains useful. After its export arrives, keep the 54 independent answers and present only ten fresh cases for [separate review](../docs/EVALUATION.md#review-and-freeze-procedure). W3 remains open until both exports are validated and the independent set is frozen.
+[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) retired ten exposed cases. [PR #63](https://github.com/alexhawat/aybitr2612/pull/63) guards the data freeze against their IDs and normalized text. The original review remains useful. After its export arrives, keep the 54 independent answers and present only ten fresh cases for [separate review](../docs/EVALUATION.md#review-and-freeze-procedure). W3 remains open until both exports are validated and the independent set is frozen.
 
 - [ ] **W3.1** Operator supplies `data/tickets-heldout.json` and reviewed `eval/golden-heldout.json` per D2. The executor does not open them.
 - [ ] **W3.2** Run the overlap check by script and record only its counts.
