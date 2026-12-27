@@ -4,15 +4,15 @@ See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup a
 
 ## Setup and shortcuts
 
-The [Makefile](../../Makefile) defaults to help. `make setup` runs `npm ci`, creates `out/` and copies [.env.example](../../.env.example) only when `.env` is absent. A single OpenAI API key selects Luna with the template defaults. Blank `KB_URL` uses the bundled snapshot.
+The [Makefile](../../Makefile) defaults to help. Inference shortcuts hide successful readiness checks and command echoes. Keep setup prompts, download notices and failures visible. Follow the [quick start](../../README.md#quick-start-with-make) to check Node and npm, install locked dependencies when needed, create `out/` and copy [.env.example](../../.env.example) only when `.env` is absent. Model-backed shortcuts check for a usable key and prompt on the terminal if needed. A single OpenAI API key selects Luna with the template defaults. Blank `KB_URL` uses the bundled snapshot.
 
-- `make resolve` reads `out/tickets.json` and writes `out/new-results.json`. `make sample` reads the development array. `make paste` reads one ticket on stdin. All three explicitly select `--tiers 1,3 --judge off --offline-kb`. The matcher can incur API costs.
+- `make resolve` reads `out/tickets.json` by default, accepts a positional path or explicit `FILE=` override and writes `out/new-results.json`. `make sample` reads the development array. `make resolve paste` and `make paste` read one ticket on stdin. All three explicitly select `--tiers 1,3 --judge off --offline-kb`. The matcher can incur API costs.
 - `make offline`, `make sample-offline` and `make paste-offline` select rules only with separate outputs. `make eval-offline` scores rules on dev and challenge.
 - Both paste shortcuts print [details and any hints](06-render-and-output.md). Use stdin with explicit tiers and a configured decision provider to see Tier 2 hints. Batch files accept JSON arrays only.
 
 ## Commands and flags
 
-`npm run resolve -- <tickets.json> [flags]` takes one JSON array file or `-` for [one ticket on standard input](../../README.md#paste-one-ticket). Standard input is read to EOF before KB or model calls. The result and measurements identify the input as `-`. Only this mode appends [match details](../../README.md#what-a-match-shows) to the terminal summary. Invalid pasted input exits 2 without publishing files. `npm run eval -- [flags]` uses the paths in [08](08-evaluation.md). Resolve relative paths from the working directory.
+`npm run resolve -- <tickets.json> [flags]` takes one JSON array file or `-` for [one ticket on standard input](../../README.md#paste-one-ticket). Standard input is read to EOF before KB or model calls. The result and measurements identify the input as `-`. Only this mode displays [match details](../../README.md#what-a-match-shows) in place of the batch table. Invalid pasted input exits 2 without publishing files. `npm run eval -- [flags]` uses the paths in [08](08-evaluation.md). Resolve relative paths from the working directory.
 
 | Scope | Flag | Default | Behavior |
 | --- | --- | --- | --- |

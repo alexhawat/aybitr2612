@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DEFAULTS } from './config.js';
 import { checkMeasurements, type Measurements, type MeasurementRow } from './measurements.js';
 import { RunOutputSchema, type RunOutput, type TicketResult } from './schemas.js';
-import { terminalText } from './ticket-details.js';
+import { formatReport } from './terminal-report.js';
 import { sanitize } from './render.js';
 
 type Run = RunOutput['run'];
@@ -203,61 +203,6 @@ export async function writeResults(
   await publish(path, sidecar, primary, measurements);
 }
 
-function line(row: TicketResult, i: number) {
-  const warnings = [];
-  if (row.flags.lowConfidence) warnings.push('low confidence');
-  if (row.flags.kbFromSnapshot) warnings.push('snapshot');
-  if (row.status === 'failed') warnings.push(row.error);
-  return [
-    i + 1,
-    terminalText(row.ticketId),
-    row.status,
-    'articleId' in row ? terminalText(row.articleId) : '-',
-    'decidedBy' in row ? row.decidedBy : '-',
-    'ruleId' in row ? row.ruleId : '-',
-    warnings.join(', ') || '-',
-  ].join('\t');
-}
-
-function auditLines(metrics: Measurements) {
-  const disagreements = [],
-    errors = [];
-  for (const { ticketId, audit } of metrics.rows) {
-    if (!audit) continue;
-    if ('error' in audit) errors.push(terminalText(ticketId + ' ' + audit.error));
-    else if (!audit.agrees)
-      disagreements.push(terminalText(ticketId + ' ' + audit.articleId + ' vs ' + audit.matcherAnswer));
-  }
-  if (!metrics.rows.some((r) => r.audit)) return [];
-  return ['Audit disagreements', ...disagreements, 'Audit errors', ...errors];
-}
-
 export function formatSummaryTable(output: RunOutput, metrics: Measurements) {
-  const { results, summary } = validate(output, metrics);
-  const lines = ['#\tTicket\tStatus\tArticle\tDecider\tRule\tWarnings', ...results.map(line)];
-  for (const { ticketId, positions } of summary.duplicateIds)
-    lines.push('Duplicate ' + terminalText(ticketId) + ' ' + positions.join(','));
-  lines.push('Status ' + JSON.stringify(summary.byStatus), 'Decider ' + JSON.stringify(summary.byDecider));
-  for (const [purpose, t] of Object.entries(metrics.totals)) {
-    lines.push(
-      [
-        purpose,
-        t.calls + ' calls',
-        t.attempts + ' attempts',
-        (t.inputTokens ?? '?') + ' in',
-        (t.outputTokens ?? '?') + ' out',
-        t.costUsd === null ? 'unknown spend' : '$' + t.costUsd,
-      ].join(' '),
-    );
-  }
-  lines.push(
-    'Elapsed ' +
-      metrics.elapsedMs +
-      ' ms, primary ' +
-      metrics.primaryElapsedMs +
-      ' ms, audit ' +
-      metrics.auditMs +
-      ' ms',
-  );
-  return [...lines, ...auditLines(metrics)].join('\n');
+  return formatReport(validate(output, metrics), metrics);
 }

@@ -19,11 +19,11 @@ node_ok() {
 }
 
 if node_ok node && command -v npm >/dev/null 2>&1; then
-  echo "Node.js $(node --version) and npm $(npm --version) are ready."
+  [ "${AYBI_QUIET_READY:-}" = 1 ] || echo "Node.js $(node --version) and npm $(npm --version) are ready."
   exit 0
 fi
 if node_ok "$dest/bin/node" && [ -x "$dest/bin/npm" ]; then
-  echo "Using the local Node.js $("$dest/bin/node" --version) in .tools/node."
+  [ "${AYBI_QUIET_READY:-}" = 1 ] || echo "Using the local Node.js $("$dest/bin/node" --version) in .tools/node."
   exit 0
 fi
 
