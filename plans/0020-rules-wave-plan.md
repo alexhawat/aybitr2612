@@ -26,21 +26,25 @@ parallel_with: [0030, 0040, 0050]
 
 A Fetch ancestor can include a failing target logging step. R18 now requires an explicit source marker or a [source-specific final operation](../docs/specs/03-rules.md#rule-table). Sink and category vetoes still apply. The regression tests cover INC-88374, INC-52132 and INC-94959 and reject the synthetic `Fetch source table` → `Log Pipeline Start` counterexample.
 
+### Reviewed Set 2 follow-up in [PR #60](https://github.com/alexhawat/aybitr2612/pull/60)
+
+R02, R08, R11, R13, R14, R20, R21 and R23 now recognize the [documented variants](../docs/specs/03-rules.md#rule-table). The [offline resolver regression](../tests/rules-reviewed.test.ts) checks all 84 reviewed inputs against the snapshot with no model calls. All 29 development decisions and 34 Set 2 decisions match the reviewed status and article. The 12 unknowns and nine cases for KB-013, KB-026 or KB-027 defer. Both sets informed the rules.
+
 ### Guard inventory
 
 | Rule | Guard | Rule | Guard |
 | --- | --- | --- | --- |
 | R01 | Expressions only | R13 | Last Central MW fail step |
-| R02 | Expressions only | R14 | Pure wrapper, Switch and ForEach |
+| R02 | Expressions only | R14 | Pure wrapper, bare or named Switch under ForEach |
 | R03 | Expressions only | R15 | Expressions only |
 | R04 | Expressions only | R16 | Full, raw copy, duration and empty tail |
 | R05 | create_table | R17 | Target-side SQL failure, Sink or named step, no Source |
 | R06 | Expressions only | R18 | Source or source-specific last step, no Sink |
 | R07 | Fetch or reference, no Central, announce, landing or upload | R19 | No additional positive SQL number or inner code |
-| R08 | Central, Full, no Sink | R20 | DWH copy, no Source, anonymized key check |
-| R09 | create_table | R21 | Central and last landing step |
+| R08 | Central full upload, no Sink | R20 | Lake-to-staging or DWH copy, no Source, anonymized key check |
+| R09 | create_table | R21 | Central landing step or direct announcement child |
 | R10 | No steps | R22 | Source, no Sink, Full and copy |
-| R11 | Central and last validation step | R23 | Update ODS table |
+| R11 | Central validation failure or rejected rows | R23 | ODS update or apply changes step |
 | R12 | Expressions only | R24 | Expressions only |
 
 ## Docs touched

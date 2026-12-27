@@ -2,14 +2,14 @@
 
 The exact rule table is in [specs/03](specs/03-rules.md). This appendix keeps the reasoning behind it: what each rule's signals are, why some articles have no rule, and the tickets that shaped the hard decisions. It is background for discussion, not a specification. Where the two differ, the specification wins.
 
-The counts below refer to the 34 reviewed tickets in [eval/golden.json](../eval/golden.json) and the 50 challenge tickets in `data/tickets-set2.json`.
+The counts below refer to the 34 reviewed tickets in [eval/golden.json](../eval/golden.json) and the 50 [reviewed Set 2 tickets](../eval/golden-set2.json).
 
 ## What the two signals are, rule by rule
 
 | Rule | Signals | Why the second one is needed |
 | --- | --- | --- |
 | R01 | Error 40197, inner code 1104 or 8645 | 40197 is a generic service error. Only these two inner codes mean a resource limit, which is what KB-003 covers |
-| R02 | Error 2812, a generated data mart dimension full-load procedure | KB-007 is about the generated full-load procedure, not any missing procedure. A custom procedure with `full_load` in its name does not count |
+| R02 | Error 2812 in either SQL or SqlClient format, a generated data mart dimension full-load procedure | KB-007 is about the generated full-load procedure, not any missing procedure. A custom procedure with `full_load` in its name does not count |
 | R03 | Error 229, EXECUTE denied on `udp_InsertWatermark` in schema `adm` | KB-008 is about the admin watermark procedure. A denial on another `adm` object is a different case |
 | R04 | `DB2` or `IBM`, and either `SQL1109N` or "database manager failed to load ... DLL" | Either the code or the sentence identifies the failure; the vendor name confirms the driver |
 | R05 | Folder exists under `.staging.`, in the `create_table` step | KB-001 is a leftover staging folder hit by CREATE TABLE. A folder collision elsewhere is a different problem |
@@ -18,19 +18,19 @@ The counts below refer to the 34 reviewed tickets in [eval/golden.json](../eval/
 | R08 | 7200 second source timeout, during a full upload to Central | KB-018 is the Central full upload. The same timeout on an incremental upload or another copy has another cause |
 | R09 | Date format error, in the `create_table` step | KB-011 is the staging view's strict date parse |
 | R10 | The whole error is this one sentence, and there is no step chain | KB-025 applies only when there is no activity-level error at all |
-| R11 | A NULL count of one or more on a key column, in the Central upload's validation step | KB-012 is about NULL keys in Central upload validation. A NULL count on a non-key column, or a count of zero, does not count |
+| R11 | A positive NULL count for a key column during Central validation, including `Reject invalid rows` | KB-012 is about NULL keys in Central upload validation. A NULL count on a non-key column, or a count of zero, does not count |
 | R12 | Transform job terminated, "see run output" | Both phrases together identify the wrapper message KB-010 describes |
-| R13 | Pointer to the child run, from the `Fail - Central MW ... Load` step | KB-016 is this deliberate fail-at-the-end activity |
-| R14 | Pure wrapper, innermost step `Switch`, inside a `ForEach` | See below |
+| R13 | Pointer to the child run, optionally with its UUID, from the `Fail - Central MW ... Load` step | KB-016 is this deliberate fail-at-the-end activity |
+| R14 | Pure wrapper, innermost step `Switch` or a named Switch, inside a `ForEach` | See below |
 | R15 | Data mart constraint, data mart table, a single hash as the duplicate | KB-005 is a duplicate hash key. A readable or multi-part key is a different case |
 | R16 | No error text, about seven days long, a full-load raw copy | See below |
 | R17 | "Cannot connect to SQL Database", with one of KB-014's two inner messages, on the target side | A bare "cannot connect" is not enough. The inner message identifies a short outage, and the step shows it is the target database, not a source |
 | R18 | A network-related or instance-specific error with an explicit source marker or a source-specific failing step | KB-015 is the terminal's on-premises source being unreachable. The same driver message against the target database is a different case |
 | R19 | "A severe error occurred", SQL error number 0, and no other error number or inner code | KB-004 is the generic dropped connection with no inner code. A severe error next to a real error code belongs to that code |
-| R20 | Sink side, error 2627, a key that is not `dm` or `adm`, a readable duplicate value, in the lake-to-warehouse copy | Three primary-key cases look alike: KB-005 (hash key in `dm`), KB-006 (this one), and the `adm.Watermark` case with no article |
+| R20 | Sink side, error 2627, a staging primary key and two readable key components in a lake-to-staging or lake-to-DWH copy | Three primary-key cases look alike: KB-005 (hash key in `dm`), KB-006 (this one), and the `adm.Watermark` case with no article |
 | R21 | A timeout or "service is unavailable", in one of the two Central landing steps | "Activity timed out" alone could come from any activity; the two step names are the ones KB-017 lists |
 | R22 | Out-of-memory exception, Oracle driver, on the source side of a full copy | An out-of-memory error elsewhere, such as the transform cluster or the sink, is a different case |
-| R23 | Column not found in any table, in the `Update ODS table` step | KB-021 is the ODS insert after a source schema change |
+| R23 | Column not found in any table under `Update ODS table` or `Apply changes to ODS` | KB-021 is the ODS insert after a source schema change |
 | R24 | "conflicting put-operation from commit", a reference conflict | The commit phrase is specific; the exception name confirms the catalog |
 
 ## Rules with no error text condition
@@ -103,7 +103,7 @@ The second ticket set was written without sight of these rules. Running the rule
 | R07 (KB-022) | INC-37025 | A 502 Bad Gateway from Central's announce call (`Send file and Announce`), which is KB-017. R07 fired on the 502 text alone and decided KB-022 | R07 now needs a `fetch` or `reference` step, and no Central, announce, landing or upload step |
 | R11 (KB-012) | INC-88871 | The message says "Found 0x NULL values" and then reports invalid values, which is KB-013. R11's expression accepted a count of zero; it did not fire only because the step names differed | The count must be one or more |
 
-After the fix INC-37025 matches no rule and goes to the models. R21 (KB-017) does not catch it either, because its step names differ from the sample's; that is the safe direction.
+The first R07 fix left INC-37025 undecided. R21 now recognizes its `POST announcement` step directly below `Send file and Announce` during a Central MW load. This selects KB-017 without accepting outages on unrelated children. INC-88871 still defers.
 
 These two tickets drove a rule change, so they no longer count as independent tests of R07 and R11.
 
@@ -120,9 +120,9 @@ What the ticket cannot tell is the root cause. KB-017's own third step says: if 
 
 Nothing in the ticket text separates the two, so no rule or model can. The result therefore matches KB-017 and carries a note that step 3 decides between the causes. The rule is kept narrow so that "Activity timed out" in any other step never matches.
 
-The rule follows KB-017's symptoms: the failing step is `Send file and Announce` or `Wait for non-empty file`, and the error is a timeout ("Activity timed out", or "times out") or the announce call's "The service is unavailable". Either error counts in either step.
+The rule follows KB-017's symptoms: the failing step is `Send file and Announce` or `Wait for non-empty file`, and the error is a timeout ("Activity timed out", or "times out") or the announce call's "The service is unavailable". Either error counts in either step. The immediate `POST announcement` child also counts for the announce step.
 
-## Tickets no rule decides
+## Development tickets no rule decides
 
 | Ticket | Expected | Why |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ The rule follows KB-017's symptoms: the failing step is `Send file and Announce`
 | INC-85642 | No match | Duplicate key in `adm.Watermark`; excluded from R15 and R20 on purpose |
 | INC-61993 | KB-026 | A user report in free text; see "KB-026: not a rule" below |
 
-Rules never say "no match", so the four `no_match` tickets always go to the models.
+Tier 1 defers the four development and eight Set 2 `no_match` cases. They reach the models only when later tiers are enabled.
 
 ## Not rules, on purpose
 
@@ -147,16 +147,16 @@ Three of the 27 articles have no rule. Their tickets go to the models.
 
 | Article | Title, shortened | Sample tickets | Why no rule |
 | --- | --- | --- | --- |
-| KB-013 | Central upload: value not in the allowed list | None | The real error text is unknown; the article gives only a label |
-| KB-026 | Yard volume lower than the terminal reports | INC-61993 | A user report in free text; too weak for a deterministic rule, see below |
-| KB-027 | Aggregated move counts are NULL | None | A user report with no error text, and no sample to take wording from |
+| KB-013 | Central upload: value not in the allowed list | INC-44368, INC-41195, INC-75732, INC-88871 | Code-list validation varies across entities and may include a zero NULL count |
+| KB-026 | Yard volume lower than the terminal reports | INC-61993, INC-16261 | Free-text reports are too weak for a deterministic rule, see below |
+| KB-027 | Aggregated move counts are NULL | INC-47216, INC-49314, INC-47532 | A description or view fragment does not reliably distinguish missing source data from missing aggregation |
 
 ### KB-026: not a rule
 
 A rule for KB-026 was tried and removed. It matched "yard occupancy" or "yard volume", "TEU" and a data quality category in the ticket's title and description, and it did fire on INC-61993. It is too weak to decide on its own:
 
 - **It matches words, not meaning.** KB-026 is about yard volume that is *lower* in the data warehouse than the terminal reports, across all blocks, with no pattern by block or container size. A word match cannot test the direction or the "no pattern" part. A report that the volume is too high, or wrong in one block only, would use the same words and be a different problem.
-- **The text is written by a person.** There is no fixed wording. "Yard occupancy", "yard inventory", "containers in the yard", "TEU count" all describe the same thing. One sample ticket is not enough to list them.
+- **The text is written by a person.** There is no fixed wording. "Yard occupancy", "yard inventory", "containers in the yard", "TEU count" all describe the same thing. Two reports cannot cover every phrasing.
 - **A wrong match is costly here.** The fix is a full reload of the yard position entity.
 
 This is a judgment about what a description means, which is what the later tiers are for:
@@ -169,12 +169,16 @@ Tests for the evaluation, not for the rule engine:
 - INC-61993 is matched to KB-026 by a model.
 - A synthetic report with the volume *higher* than the terminal's, or wrong in a single yard block, is not matched to KB-026.
 
-## What full coverage of the samples means
+## What the regression results mean
 
-The rules now decide every sample ticket that has an article except INC-61993. Two consequences:
+| Reviewed set | Tier 1 decisions | Known causes deferred | Unknown causes deferred |
+|---|---:|---:|---:|
+| Development (34) | 29 | 1 | 4 |
+| Set 2 (50) | 34 | 8 | 8 |
 
-- **The 34 tickets no longer test the models on matched tickets.** On this set the models only see the four `no_match` tickets and INC-61993. Their matching ability has to be measured with rules turned off (`--no-rules`) and on the held-out set.
-- **The rules are fitted to these tickets.** Agreement with the labels on the same 34 tickets is expected, not evidence. The held-out set and `--audit` are what show whether a rule fires wrongly on new tickets.
+Before the source-side and operation-name changes, Tier 1 decided 25 of the 50 Set 2 tickets. R18 added one decision and eight other variants added the remaining eight. The [offline replay](../tests/rules-reviewed.test.ts) verifies the article and status of each decision and the identity of every deferred case.
+
+Both sets shaped the rules. These counts measure regression behavior. Use rules-off comparisons to study the matcher and reserve the independent holdout for the final frozen evaluation.
 
 ### Known cost of the stricter rules
 

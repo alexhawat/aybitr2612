@@ -54,8 +54,16 @@ it('preserves named failures, source exclusions and category vetoes', () => {
   }
   const source = ticket('INC-16328').ticket_info + " Failure happened on 'Source' side";
   expect(run(source)).toEqual({ kind: 'none' });
-  for (const id of ['84115', '37025', '88871'])
+  for (const id of ['84115', '37544', '88871'])
     expect(run(ticket('INC-' + id).ticket_info), id).toEqual({ kind: 'none' });
+  const announce = run(ticket('INC-37025').ticket_info);
+  expect(announce).toMatchObject({ kind: 'decided', ruleId: 'R21', articleId: 'KB-017' });
+  if (announce?.kind === 'decided') expect(announce.hits.map((hit) => hit.ruleId)).toEqual(['R21']);
+  const ods = "Message:\nOperation on target Apply changes to ODS failed: Column 'x' not found in any table";
+  expect(run('Category: Integration runtime\n' + ods)).toMatchObject({
+    kind: 'hint',
+    hits: [{ ruleId: 'R23', reasons: ['category_mismatch'] }],
+  });
   const network = "Message:\nFailure happened on 'Source' side network-related error occurred";
   expect(run('Category: Integration runtime\n' + network)).toMatchObject({
     kind: 'hint',

@@ -28,3 +28,17 @@ export function SourceLeaf({ targetChain }: ParsedTicket) {
 export function Central({ targetChain }: ParsedTicket) {
   return targetChain.includes('Upload entity to Central');
 }
+
+export function CentralMWLoad({ targetChain }: ParsedTicket) {
+  return targetChain.some((step) => /^Central MW (?:Daily|Full|Incremental|Delta) Load$/.test(step));
+}
+
+export function CentralLanding(ticket: ParsedTicket) {
+  if (!Central(ticket) && !CentralMWLoad(ticket)) return false;
+  const last = ticket.targetChain.at(-1);
+  return (
+    last === 'Send file and Announce' ||
+    last === 'Wait for non-empty file' ||
+    (last === 'POST announcement' && ticket.targetChain.at(-2) === 'Send file and Announce')
+  );
+}
