@@ -2,7 +2,7 @@
  * Tier 1 rule data. Adding a failure type is one entry plus one test case.
  * Specification: docs/specs/03-rules.md
  */
-import { Central, Full, Sink, Source, SourceLeaf } from './rule-guards.js';
+import { Central, CentralLanding, CentralMWLoad, Full, Sink, Source, SourceLeaf } from './rule-guards.js';
 import type { ParsedTicket } from './schemas.js';
 
 export interface Rule {
@@ -34,7 +34,7 @@ export const RULES: readonly Rule[] = [
     articleId: 'KB-007',
     articleLastUpdated: '2026-08-20',
     all: [
-      /Sql error number: 2812\b/,
+      /\b(?:Sql error number: |SqlErrorNumber=)2812\b/,
       /Could not find stored procedure 'dm\.udp_default_full_load_[^'.]+_DIM_table'/,
     ],
   },
@@ -83,7 +83,10 @@ export const RULES: readonly Rule[] = [
     articleId: 'KB-018',
     articleLastUpdated: '2026-09-24',
     all: [/Query source database timeout after '7200' seconds/],
-    guard: (t) => Central(t) && Full(t) && !Sink(t),
+    guard: (t) =>
+      Full(t) &&
+      !Sink(t) &&
+      (Central(t) || (CentralMWLoad(t) && t.targetChain.some((step) => /^Upload .+ Full$/.test(step)))),
   },
   {
     id: 'R09',
@@ -104,9 +107,14 @@ export const RULES: readonly Rule[] = [
     articleId: 'KB-012',
     articleLastUpdated: '2026-09-12',
     all: [
-      /Found [1-9]\d*x NULL values in column: (?:<KEY_COLUMN(?:_\d+)?>|<[A-Za-z0-9_]+_KEY>|[A-Za-z0-9_]+_KEY)(?=$|[,.\s])/,
+      /Found [1-9]\d*x NULL values in column: (?:<KEY_COLUMN(?:_\d+)?>|<[A-Za-z0-9_]+_(?:KEY|ID|REF)>|[A-Za-z0-9_]+_(?:KEY|ID|REF))(?=$|[,.\s])/,
     ],
-    guard: (t) => Central(t) && t.targetChain.at(-1) === 'Validation failed',
+    guard: (t) => {
+      const last = t.targetChain.at(-1);
+      return (
+        (Central(t) || CentralMWLoad(t)) && (last === 'Validation failed' || last === 'Reject invalid rows')
+      );
+    },
   },
   {
     id: 'R12',
@@ -121,7 +129,9 @@ export const RULES: readonly Rule[] = [
     id: 'R13',
     articleId: 'KB-016',
     articleLastUpdated: '2026-10-21',
-    all: [/see the Central MW child pipeline run for details/],
+    all: [
+      /\bsee (?:the )?(?:Central MW )?child pipeline run(?: (?:<UUID>|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))? for details\b/i,
+    ],
     guard: (t) => /^Fail - Central MW .*Load$/.test(t.targetChain.at(-1) ?? ''),
   },
   {
@@ -131,7 +141,7 @@ export const RULES: readonly Rule[] = [
     all: [],
     guard: (t) =>
       t.flags.wrapperOnly &&
-      t.targetChain.at(-1) === 'Switch' &&
+      /^Switch\b/.test(t.targetChain.at(-1) ?? '') &&
       t.targetChain.some((s) => /^ForEach\b/.test(s)),
   },
   {
@@ -200,10 +210,13 @@ export const RULES: readonly Rule[] = [
       /(?:Sql error number: |SqlErrorNumber=)2627(?!\d)/,
       /Violation of PRIMARY KEY constraint 'PK_(?:stg_|staging_|<SCHEMA>_<ENTITY>')/,
       /Cannot insert duplicate key in object '(?:(?:stg|staging)\.[^']+|<SCHEMA>\.<ENTITY>)'/,
-      /The duplicate key value is \((?:<TERMINAL>|[A-Za-z0-9_-]+), (?:<BUSINESS_KEY>|[A-Za-z0-9_-]+)\)/,
+      /The duplicate key value is \((?:<TERMINAL>|[A-Za-z0-9_-]+), (?:<(?!HASH>)[A-Z][A-Z0-9_]*>|[A-Za-z0-9_-]+)\)/,
     ],
     guard: (t) => {
-      if (Source(t) || !t.targetChain.includes('Copy data from Data Lake to DWH')) return false;
+      const lakeCopy = t.targetChain.some((step) =>
+        /^Copy (?:data from )?Data Lake to (?:DWH|staging)$/i.test(step),
+      );
+      if (Source(t) || !lakeCopy) return false;
       const text = t.innermostError;
       return (
         !text.includes("Cannot insert duplicate key in object '<SCHEMA>.<ENTITY>'") ||
@@ -217,9 +230,7 @@ export const RULES: readonly Rule[] = [
     articleId: 'KB-017',
     articleLastUpdated: '2026-11-08',
     all: [/\bactivity tim(?:ed|es) out\b|The service is unavailable/i],
-    guard: (t) =>
-      Central(t) &&
-      ['Send file and Announce', 'Wait for non-empty file'].includes(t.targetChain.at(-1) ?? ''),
+    guard: CentralLanding,
   },
   {
     id: 'R22',
@@ -234,7 +245,8 @@ export const RULES: readonly Rule[] = [
     articleId: 'KB-021',
     articleLastUpdated: '2026-10-05',
     all: [/Column '[^']+' not found in any table/],
-    guard: (t) => t.targetChain.includes('Update ODS table'),
+    guard: (t) =>
+      t.targetChain.some((step) => step === 'Update ODS table' || step === 'Apply changes to ODS'),
     categoryAreas: ['Source system'],
   },
   {
