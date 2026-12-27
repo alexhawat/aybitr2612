@@ -44,7 +44,11 @@ ifneq (,$(RESOLVE_ARG))
 $(RESOLVE_ARG): ; @:
 endif
 endif
-FILE ?= $(if $(filter-out paste,$(RESOLVE_ARG)),$(RESOLVE_ARG),out/tickets.json)
+# Only FILE=... typed on the make command line counts. A FILE variable that happens
+# to be exported in the shell must not replace the path given after the target.
+ifneq (command line,$(origin FILE))
+FILE := $(if $(filter-out paste,$(RESOLVE_ARG)),$(RESOLVE_ARG),out/tickets.json)
+endif
 
 # The bundled KB keeps article lookup local. Tier 3 still uses the model API.
 resolve: check-resolve ## Resolve a file: make resolve tickets.json. Or one pasted ticket: make resolve paste.
