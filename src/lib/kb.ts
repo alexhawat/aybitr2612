@@ -17,26 +17,34 @@ export interface LoadKbOptions {
   offline: boolean;
 }
 
+type Attempt = { articles: Article[] | undefined } | 'retry';
+
+/** One request. A transient failure asks for a retry; anything else is final. */
+async function fetchOnce(url: string): Promise<Attempt> {
+  let body: string;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) {
+      await response.body?.cancel();
+      const transient = [408, 429].includes(response.status) || response.status >= 500;
+      return transient ? 'retry' : { articles: undefined };
+    }
+    body = await response.text();
+  } catch {
+    return 'retry';
+  }
+  try {
+    return { articles: ArticlesSchema.safeParse(JSON.parse(body)).data };
+  } catch {
+    return { articles: undefined };
+  }
+}
+
 async function fetchArticles(url: string): Promise<Article[] | undefined> {
   for (const wait of [0, 1000, 2000]) {
     if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-    let body: string;
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      if (!response.ok) {
-        await response.body?.cancel();
-        if ([408, 429].includes(response.status) || response.status >= 500) continue;
-        return;
-      }
-      body = await response.text();
-    } catch {
-      continue;
-    }
-    try {
-      return ArticlesSchema.safeParse(JSON.parse(body)).data;
-    } catch {
-      return;
-    }
+    const attempt = await fetchOnce(url);
+    if (attempt !== 'retry') return attempt.articles;
   }
 }
 

@@ -183,16 +183,22 @@ export function makeMatcherRequestSchema(articleIds: readonly string[]) {
 
 export function makeMatcherOutputSchema(articleIds: readonly string[]) {
   const request = makeMatcherRequestSchema(articleIds);
-  return request.extend({
-    confidence: z.number().min(0).max(1),
-    candidates: z.array(CandidateSchema.extend({
-      articleId: request.shape.candidates.element.shape.articleId,
-    })).max(3),
-    summary: nonblank,
-  }).refine((o) => o.answer === NO_ARTICLE || o.candidates[0]?.articleId === o.answer, {
-    message: 'When the answer is an article it must be the first candidate',
-    path: ['candidates'],
-  });
+  return request
+    .extend({
+      confidence: z.number().min(0).max(1),
+      candidates: z
+        .array(
+          CandidateSchema.extend({
+            articleId: request.shape.candidates.element.shape.articleId,
+          }),
+        )
+        .max(3),
+      summary: nonblank,
+    })
+    .refine((o) => o.answer === NO_ARTICLE || o.candidates[0]?.articleId === o.answer, {
+      message: 'When the answer is an article it must be the first candidate',
+      path: ['candidates'],
+    });
 }
 
 export const JudgeRequestSchema = z.strictObject({ explains: z.boolean(), reason: z.string() });
@@ -317,7 +323,9 @@ export const TicketResultSchema = z.discriminatedUnion('status', [
     decidedBy: DeciderSchema,
     action: z.string(),
     /** The closest article and why it was rejected, when there is one. */
-    nearest: z.object({ articleId: z.string(), articleTitle: z.string(), rejectedBecause: z.string() }).optional(),
+    nearest: z
+      .object({ articleId: z.string(), articleTitle: z.string(), rejectedBecause: z.string() })
+      .optional(),
   }),
   z.object({
     ...resultBase,

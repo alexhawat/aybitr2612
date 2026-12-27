@@ -36,7 +36,13 @@ const parsedTicket = {
   targetChain: ['Raw Vault Load Frequent', 'create_table'],
   innermostError: 'FUNCTION ERROR: Input text cannot be formatted to date',
   rawText: 'Ticket INC-1\n...',
-  flags: { emptyError: false, wrapperOnly: false, truncated: false, hasDescription: false, defaultCategory: true },
+  flags: {
+    emptyError: false,
+    wrapperOnly: false,
+    truncated: false,
+    hasDescription: false,
+    defaultCategory: true,
+  },
 };
 
 const matched = {
@@ -50,7 +56,9 @@ const matched = {
   ruleId: 'R09',
   evidence: 'cannot be formatted to date',
   flags,
-  trail: { rules: { kind: 'decided', articleId: 'KB-011', ruleId: 'R09', evidence: 'cannot be formatted to date' } },
+  trail: {
+    rules: { kind: 'decided', articleId: 'KB-011', ruleId: 'R09', evidence: 'cannot be formatted to date' },
+  },
 };
 
 describe('repository data', () => {
@@ -144,7 +152,9 @@ describe('RuleOutcome', () => {
   });
 
   it('rejects a decision without an article', () => {
-    expect(RuleOutcomeSchema.safeParse({ kind: 'decided', ruleId: 'R01', evidence: 'x' }).success).toBe(false);
+    expect(RuleOutcomeSchema.safeParse({ kind: 'decided', ruleId: 'R01', evidence: 'x' }).success).toBe(
+      false,
+    );
   });
 
   it('rejects a hint outcome with no hints', () => {
@@ -166,27 +176,46 @@ describe('ClassifierOutcome', () => {
 
   it('rejects a chat-only provider even with a high score', () => {
     const outcome = {
-      kind: 'decided', articleId: 'KB-001', top: [{ articleId: 'KB-001', probability: 1 }],
-      provider: 'anthropic', modelId: 'claude-haiku-5-5',
+      kind: 'decided',
+      articleId: 'KB-001',
+      top: [{ articleId: 'KB-001', probability: 1 }],
+      provider: 'anthropic',
+      modelId: 'claude-haiku-5-5',
     };
     expect(ClassifierOutcomeSchema.safeParse(outcome).success).toBe(false);
   });
 
   it('rejects more than three top options', () => {
     const option = { articleId: 'KB-001', probability: 0.2 };
-    const outcome = { kind: 'decided', articleId: 'KB-001', top: [option, option, option, option], provider: 'openai', modelId: 'm' };
+    const outcome = {
+      kind: 'decided',
+      articleId: 'KB-001',
+      top: [option, option, option, option],
+      provider: 'openai',
+      modelId: 'm',
+    };
     expect(ClassifierOutcomeSchema.safeParse(outcome).success).toBe(false);
   });
 
   it('rejects a probability above 1', () => {
-    const outcome = { kind: 'decided', articleId: 'KB-001', top: [{ articleId: 'KB-001', probability: 1.2 }], provider: 'openai', modelId: 'm' };
+    const outcome = {
+      kind: 'decided',
+      articleId: 'KB-001',
+      top: [{ articleId: 'KB-001', probability: 1.2 }],
+      provider: 'openai',
+      modelId: 'm',
+    };
     expect(ClassifierOutcomeSchema.safeParse(outcome).success).toBe(false);
   });
 });
 
 describe('MatcherOutput', () => {
   const schema = makeMatcherOutputSchema(['KB-005', 'KB-006']);
-  const candidate = (articleId: string) => ({ articleId, evidence: 'Violation of PRIMARY KEY constraint', reasoning: 'Sink-side duplicate.' });
+  const candidate = (articleId: string) => ({
+    articleId,
+    evidence: 'Violation of PRIMARY KEY constraint',
+    reasoning: 'Sink-side duplicate.',
+  });
   const base = { confidence: 0.86, summary: 'Duplicate business key in staging.' };
 
   it('accepts an article answer that is the first candidate', () => {
@@ -200,17 +229,25 @@ describe('MatcherOutput', () => {
   });
 
   it('accepts "none" with candidates, and with no candidates', () => {
-    expect(schema.safeParse({ ...base, answer: 'none', candidates: [candidate('KB-005')] }).success).toBe(true);
+    expect(schema.safeParse({ ...base, answer: 'none', candidates: [candidate('KB-005')] }).success).toBe(
+      true,
+    );
     expect(schema.safeParse({ ...base, answer: 'none', candidates: [] }).success).toBe(true);
   });
 
   it('rejects an article that is not in the fetched set', () => {
-    expect(schema.safeParse({ ...base, answer: 'KB-999', candidates: [candidate('KB-999')] }).success).toBe(false);
-    expect(schema.safeParse({ ...base, answer: 'none', candidates: [candidate('KB-999')] }).success).toBe(false);
+    expect(schema.safeParse({ ...base, answer: 'KB-999', candidates: [candidate('KB-999')] }).success).toBe(
+      false,
+    );
+    expect(schema.safeParse({ ...base, answer: 'none', candidates: [candidate('KB-999')] }).success).toBe(
+      false,
+    );
   });
 
   it('rejects "none" as a candidate', () => {
-    expect(schema.safeParse({ ...base, answer: 'none', candidates: [candidate('none')] }).success).toBe(false);
+    expect(schema.safeParse({ ...base, answer: 'none', candidates: [candidate('none')] }).success).toBe(
+      false,
+    );
   });
 
   it('rejects more than three candidates', () => {
@@ -225,16 +262,28 @@ describe('MatcherOutput', () => {
 
 describe('VerifyOutcome', () => {
   it('routes to render only when there are no reasons', () => {
-    expect(VerifyOutcomeSchema.safeParse({ route: 'render', reasons: [], candidates: [] }).success).toBe(true);
-    expect(VerifyOutcomeSchema.safeParse({ route: 'judge', reasons: ['none'], candidates: [] }).success).toBe(true);
-    expect(VerifyOutcomeSchema.safeParse({ route: 'render', reasons: ['low_confidence'], candidates: [] }).success).toBe(false);
-    expect(VerifyOutcomeSchema.safeParse({ route: 'judge', reasons: [], candidates: [] }).success).toBe(false);
+    expect(VerifyOutcomeSchema.safeParse({ route: 'render', reasons: [], candidates: [] }).success).toBe(
+      true,
+    );
+    expect(VerifyOutcomeSchema.safeParse({ route: 'judge', reasons: ['none'], candidates: [] }).success).toBe(
+      true,
+    );
+    expect(
+      VerifyOutcomeSchema.safeParse({ route: 'render', reasons: ['low_confidence'], candidates: [] }).success,
+    ).toBe(false);
+    expect(VerifyOutcomeSchema.safeParse({ route: 'judge', reasons: [], candidates: [] }).success).toBe(
+      false,
+    );
   });
 });
 
 describe('JudgeOutcome', () => {
   it('accepts verdicts with an accepted article', () => {
-    const outcome = { verdicts: [{ articleId: 'KB-015', explains: false, reason: 'Runtime is down, not the network.' }], accepted: null, unavailable: false };
+    const outcome = {
+      verdicts: [{ articleId: 'KB-015', explains: false, reason: 'Runtime is down, not the network.' }],
+      accepted: null,
+      unavailable: false,
+    };
     expect(JudgeOutcomeSchema.safeParse(outcome).success).toBe(true);
   });
 });
@@ -258,19 +307,44 @@ describe('TicketResult', () => {
 
   it('accepts a no_match result with the nearest rejected article', () => {
     const result = {
-      ticketId: 'INC-84115', status: 'no_match', summary: 'The self-hosted integration runtime is offline.', decidedBy: 'matcher+judge', action: 'Escalate to an engineer.', flags, trail: {},
-      nearest: { articleId: 'KB-015', articleTitle: 'Cannot reach the on-premises source database', rejectedBecause: 'The runtime itself is down, not the network path to the source.' },
+      ticketId: 'INC-84115',
+      status: 'no_match',
+      summary: 'The self-hosted integration runtime is offline.',
+      decidedBy: 'matcher+judge',
+      action: 'Escalate to an engineer.',
+      flags,
+      trail: {},
+      nearest: {
+        articleId: 'KB-015',
+        articleTitle: 'Cannot reach the on-premises source database',
+        rejectedBecause: 'The runtime itself is down, not the network path to the source.',
+      },
     };
     expect(TicketResultSchema.safeParse(result).success).toBe(true);
   });
 
   it('accepts a no_match result', () => {
-    const result = { ticketId: 'INC-2', status: 'no_match', summary: 'Key vault secret expired.', decidedBy: 'matcher+judge', action: 'Escalate to an engineer.', flags, trail: {} };
+    const result = {
+      ticketId: 'INC-2',
+      status: 'no_match',
+      summary: 'Key vault secret expired.',
+      decidedBy: 'matcher+judge',
+      action: 'Escalate to an engineer.',
+      flags,
+      trail: {},
+    };
     expect(TicketResultSchema.safeParse(result).success).toBe(true);
   });
 
   it('requires an error for a failed result', () => {
-    const result = { ticketId: 'INC-3', status: 'failed', summary: '', action: 'Fix the input.', flags, trail: {} };
+    const result = {
+      ticketId: 'INC-3',
+      status: 'failed',
+      summary: '',
+      action: 'Fix the input.',
+      flags,
+      trail: {},
+    };
     expect(TicketResultSchema.safeParse(result).success).toBe(false);
     expect(TicketResultSchema.safeParse({ ...result, error: 'ticket_info is missing' }).success).toBe(true);
   });
