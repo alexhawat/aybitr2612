@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const modulePath = '../scripts/freeze.js';
+import { freezeData, freezeConfig, verifyFreeze } from '../scripts/freeze.js';
 const manifest = 'eval/FREEZE.json';
 const tickets = 'data/tickets-heldout.json';
 const labels = 'eval/golden-heldout.json';
@@ -55,8 +55,7 @@ describe('synthetic freeze', () => {
   });
   afterEach(async () => rm(root, { recursive: true, force: true }));
 
-  it.fails('records only counts, hashes and the selected configuration [green after W3]', async () => {
-    const { freezeData, freezeConfig, verifyFreeze } = await import(modulePath);
+  it('records only counts, hashes and the selected configuration', async () => {
     expect(await freezeData(root)).toEqual({ tickets: 1, idOverlap: 0, textOverlap: 0 });
     await verifyFreeze(root);
     const hashes = JSON.parse(await read()).hashes;
@@ -81,9 +80,17 @@ describe('synthetic freeze', () => {
     });
     await expect(verifyFreeze(root)).rejects.toThrow(/threshold/i);
   });
+  it('records only active stages and rejects inconsistent model metadata', async () => {
+    await freezeData(root);
+    await freezeConfig(root, [], { ANTHROPIC_API_KEY: 'synthetic-secret' });
+    const frozen = JSON.parse(await read());
+    expect(frozen.tiers).toEqual([1, 3]);
+    frozen.models.matcher = null;
+    await put(manifest, frozen);
+    await expect(verifyFreeze(root)).rejects.toThrow();
+  });
   for (const path of [tickets, labels, snapshot]) {
-    it.fails('detects changed bytes in ' + path + ' [green after W3]', async () => {
-      const { freezeData, freezeConfig, verifyFreeze } = await import(modulePath);
+    it('detects changed bytes in ' + path, async () => {
       await freezeData(root);
       const original = await read();
       await writeFile(join(root, path), ' ', { flag: 'a' });
@@ -92,15 +99,13 @@ describe('synthetic freeze', () => {
       expect(await read()).toBe(original);
     });
   }
-  it.fails('counts both ID and near-text overlap and refuses to publish [green after W3]', async () => {
-    const { freezeData } = await import(modulePath);
+  it('counts both ID and near-text overlap and refuses to publish', async () => {
     await put('data/tickets.json', [row('fresh', 'unrelated')]);
     await put('data/tickets-set2.json', [row('another', fresh.toUpperCase() + ' today!')]);
     expect(await freezeData(root)).toEqual({ tickets: 1, idOverlap: 1, textOverlap: 1 });
     expect(existsSync(join(root, manifest))).toBe(false);
   });
-  it.fails('rejects unmatched and unreviewed labels [green after W3]', async () => {
-    const { freezeData } = await import(modulePath);
+  it('rejects unmatched and unreviewed labels', async () => {
     for (const bad of [
       { ...label, reviewed_by: '' },
       { ...label, ticket_id: 'other' },
@@ -113,8 +118,7 @@ describe('synthetic freeze', () => {
 });
 
 if (existsSync(manifest)) {
-  it.fails('checks published data hashes without parsing the protected rows [green after W3]', async () => {
-    const { verifyFreeze } = await import(modulePath);
+  it('checks published data hashes without parsing the protected rows', async () => {
     await verifyFreeze('.');
   });
 }
