@@ -8,10 +8,10 @@ parallel_with: []
 
 # Submission: design document, README, repository hygiene — wave plan
 
-**Status:** Draft. Awaiting 0080 on `test`.
+**Status:** In progress · [PR #43](https://github.com/alexhawat/aybitr2612/pull/43) into `test`. Design and offline instructions ready. Frozen results and operator verification pending.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0090-submission` · one worktree, one PR into `test`
+**Base:** `test` @ `7d3b4abf6c00b20419e487f90ba2bf962ed9516a` · **Branch:** `wave/0090-submission` · one worktree, one PR into `test`
 **Source:** the brief (`assignment/senior-ai-engineer-assignment.md`) §Requirements, §The design document, §What to submit; BUILD_PLAN stage 11
 **Owner agents:** `wave-plan-executor` · `wave-verifier` (WV)
 **Live gates:** `fresh-clone` (owner: operator, required: run the README on a machine that has never seen the repo) · `submit` (owner: operator, required: the decision to send it)
@@ -84,7 +84,7 @@ Any change to behaviour, rules, prompts or thresholds. Anything found here that 
 | W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
 | W1 | `wave-plan-executor` | `DESIGN.md` | `DESIGN.md` | [ ] |
 | W2 | `wave-plan-executor` · operator (gate `fresh-clone`) | README and fresh-clone run | `README.md` | [ ] |
-| W3 | `wave-plan-executor` | Repository hygiene | — | [ ] |
+| W3 | `wave-plan-executor` | Repository hygiene | — | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
 | Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
 
@@ -104,13 +104,15 @@ Serial.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
+Baseline CI passed. [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) delivered the independent tooling and development appendix. The operator requested continued progress during the review window. W0.3 and the final design headline remain pending. A local requirements table maps Mastra to the registered workflows, runnable examples to the README, alternate tickets to the CLI and technical decisions to DESIGN.md.
+
 ## Wave W1 — Design document
 
 **Owner:** `wave-plan-executor` · **Docs:** `DESIGN.md`
 
-- [ ] **W1.1** Draft `DESIGN.md` to the structure in D2, within the length in D1.
+- [x] **W1.1** Draft `DESIGN.md` to the structure in D2, within the length in D1.
 - [ ] **W1.2** Check every number against `docs/EVALUATION.md` and every claim against the code at this SHA.
-- [ ] **W1.3** Commit `docs: design document`.
+- [x] **W1.3** Commit `docs: design document`.
 
 **Acceptance:** `DESIGN.md` exists, is at most four pages, and every number traces to a report.
 
@@ -118,7 +120,7 @@ Serial.
 
 **Owner:** `wave-plan-executor` · operator (gate `fresh-clone`) · **Docs:** `README.md`
 
-- [ ] **W2.1** Rewrite the quick start (D4) and the "your own tickets" section.
+- [x] **W2.1** Rewrite the quick start (D4) and the "your own tickets" section.
 - [ ] **W2.2** Operator runs the four steps on a clean machine with one key and reports the output.
 - [ ] **W2.3** Fix anything the fresh run exposed. Commit `docs: final README`.
 
@@ -128,9 +130,9 @@ Serial.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W3.1** Apply D5 and D6.
-- [ ] **W3.2** Search the tree for keys, tokens, personal names and local paths. Confirm `out/`, `.env` and local stores are ignored.
-- [ ] **W3.3** List stale branches for the operator (D7). Commit `chore: repository hygiene for submission`.
+- [x] **W3.1** Apply D5 and D6.
+- [x] **W3.2** Search the tree for keys, tokens, personal names and local paths. Confirm `out/`, `.env` and local stores are ignored.
+- [x] **W3.3** List stale branches for the operator (D7). Commit `chore: repository hygiene for submission`.
 
 **Wave acceptance:** nothing personal or secret is in the tree; the subscription path is marked or removed.
 
@@ -151,7 +153,9 @@ Serial.
 - [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
 - [ ] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Partial verification at `63df571`. The two-page plain-text print check, requirements table, branch inventory and offline logs are under `out/evidence/0090-submission/`. A clean local clone installed with Node 22.24.0 and ran the sample with 29 selections and five deferrals. The custom input matched KB-025. The documented model path still needs an independent one-key run.
+
+Kept the optional transport isolated for development and removed subscription examples from the README. Removed the extraction header from the brief. The tracked-file scan for common credential patterns, personal email addresses and local paths returned no matches after cleanup. Git ignores the environment file, results, databases and local stores. No branch was deleted. Independent results, release and operator submission remain pending.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
@@ -169,7 +173,7 @@ Serial.
 
 ## Success criteria
 
-- [ ] `DESIGN.md` covers the solution and the trade-offs in a few pages
+- [x] `DESIGN.md` covers the solution and the trade-offs in a few pages
 - [ ] A fresh clone runs with one key in four steps
 - [ ] The repository is clean to send
 - [ ] WV `pass`; PR open
@@ -183,3 +187,9 @@ Serial.
 | Brief §We may test with our own data | W2 |
 | Brief §Built with Mastra | W3 |
 | BUILD_PLAN stage 11 | W1 to W3 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+Under [wave 0080 D8](0080-data-and-freeze-wave-plan.md#decisions), labelled Claude Code subscription results qualify for development comparisons only. Identify the transport with each result. Keep the reviewer walkthrough on the default API path. Independent results still require human review and a frozen API run.
+
+The design records the experimental Haiku matcher and the [evaluation appendix](../docs/EVALUATION.md#subscription-reruns) distinguishes unconfirmed ChatGPT diagnostics from qualified model results. The [six mixed subscription runs](../docs/EVALUATION.md#cross-provider-subscription-results) are development checks only. The perfect ChatGPT and Opus run matched its judge-off replay.

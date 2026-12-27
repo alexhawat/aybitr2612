@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { RunConfig } from '../lib/config.js';
+import { diagnosticInterval, pacedResponse } from './diagnostics.js';
 import { z } from 'zod';
 import {
   CHAT_EFFORT,
@@ -20,29 +22,47 @@ import {
  * installLocalSubscription() first. Deleting src/local/ leaves the resolver
  * working unchanged.
  */
-export function installLocalSubscription(): void {
-  setLocalTransport({ respond: localResponse });
+export function installLocalSubscription(config?: RunConfig) {
+  const interval = config ? diagnosticInterval(config) : 0;
+  setLocalTransport({ respond: pacedResponse(localResponse, interval) });
+  return interval;
 }
 
 export function uninstallLocalSubscription(): void {
   setLocalTransport(undefined);
 }
 
-// Only the official CLI accesses the user's login. Never pass API credentials to it.
-function run(provider: Provider, args: string[], cwd: string, input = ''): Promise<string> {
+function claudeToken() {
+  return process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim() || undefined;
+}
+
+// Only the official Claude CLI receives its subscription token. Never pass API keys.
+function run(
+  provider: Provider,
+  args: string[],
+  cwd: string,
+  { input = '', signal }: { input?: string; signal?: AbortSignal } = {},
+): Promise<string> {
+  signal?.throwIfAborted();
   const env = Object.fromEntries(
     ['PATH', 'HOME', 'USER', 'TMPDIR', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'].map((key) => [
       key,
       process.env[key],
     ]),
   );
+  const token = provider === 'anthropic' ? claudeToken() : undefined;
+  if (token) env.CLAUDE_CODE_OAUTH_TOKEN = token;
   const command = provider === 'openai' ? 'codex' : 'claude';
   return new Promise((resolve, reject) => {
     const child = execFile(
       command,
       args,
-      { cwd, env, timeout: 30_000, maxBuffer: 2 ** 20 },
+      { cwd, env, signal, timeout: 30_000, maxBuffer: 2 ** 20 },
       (err, stdout, stderr) => {
+        if (err && command === 'codex' && /429 Too Many Requests/i.test(stdout + stderr)) {
+          console.error('Codex subscription rate limited (429). Pause before another batch.');
+          return reject(new Error('Codex rate limited'));
+        }
         if (err) return reject(new Error(`${command} failed. Check installation, login and model access.`));
         resolve(args[0] === 'login' ? stdout + stderr : stdout);
       },
@@ -52,26 +72,36 @@ function run(provider: Provider, args: string[], cwd: string, input = ''): Promi
   });
 }
 
-export async function checkLogin(provider: Provider) {
+function verifyClaudeLogin(raw: string) {
+  let status;
+  try {
+    status = JSON.parse(raw);
+  } catch {
+    throw new Error('Unable to verify Claude Code login');
+  }
+  const expected = claudeToken() ? 'oauth_token' : 'claude.ai';
+  if (
+    status?.loggedIn !== true ||
+    status.authMethod !== expected ||
+    (status.apiProvider !== undefined && status.apiProvider !== 'firstParty')
+  )
+    throw new Error('Check Claude Code subscription login or setup token');
+}
+
+export async function checkLogin(provider: Provider, signal?: AbortSignal) {
   if (provider === 'openai') {
-    const status = await run(provider, ['login', 'status'], tmpdir());
+    const status = await run(provider, ['login', 'status'], tmpdir(), { signal });
     if (!/logged in using chatgpt/i.test(status)) throw new Error('Run codex login with ChatGPT');
   } else {
-    const raw = await run(provider, ['auth', 'status'], tmpdir());
-    let status;
-    try {
-      status = JSON.parse(raw);
-    } catch {
-      throw new Error('Unable to verify Claude Code login');
-    }
-    if (!status.loggedIn || status.authMethod !== 'claude.ai')
-      throw new Error('Run claude auth login with Claude.ai');
+    verifyClaudeLogin(await run(provider, ['auth', 'status', '--json'], tmpdir(), { signal }));
   }
 }
 
 type LocalResult = { object: unknown; modelId?: string; usage?: unknown };
 
-async function askClaude(id: string, json: string, cwd: string, prompt: string): Promise<LocalResult> {
+type Request = { id: string; json: string; cwd: string; prompt: string; signal?: AbortSignal };
+
+async function askClaude({ id, json, cwd, prompt, signal }: Request): Promise<LocalResult> {
   const result = JSON.parse(
     await run(
       'anthropic',
@@ -92,7 +122,7 @@ async function askClaude(id: string, json: string, cwd: string, prompt: string):
         json,
       ],
       cwd,
-      prompt,
+      { input: prompt, signal },
     ),
   );
   if (result.is_error || result.subtype !== 'success') throw new Error('Claude Code failed');
@@ -102,7 +132,7 @@ async function askClaude(id: string, json: string, cwd: string, prompt: string):
   return { object: result.structured_output, modelId: id, usage: result.usage };
 }
 
-async function askCodex(id: string, json: string, cwd: string, prompt: string): Promise<LocalResult> {
+async function askCodex({ id, json, cwd, prompt, signal }: Request): Promise<LocalResult> {
   await writeFile(join(cwd, 'schema.json'), json, { mode: 0o600 });
   const output = await run(
     'openai',
@@ -136,7 +166,7 @@ async function askCodex(id: string, json: string, cwd: string, prompt: string): 
       '-',
     ],
     cwd,
-    prompt,
+    { input: prompt, signal },
   );
   const events = output
     .trim()
@@ -154,14 +184,15 @@ export async function localResponse(
   agent: LocalAgent,
   input: unknown,
   schema: z.ZodObject,
+  signal?: AbortSignal,
 ): Promise<LocalResult> {
   const { provider, id, instructions } = agent;
-  await checkLogin(provider);
+  await checkLogin(provider, signal);
   const cwd = await mkdtemp(join(tmpdir(), 'aybi-'));
   try {
     const json = JSON.stringify(z.toJSONSchema(schema, { target: 'draft-7' }));
     const prompt = instructions + '\nInput data:\n' + JSON.stringify(input);
-    return await (provider === 'anthropic' ? askClaude : askCodex)(id, json, cwd, prompt);
+    return await (provider === 'anthropic' ? askClaude : askCodex)({ id, json, cwd, prompt, signal });
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

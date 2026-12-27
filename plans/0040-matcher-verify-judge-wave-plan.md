@@ -8,13 +8,22 @@ parallel_with: [0020, 0030, 0050]
 
 # Tier 3: matcher, verification and judge — wave plan
 
-**Status:** Draft. Awaiting 0010 on `test`.
+**Status:** DONE · [PR #38](https://github.com/alexhawat/aybitr2612/pull/38) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0040-matcher-verify-judge` · one worktree, one PR into `test`
+**Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0040-matcher-verify-judge` · one worktree, one PR into `test`
 **Source:** spec 05 (all), spec 01 §MatcherOutput, §VerifyOutcome, §JudgeOutcome, spec 07 §Judge selection, §Request limits
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W4.R`) · `wave-verifier` (WV)
 **Live gates:** `chat-key` (owner: operator, optional: one Anthropic or OpenAI key for a live smoke in WV)
+
+## Execution record
+
+- W0 started on the green parser revision. The shared transport already requests native strict schemas, low effort on both API providers, one step, zero SDK retries, a 30-second timeout and local validation after normal completion. Existing tests inspect both roles for all five model IDs. The judge request already selects only the ticket, symptoms and root cause.
+- W1 reproduced 19 failures without wrappers before implementing the missing functions (`3f55f30`). Intermediate CI runs ended at the marker guard with 19, 16 and 10 markers respectively. All markers are removed at W4.R.
+- W2 restored the first exact raw span through normalization and offset tracking in `b5e335f`. Tests in `0935b58` cover quote conversion, whitespace, case and character counts.
+- W3 implemented votes, evidence filtering and policy routing in `61ce8a6` with the policy matrix activated in `4d303ac`.
+- W4 implemented judge ordering, failure handling and the shared repair budget in `535f559`. Tests in `223aa1e` verify withheld data, matcher-only audit, malformed replies, refusals, timeouts, final credit and confidence. The single-line parameter exemption preserves D8's five-argument public interface. The workflow supplies callers bound to the shared structured transport in 0060.
+- WV produced `routes.md` and `judges.md` in the ignored `out/evidence/0040-matcher-verify-judge/` directory. Nine routing cases and seven ordered judge scenarios passed. After offline verification, the live smoke used Anthropic `claude-sonnet-5-6` for both roles with judging always enabled. INC-84115 had two explicit rejections and INC-85642 had three. Both ended in no match. Sanitized outputs are in the same local directory in `live.json`. This smoke does not replace plan 0080 qualification.
 
 ## Docs touched
 
@@ -91,13 +100,13 @@ Rendering the result (0050). Tier routing and deferral (0060). Model comparison 
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Normalisation and span recovery | spec 05 §Verification | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | Reasons and routes | spec 05 §Verification | [ ] |
-| W4 | `wave-plan-executor` · `test-creator` (W4.R) | The judge procedure and `runTier3` | spec 05 §Judge | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Normalisation and span recovery | spec 05 §Verification | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | Reasons and routes | spec 05 §Verification | [x] |
+| W4 | `wave-plan-executor` · `test-creator` (W4.R) | The judge procedure and `runTier3` | spec 05 §Judge | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -112,7 +121,7 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm `src/mastra/agents/structured.ts` against spec 05 §Structured responses. **W0.3** Read spec 05 §Judge and §Required tests in full and list every table row as a test name.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm `src/mastra/agents/structured.ts` against spec 05 §Structured responses. **W0.3** Read spec 05 §Judge and §Required tests in full and list every table row as a test name.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -120,22 +129,22 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/normalize.test.ts` (`green after W2`):
+- [x] **W1.1** `tests/normalize.test.ts` (`green after W2`):
   - absent text; case differences; 11 against 12 characters
   - curly quotes, CRLF, repeated whitespace, repeated matches
   - exact original span recovery in each case
-- [ ] **W1.2** `tests/verify.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/verify.test.ts` (`green after W3`):
   - every route and reason from stubbed matcher outputs, including exact threshold equality
   - `none` with and without alternatives; a differing runner-up only; contradictory votes; a `none` vote against an article
   - an invalid answer quote with a valid alternative; an invalid alternative alone; all quotes rejected; duplicate IDs
   - identical matcher outputs replayed under `off`, `auto` and `always`; with `off` no verdicts, promotions or nearest
-- [ ] **W1.3** `tests/judge-policy.test.ts` and `tests/tier3.test.ts` (`green after W4`):
+- [x] **W1.3** `tests/judge-policy.test.ts` and `tests/tier3.test.ts` (`green after W4`):
   - every judge row: immediate acceptance with no extra calls; rejection then acceptance; rejection, timeout, acceptance; timeout with no acceptance
   - credit, confidence, final evidence, nearest eligibility and the retry action
   - a successful repair; a schema failure followed by invalid evidence; the single shared repair budget
   - withheld information never appears in the judge request
   - a ticket or KB field asking the agent to ignore the task stays in data
-- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for tier 3`.
+- [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for tier 3`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -143,9 +152,9 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 05 §Verification
 
-- [ ] **W2.1** `normalizeText`, `findEvidenceSpan` and `evidenceIsInTicket` (D1, D2).
+- [x] **W2.1** `normalizeText`, `findEvidenceSpan` and `evidenceIsInTicket` (D1, D2).
 - **Implementation acceptance:** W1.1 passes. Commit `feat: evidence normalisation with original span recovery`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -153,9 +162,9 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 05 §Verification
 
-- [ ] **W3.1** `verifyMatcherOutput` (D3, D4).
+- [x] **W3.1** `verifyMatcherOutput` (D3, D4).
 - **Implementation acceptance:** W1.2 passes. Commit `feat: matcher verification and routing`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -163,10 +172,10 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W4.R) · **Docs:** spec 05 §Judge
 
-- [ ] **W4.1** `resolveWithJudge` in `src/lib/policy/judge.ts` (D6, D7).
-- [ ] **W4.2** `runTier3` with the repair budget (D5, D8) and typed advice (D9).
+- [x] **W4.1** `resolveWithJudge` in `src/lib/policy/judge.ts` (D6, D7).
+- [x] **W4.2** `runTier3` with the repair budget (D5, D8) and typed advice (D9).
 - **Implementation acceptance:** W1.3 passes. Commit `feat: judge procedure, repair and tier 3 orchestration`.
-- [ ] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
+- [x] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W4.R done.
 
@@ -174,20 +183,20 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0040-matcher-verify-judge/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0040-matcher-verify-judge/`, not committed):
   - a route table: for each row of the spec verification table, the stubbed input and the observed route
   - a judge table: for each row of the spec judge table, the calls made and the outcome
   - if the `chat-key` gate is open: `runTier3` on INC-84115 and INC-85642 with the live matcher and judge, with the outputs recorded; otherwise recorded as not run
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - a refusal, truncation or validation failure is never counted as a rejection
   - no code path promotes an article without a verdict when the judge is off
   - `src/lib/tier3.ts` imports no Mastra module
   - the judge request never contains the matcher reasoning
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** PASS at `223aa1ee5abc6c535f0a5e5e32294a664e52b10e`. All 247 offline tests passed in `npm run ci` with 97.75% line and 97.98% branch coverage. No red markers, Mastra imports in the orchestrator or unresolved offline findings. Refusals, truncation and validation failures produce unavailable verdicts. The disabled judge never promotes an alternative.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
@@ -198,18 +207,18 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 3: verification, judge procedure and repair` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 3: verification, judge procedure and repair` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] Evidence is checked against the ticket and restored to the original span
-- [ ] Every route in the verification table is implemented
-- [ ] The judge distinguishes accepted, rejected and unavailable
-- [ ] One shared repair call is enforced
-- [ ] WV `pass`; PR open
+- [x] Evidence is checked against the ticket and restored to the original span
+- [x] Every route in the verification table is implemented
+- [x] The judge distinguishes accepted, rejected and unavailable
+- [x] One shared repair call is enforced
+- [x] WV `pass`; PR open
 
 ## Traceability
 
@@ -221,3 +230,7 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 | 05 §Judge | W4 |
 | 01 §VerifyOutcome, §JudgeOutcome | W3, W4 |
 | 07 §Judge selection | W3 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+All matchers import [matcher.json](../src/prompts/matcher.json) and all judges import [judge.json](../src/prompts/judge.json). The [Haiku experiment](../docs/EVALUATION.md#haiku-evidence-experiments) remains outside runtime selection.

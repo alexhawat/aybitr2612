@@ -32,21 +32,23 @@ It runs, in order: `lint`, `format:check`, `typecheck`, `coverage` (which runs t
 The required checks are enforced by the rulesets in `.github/rulesets/`, which an administrator applies through the GitHub API.
 
 ```bash
-gh api -X POST repos/alexhawat/aybi-ticket-resolver/rulesets --input .github/rulesets/protect-main.json
+gh api -X POST repos/alexhawat/aybitr2612/rulesets --input .github/rulesets/protect-main.json
 ```
 
 ```bash
-gh api -X POST repos/alexhawat/aybi-ticket-resolver/rulesets --input .github/rulesets/protect-test.json
+gh api -X POST repos/alexhawat/aybitr2612/rulesets --input .github/rulesets/protect-test.json
 ```
 
 Apply `protect-test` only once `mergeCraft review` has passed on a pull request, because it makes that check required.
 
 ## Review
 
-mergeCraft reviews every pull request into `test` (`.github/workflows/mergecraft.yml`). It waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
+Pull requests into `test` require a mergeCraft review. The repository's **Owner-only mergeCraft reviews** Actions policy permits only `alexhawat` to trigger `.github/workflows/mergecraft.yml` through `pull_request_target` or `workflow_dispatch`. The policy leaves other workflows unchanged.
+
+On a pull request, mergeCraft waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
 
 - It needs the `ANTHROPIC_API_KEY` repository secret for Claude, the first reviewer.
-- `OPENCODE_GO_API_KEY` is an optional backup: DeepSeek flash through OpenCode Go, used only when Claude has no key or fails in a retryable way. `OPENAI_API_KEY` is a further optional fallback.
+- `OPENCODE_GO_API_KEY` is an optional backup: DeepSeek flash through OpenCode Go, used only when Claude has no key or fails in a retryable way. The `opencode-go` provider uses the `opencode` harness at `envIndex: 9` in `.mergecraft/config.yaml`. The workflow maps the same secret to `LLM_PROVIDER_9_API_KEY`. Keep the registry and workflow slot in sync. `OPENAI_API_KEY` is a further optional fallback.
 - Without a credential it fails on purpose, so a required check can never pass on a pull request nobody reviewed.
 - It runs under `pull_request_target`, so GitHub takes the workflow from `main`. A change to the workflow takes effect after it reaches `main`.
 - It does not run again on `test` into `main`: everything there has already been reviewed.

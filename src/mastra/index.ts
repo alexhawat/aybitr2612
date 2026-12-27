@@ -1,7 +1,3 @@
-/**
- * The Mastra instance. Workflows, agents, storage and tracing are registered
- * here as their build stages land.
- */
-import { Mastra } from '@mastra/core';
+import { createResolver } from './workflows/resolve-tickets.js';
 
-export const mastra = new Mastra({});
+export const mastra = createResolver();

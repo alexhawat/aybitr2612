@@ -4,7 +4,7 @@ coverage/
 .mastra/
 package-lock.json
 data/
-eval/
+/eval/
 hitl/
 assignment/
 examples/

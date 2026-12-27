@@ -8,7 +8,7 @@ parallel_with: []
 
 # Foundation: contracts, configuration, shared utilities — wave plan
 
-**Status:** DONE · [PR #32](https://github.com/alexhawat/aybi-ticket-resolver/pull/32) into `test`.
+**Status:** DONE · [PR #32](https://github.com/alexhawat/aybitr2612/pull/32) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `9fda13a4e80e1e12fcf6a6860d0679b154317c71` · **Branch:** `wave/0001-foundation` · one worktree, one PR into `test`

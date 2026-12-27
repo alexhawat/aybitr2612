@@ -14,6 +14,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "kb:serve": "tsx src/cli/kb-server.ts",
+    "smoke:chatgpt": "tsx scripts/chatgpt.ts smoke",
+    "batch:chatgpt": "tsx scripts/chatgpt.ts batch",
+    "eval:chatgpt": "tsx scripts/chatgpt.ts judge",
     "smoke:claude": "tsx scripts/smoke-models.ts anthropic",
     "smoke:openai": "tsx scripts/smoke-models.ts openai",
     "smoke:models": "tsx scripts/smoke-models.ts all",
@@ -27,6 +30,8 @@
     "ci": "npm run lint && npm run format:check && npm run typecheck && npm run coverage && npm run check:markers && npm run check:coverage"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.145",
+    "@ai-sdk/typesafe-ai": "^3.0.59",
     "@mastra/core": "^1.91.0",
     "zod": "^4.6.7"
   },

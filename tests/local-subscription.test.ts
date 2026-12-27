@@ -4,12 +4,17 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cases, checkRole } from '../scripts/model-cases.js';
 import { createJudgeAgent, requestJudgment } from '../src/mastra/agents/judge.js';
-import { installLocalSubscription, uninstallLocalSubscription } from '../src/local/subscription.js';
+import {
+  checkLogin,
+  installLocalSubscription,
+  uninstallLocalSubscription,
+} from '../src/local/subscription.js';
 
 let bin: string;
 beforeEach(async () => {
   bin = await mkdtemp(join(tmpdir(), 'aybi-test-'));
   vi.stubEnv('PATH', bin);
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
   vi.stubEnv('OPENAI_AUTH', 'subscription');
   vi.stubEnv('ANTHROPIC_AUTH', 'subscription');
   vi.stubEnv('OPENAI_API_KEY', 'do-not-use');
@@ -137,3 +142,49 @@ it('accepts a dated model ID reported by Claude Code', async () => {
   );
   expect(result.output.explains).toBe(true);
 });
+
+it('passes an explicit OAuth token only to Claude login and inference via the environment', async () => {
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', '  test-oauth-secret  ');
+  vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'do-not-use');
+  await install(
+    'claude',
+    `
+    const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    if (token !== 'test-oauth-secret' || process.argv.join(' ').includes(token)) process.exit(1);
+    if (process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) process.exit(1);
+    if (process.argv[2] === 'auth') return console.log('{"loggedIn":true,"authMethod":"oauth_token","apiProvider":"firstParty"}');
+    if (require('node:fs').readFileSync(0,'utf8').includes(token)) process.exit(1);
+    console.log(JSON.stringify({ subtype:'success', structured_output: { explains:true,reason:'Disk full.' },
+      modelUsage:{'claude-sonnet-5-6':{}} }));
+  `,
+  );
+  await checkRole({ provider: 'anthropic', id: 'claude-sonnet-5-6', role: 'judge' });
+  await install(
+    'codex',
+    `
+    if (process.env.CLAUDE_CODE_OAUTH_TOKEN) process.exit(1);
+    console.error('Logged in using ChatGPT');
+  `,
+  );
+  await checkLogin('openai');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([
+  [undefined, 'oauth_token', true, 'firstParty'],
+  ['test-oauth-secret', 'claude.ai', true, 'firstParty'],
+  ['test-oauth-secret', 'oauth_token', false, 'firstParty'],
+  ['test-oauth-secret', 'oauth_token', true, 'bedrock'],
+  ['test-oauth-secret', 'api_key', true, 'firstParty'],
+] as const)(
+  'rejects mismatched Claude authentication %#',
+  async (token, authMethod, loggedIn, apiProvider) => {
+    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', token);
+    await install(
+      'claude',
+      'console.log(' + JSON.stringify(JSON.stringify({ authMethod, loggedIn, apiProvider })) + ')',
+    );
+    await expect(checkLogin('anthropic')).rejects.toThrow(/Claude/);
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);

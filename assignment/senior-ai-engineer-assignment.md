@@ -1,9 +1,5 @@
 # All Your BI - Senior AI Engineer assignment (extracted text)
 
-Source: /workspace/uploads/senior-ai-engineer-assignment.html (Gmail 1a2a877b8a807ab8, from Siemen van Tongeren, 2026-12-24 15:32 CET)
-
-
-
 AYBI · Senior AI Engineer assignment
 
   AYBI

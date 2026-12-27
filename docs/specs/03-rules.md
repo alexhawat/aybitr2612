@@ -16,40 +16,80 @@ Use the parsed ticket from [02](02-load-and-parse.md) and the validated KB for t
 
 For evidence, take the earliest match of each required expression, then return the contiguous original `rawText` span from the earliest start through the latest end. Preserve original whitespace and line endings via source offsets. For R14 quote the terminal wrapper sentence. For R16 quote the original duration line. Every decision has nonblank evidence.
 
+## What tier 1 looks at
+
+Tier 1 never reads the whole ticket as free text. It reads four things the parser ([02](02-load-and-parse.md)) has already pulled out:
+
+| Parsed field | What it is | Example |
+|---|---|---|
+| `innermostError` | The text left after the last `Operation on target … failed:` wrapper is removed. This is the real error, not the wrappers around it. | `Sql error number: 2812. Could not find stored procedure 'dm.udp_default_full_load_…_DIM_table'` |
+| `targetChain` | The step names from those wrappers, outermost first. The last entry is the step that actually failed. | `Raw Vault Full` → `create_table` |
+| `flags` | `wrapperOnly`: the ticket holds only "an inner activity failed" and no real error. `emptyError`: there is no error text at all. `defaultCategory`: the category says nothing useful. | |
+| `durationSeconds`, `categoryArea` | The run time, and the area in front of ` > ` in the category. | `604800`, `Source system` |
+
+A rule fires only when **both** of these hold:
+
+1. **Error text.** Every regular expression of the rule finds a match somewhere in `innermostError`. They are all required; there is no "any of".
+2. **Extra conditions.** The rule's conditions on steps, flags or duration all hold. Two rules (R14, R16) have no expression at all and rest on these conditions alone, because their tickets carry no usable error text.
+
+One fired rule is not yet a decision. The [evaluation steps](#evaluation) above still check that the article exists and is unchanged, that the category does not contradict it, and that no other rule fired for a different article. Any of those turns the decision into a hint for the next tier.
+
+### Example
+
+An illustrative ticket has the wrappers `Operation on target Raw Vault Full failed: Operation on target create_table failed:` followed by `Folder already exists at path: lake.staging.yard_moves`.
+
+- `innermostError` is `Folder already exists at path: lake.staging.yard_moves`.
+- `targetChain` is `Raw Vault Full`, `create_table`.
+- R05's expression `Folder already exists at path: \S*\.staging\.` matches, and its condition "a step named `create_table`" holds, so R05 fires for KB-001.
+- The same message under a step other than `create_table` does not fire R05, and goes to the next tier.
+
 ## Rule table
 
-Each code span in the expression column is one required JavaScript regular expression. An em dash means an empty array. Patterns are case-sensitive unless marked `i`. In guards, a named step is an exact entry in `targetChain`, “last” means its final entry, and step patterns search individual entries. Absent required fields fail the guard.
+How to read it:
 
-- **Full** requires a step matching `\bFull\b` (i) and no step matching `\b(?:Incremental|Delta)\b` (i).
-- **Source** and **Sink** refer to the exact strings `Failure happened on 'Source' side` and `Failure happened on 'Sink' side` in the error. **Fetch** means a step matching `fetch|Copy data to Raw layer|copy_data_to_lake` (i).
-- **Central** requires the step `Upload entity to Central`.
+- **Looks for** says in plain words what the error must contain. **Regular expressions** is the exact pattern for each of those points, in the same order. Every listed expression is required.
+- Expressions are JavaScript regular expressions, searched in `innermostError`, case-sensitive unless marked `(i)`. A `\|` is the regex "or", escaped for the table. "None" means the rule has no expression.
+- **Extra conditions** are checked on the parsed ticket, not with the expressions. A missing field fails the condition.
 
-| Rule | Article | Error expressions | Additional guard or scope |
-|---|---|---|---|
-| R01 | KB-003 | `Sql error number: 40197\b` and `Error code (1104\|8645)\b` | Only these storage and memory codes qualify. |
-| R02 | KB-007 | `Sql error number: 2812\b` and `Could not find stored procedure 'dm\.udp_default_full_load_[^'.]+_DIM_table'` | Generated mart dimension procedures only. |
-| R03 | KB-008 | `Sql error number: 229\b` and `The EXECUTE permission was denied on the object 'udp_InsertWatermark', database '[^']+', schema 'adm'` | Scope the grant to the admin watermark procedure. |
-| R04 | KB-020 | `\b(?:DB2\|IBM)\b` and `SQL1109N\|database manager failed to load (?:\S+ ){0,4}DLL` | Vendor plus driver failure. |
-| R05 | KB-001 | `Folder already exists at path: \S*\.staging\.` | Has `create_table`. |
-| R06 | KB-002 | `\[Flight SQL\]` and `Flight returned timeout error, with message: Deadline Exceeded` | Flight connector only. |
-| R07 | KB-022 | `Invoking endpoint failed with HttpStatusCode - '502 : BadGateway'` | A step matches `fetch\|reference` (i) and none matches `central\|announce\|landing\|upload` (i). |
-| R08 | KB-018 | `Query source database timeout after '7200' seconds` | Central and Full, no Sink. |
-| R09 | KB-011 | `Input text cannot be formatted to date` | Has `create_table`. |
-| R10 | KB-025 | `^InternalServerError executing request$` | Empty chain. |
-| R11 | KB-012 | `Found [1-9]\d*x NULL values in column: (?:<KEY_COLUMN(?:_\d+)?>\|<[A-Za-z0-9_]+_KEY>\|[A-Za-z0-9_]+_KEY)(?=$\|[,.\s])` | Central and last `Validation failed`. Defer unknown fields. |
-| R12 | KB-010 | `Transform job execution failed with error state: Terminated` and `Workload failed, see run output for details` | Named compute failure. |
-| R13 | KB-016 | `see the Central MW child pipeline run for details` | Last matches `^Fail - Central MW .*Load$`. |
-| R14 | KB-009 | — | `flags.wrapperOnly`, last `Switch`, and a step matches `^ForEach\b`. |
-| R15 | KB-005 | `Violation of PRIMARY KEY constraint 'PK_dm_` and `Cannot insert duplicate key in object 'dm\.[^']+[ _](?:DIM\|FACT)'` and `The duplicate key value is \((<HASH>\|[0-9A-Fa-f]{16,})\)` | One mart hash. |
-| R16 | KB-024 | — | Full, last `Copy data to Raw layer`, `flags.emptyError`, no `flags.wrapperOnly`, and `596160 ≤ durationSeconds ≤ 613440`. |
-| R17 | KB-014 | `Cannot connect to SQL Database` (i) and `is not currently available\|Server provided routing information, but timeout already expired` | No Source. Require Sink or last step matching `^(?:Truncate Staging Table\|Log Pipeline Start\|Get Watermark)$` (i). Exclude a last step matching `\bsource\b` (i) or an error explicitly naming a `Source database:` (i). |
-| R18 | KB-015 | `(?:network-related(?: or instance-specific)?\|instance-specific) error occurred` | Source or Fetch, always exclude Sink. |
-| R19 | KB-004 | `A severe error occurred on the current command` and `(?:Sql error number: \|SqlErrorNumber=)0(?!\d)` | Exclude any additional positive SQL error number or inner `Error code [1-9]\d*`. |
-| R20 | KB-006 | `Failure happened on 'Sink' side` and `(?:Sql error number: \|SqlErrorNumber=)2627(?!\d)` and `Violation of PRIMARY KEY constraint 'PK_(?:stg_\|staging_\|<SCHEMA>_<ENTITY>')` and `Cannot insert duplicate key in object '(?:(?:stg\|staging)\.[^']+\|<SCHEMA>\.<ENTITY>)'` and `The duplicate key value is \((?:<TERMINAL>\|[A-Za-z0-9_-]+), (?:<BUSINESS_KEY>\|[A-Za-z0-9_-]+)\)` | Has `Copy data from Data Lake to DWH`, no Source. Allow the anonymised object only with `PK_<SCHEMA>_<ENTITY>` and `(<TERMINAL>, <BUSINESS_KEY>)`. |
-| R21 | KB-017 | `\bactivity tim(?:ed\|es) out\b\|The service is unavailable` (i) | Central, with last step either `Send file and Announce` or `Wait for non-empty file`. A wait timeout needs the diagnostic note in [06](06-render-and-output.md). |
-| R22 | KB-019 | `System\.OutOfMemoryException` and `Oracle\.ManagedDataAccess` | Source, no Sink, Full, and a step matching `copy` (i). |
-| R23 | KB-021 | `Column '[^']+' not found in any table` | Has `Update ODS table`. |
-| R24 | KB-023 | `conflicting put-operation from commit` and `reference\s*conflict` (i) | Catalog conflict only. |
+Shorthand used in the conditions:
+
+| Word | Meaning |
+|---|---|
+| has step `X` | `targetChain` contains an entry exactly equal to `X` |
+| last step | the final entry of `targetChain` |
+| **Full** | a step matches `\bFull\b` (i) and no step matches `\b(?:Incremental\|Delta)\b` (i) |
+| **Source** / **Sink** | the error contains `Failure happened on 'Source' side` / `Failure happened on 'Sink' side` |
+| **Fetch** | a step matches `fetch\|Copy data to Raw layer\|copy_data_to_lake` (i) |
+| **Central** | has step `Upload entity to Central` |
+
+| Rule | Article | About | Looks for | Regular expressions (all required) | Extra conditions |
+|---|---|---|---|---|---|
+| R01 | KB-003 | target database resource limit | SQL error 40197 together with inner code 1104 or 8645 | `Sql error number: 40197\b`<br>`Error code (1104\|8645)\b` | None. Other inner codes do not qualify. |
+| R02 | KB-007 | default full-load procedure missing | SQL error 2812 and a missing generated mart dimension procedure | `Sql error number: 2812\b`<br>`Could not find stored procedure 'dm\.udp_default_full_load_[^'.]+_DIM_table'` | None. A custom procedure name does not match. |
+| R03 | KB-008 | EXECUTE denied on the watermark procedure | SQL error 229 and the denied object `udp_InsertWatermark` in schema `adm` | `Sql error number: 229\b`<br>`The EXECUTE permission was denied on the object 'udp_InsertWatermark', database '[^']+', schema 'adm'` | None. Another procedure does not match. |
+| R04 | KB-020 | DB2 driver fails to load | The vendor name (DB2 or IBM) and the driver failure (SQL1109N or "failed to load … DLL") | `\b(?:DB2\|IBM)\b`<br>`SQL1109N\|database manager failed to load (?:\S+ ){0,4}DLL` | Category area, if informative, is `Source system` or `Integration runtime`. |
+| R05 | KB-001 | staging folder already exists | "Folder already exists" on a staging path | `Folder already exists at path: \S*\.staging\.` | Has step `create_table`. |
+| R06 | KB-002 | source query timeout | The Flight SQL connector and its deadline message | `\[Flight SQL\]`<br>`Flight returned timeout error, with message: Deadline Exceeded` | Category area, if informative, is `Source system`. |
+| R07 | KB-022 | source API returns 502 | The 502 Bad Gateway endpoint message | `Invoking endpoint failed with HttpStatusCode - '502 : BadGateway'` | A step matches `fetch\|reference` (i) and no step matches `central\|announce\|landing\|upload` (i). Category area, if informative, is `Source system`. |
+| R08 | KB-018 | Central full upload times out | The 7200-second source query timeout | `Query source database timeout after '7200' seconds` | Central and Full, and not Sink. |
+| R09 | KB-011 | date cannot be parsed | The date formatting message | `Input text cannot be formatted to date` | Has step `create_table`. |
+| R10 | KB-025 | bare internal server error | The error is exactly this one sentence and nothing else | `^InternalServerError executing request$` | `targetChain` is empty (no wrappers at all). |
+| R11 | KB-012 | NULL values in key columns | A count of one or more NULL values in a column whose name is a key | `Found [1-9]\d*x NULL values in column: (?:<KEY_COLUMN(?:_\d+)?>\|<[A-Za-z0-9_]+_KEY>\|[A-Za-z0-9_]+_KEY)(?=$\|[,.\s])` | Central, and the last step is `Validation failed`. A zero count or a non-key column does not match. |
+| R12 | KB-010 | transform job terminated | The terminated state and the "workload failed" sentence | `Transform job execution failed with error state: Terminated`<br>`Workload failed, see run output for details` | None. |
+| R13 | KB-016 | Central MW child pipeline failed | The pointer to the Central MW child run | `see the Central MW child pipeline run for details` | The last step matches `^Fail - Central MW .*Load$`. |
+| R14 | KB-009 | generic inner activity failed | No error text: the ticket is only wrappers | None | `flags.wrapperOnly`, the last step is `Switch`, and a step matches `^ForEach\b`. |
+| R15 | KB-005 | duplicate hash key in a mart | A primary key violation on a `dm` dimension or fact table, with a single hash as the duplicate value | `Violation of PRIMARY KEY constraint 'PK_dm_`<br>`Cannot insert duplicate key in object 'dm\.[^']+[ _](?:DIM\|FACT)'`<br>`The duplicate key value is \((<HASH>\|[0-9A-Fa-f]{16,})\)` | None. |
+| R16 | KB-024 | full copy hangs for days | No error text, and a run of about seven days | None | Full, the last step is `Copy data to Raw layer`, `flags.emptyError`, not `flags.wrapperOnly`, and `596160 ≤ durationSeconds ≤ 613440` (6.9 to 7.1 days). |
+| R17 | KB-014 | cannot connect to the target database | "Cannot connect to SQL Database" with one of the two availability messages | `Cannot connect to SQL Database` (i)<br>`is not currently available\|Server provided routing information, but timeout already expired` | The failure is on the target side: not Source, the last step does not match `\bsource\b` (i), the error does not name a `Source database:` (i), and either Sink or the last step matches `^(?:Truncate Staging Table\|Log Pipeline Start\|Get Watermark)$` (i). |
+| R18 | KB-015 | cannot reach the on-premises source | The "network-related or instance-specific error occurred" sentence, in any of its three wordings | `(?:network-related(?: or instance-specific)?\|instance-specific) error occurred` | The failure is on the source side: not Sink, and Source or Fetch. Category area, if informative, is `Source system`. |
+| R19 | KB-004 | severe error on the current command | The "severe error" sentence with SQL error number 0 | `A severe error occurred on the current command`<br>`(?:Sql error number: \|SqlErrorNumber=)0(?!\d)` | The error names no other positive number: nothing matches `(?:Sql error number: \|SqlErrorNumber=\|Error code )[1-9]\d*`. |
+| R20 | KB-006 | duplicate business key in staging | A Sink-side SQL error 2627 on a staging table, with a two-part business key as the duplicate value | `Failure happened on 'Sink' side`<br>`(?:Sql error number: \|SqlErrorNumber=)2627(?!\d)`<br>`Violation of PRIMARY KEY constraint 'PK_(?:stg_\|staging_\|<SCHEMA>_<ENTITY>')`<br>`Cannot insert duplicate key in object '(?:(?:stg\|staging)\.[^']+\|<SCHEMA>\.<ENTITY>)'`<br>`The duplicate key value is \((?:<TERMINAL>\|[A-Za-z0-9_-]+), (?:<BUSINESS_KEY>\|[A-Za-z0-9_-]+)\)` | Has step `Copy data from Data Lake to DWH`, and not Source. The anonymised object `<SCHEMA>.<ENTITY>` counts only together with `PK_<SCHEMA>_<ENTITY>` and `(<TERMINAL>, <BUSINESS_KEY>)`. |
+| R21 | KB-017 | Central landing endpoint unavailable | An activity timeout or "The service is unavailable" | `\bactivity tim(?:ed\|es) out\b\|The service is unavailable` (i) | Central, and the last step is `Send file and Announce` or `Wait for non-empty file`. A wait timeout needs the diagnostic note in [06](06-render-and-output.md). |
+| R22 | KB-019 | out of memory copying from Oracle | The .NET out-of-memory exception and the Oracle driver | `System\.OutOfMemoryException`<br>`Oracle\.ManagedDataAccess` | Source and not Sink, Full, and a step matches `copy` (i). Category area, if informative, is `Source system`. |
+| R23 | KB-021 | column not found after a schema change | A named column "not found in any table" | `Column '[^']+' not found in any table` | Has step `Update ODS table`. Category area, if informative, is `Source system`. |
+| R24 | KB-023 | catalog commit conflict | The conflicting put-operation and a reference conflict | `conflicting put-operation from commit`<br>`reference\s*conflict` (i) | None. |
+
+"Category area, if informative" means the check applies only when `flags.defaultCategory` is false. A ticket with a default or missing category is not blocked by it. A contradicting category does not remove the hit; it turns the decision into a hint (`category_mismatch`).
 
 KB-013, KB-026 and KB-027 have no deterministic rule. Code-list wording varies, and the two user reports depend on meaning and scope.
 
