@@ -8,7 +8,7 @@ parallel_with: [0030, 0040, 0050]
 
 # Tier 1: rule engine and rule table — wave plan
 
-**Status:** Implementation verified. PR pending.
+**Status:** DONE · [PR #36](https://github.com/alexhawat/aybi-ticket-resolver/pull/36) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0020-rules` · one worktree, one PR into `test`
@@ -113,7 +113,7 @@ The classifier and matcher (0030, 0040). Routing a rule decision to a result (00
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | First half of the table | spec 03 §Rule table | [x] |
 | W4 | `wave-plan-executor` · `test-creator` (W4.R) | Second half and the locked decision set | spec 03 §Rule table, §Required tests | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -216,7 +216,7 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 1 rule engine and rule table` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 1 rule engine and rule table` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
@@ -225,7 +225,7 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 - [x] 24 rules implemented as data with shared guards
 - [x] Exactly the 29 expected dev tickets are decided, none wrongly
 - [x] All three modes work
-- [ ] WV `pass`; PR open
+- [x] WV `pass`; PR open
 
 ## Traceability
 
