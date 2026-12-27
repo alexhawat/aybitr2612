@@ -1,6 +1,7 @@
 # mergeCraft repo config. Under `pull_request_target` this file is read from the
 # default branch, so a pull request cannot change the settings of its own review.
-# Tried in order. The second runs only when the first has no credential or
+# Test uses this chain. Main pins the OpenCode Go model in the workflow.
+# Tried in order on test. The second runs only when the first has no credential or
 # fails in a retryable way. It needs the OPENCODE_GO_API_KEY repository secret.
 models:
 - anthropic/claude-sonnet-5-5
@@ -20,7 +21,7 @@ prApproveEnabled: false
 autoMergeEnabled: false
 
 trust:
-  # Codex sandbox override; unused here (the reviewer is Claude Code).
+  # Codex sandbox override; unused here (Claude Code or OpenCode).
   agentSandbox: 'never'
   # The review runs on `pull_request_target`, where mergeCraft treats every run
   # as untrusted unless this is `full`; an untrusted run can only conclude

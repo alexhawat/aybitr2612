@@ -261,14 +261,14 @@ describe('branch rules and review [W4]', () => {
     }
   });
 
-  it('reviews pull requests into test with mergeCraft', () => {
+  it('reviews both PR destinations with mergeCraft', () => {
     const wf = workflow('mergecraft.yml');
-    expect(wf.on.pull_request_target!.branches).toEqual(['test']);
+    expect(wf.on.pull_request_target!.branches).toEqual(['test', 'main']);
     expect(wf.jobs.review!.name).toBe('mergeCraft review');
     expect(existsSync('.github/scripts/sdk_review.py')).toBe(true);
   });
 
-  it('reviews with Claude first and DeepSeek flash as the backup', () => {
+  it('pins DeepSeek for main and keeps the configured chain for test', () => {
     const config = parse(readFileSync('.mergecraft/config.yaml', 'utf8')) as {
       models: string[];
       providers: { label: string; harness: string; envIndex: number }[];
@@ -283,8 +283,17 @@ describe('branch rules and review [W4]', () => {
     const reviewer = steps.find(({ uses }) => uses?.startsWith('alexhawat/mergeCraft@'));
     const key = '${{ secrets.OPENCODE_GO_API_KEY }}';
     expect(reviewer).toMatchObject({
-      with: { model: config.models[0], model_pin: 'disabled' },
-      env: { OPENCODE_GO_API_KEY: key, [`LLM_PROVIDER_${provider!.envIndex}_API_KEY`]: key },
+      with: {
+        model:
+          "${{ needs.wait-for-ci.outputs.base == 'main' && 'opencode-go/deepseek-v4.1-flash' || 'anthropic/claude-sonnet-5-5' }}",
+        model_pin: "${{ needs.wait-for-ci.outputs.base == 'main' && 'enabled' || 'disabled' }}",
+      },
+      env: {
+        ANTHROPIC_API_KEY:
+          "${{ needs.wait-for-ci.outputs.base == 'test' && secrets.ANTHROPIC_API_KEY || '' }}",
+        OPENCODE_GO_API_KEY: key,
+        [`LLM_PROVIDER_${provider!.envIndex}_API_KEY`]: key,
+      },
     });
   });
 });
