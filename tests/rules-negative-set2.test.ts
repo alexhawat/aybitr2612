@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import kb from '../data/kb-articles.json';
-import proposed from '../eval/golden-set2-proposed.json';
+import reviewed from '../eval/golden-set2.json';
 import { parseTicket } from '../src/lib/parse.js';
 import { evaluateRules } from '../src/lib/rule-engine.js';
 import { RULES } from '../src/lib/rules.js';
@@ -17,9 +17,9 @@ const cases = [
   { id: 'INC-41923', distinction: 'SFTP host-key verification has no KB article' },
 ] as const;
 
-describe('Set 2 proposed no-match negative regressions', () => {
-  it('covers every proposed no-match ticket exactly once', () => {
-    const expected = proposed
+describe('Set 2 reviewed no-match negative regressions', () => {
+  it('covers every reviewed no-match ticket exactly once', () => {
+    const expected = reviewed
       .filter((label) => label.expected_status === 'no_match')
       .map((label) => label.ticket_id);
     expect(cases.map(({ id }) => id).sort()).toEqual(expected.sort());
@@ -30,5 +30,6 @@ describe('Set 2 proposed no-match negative regressions', () => {
     const parsed = parseTicket(ticket(id), 1);
     // A hint, veto or conflict is also a regression: there must be zero rule hits.
     expect(evaluateRules(parsed, RULES, kb, 'decide')).toEqual({ kind: 'none' });
+    expect(evaluateRules(parsed, RULES, kb, 'hint')).toEqual({ kind: 'none' });
   });
 });
