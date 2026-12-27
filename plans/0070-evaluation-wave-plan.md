@@ -8,7 +8,7 @@ parallel_with: []
 
 # Evaluation: scorer, eval command, tuning, comparisons — wave plan
 
-**Status:** Draft. Awaiting 0060 on `test`.
+**Status:** DONE · [PR #41](https://github.com/alexhawat/aybitr2612/pull/41) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `1aa60cf3dee0c3b81e4c727f2b29774d914596eb` · **Branch:** `wave/0070-evaluation` · one worktree, one PR into `test`
@@ -89,13 +89,13 @@ Any live model run, the set-2 review, the holdout and the freeze (0080). The des
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Score one set | spec 08 §Datasets, §Scoring | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | `--tune` | spec 08 §Dev-only selection | [ ] |
-| W4 | `wave-plan-executor` · `test-creator` (W4.R) | `--compare` | spec 08 §Comparisons | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Score one set | spec 08 §Datasets, §Scoring | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | `--tune` | spec 08 §Dev-only selection | [x] |
+| W4 | `wave-plan-executor` · `test-creator` (W4.R) | `--compare` | spec 08 §Comparisons | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -109,7 +109,7 @@ Serial within.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm the installed `runEvals` signature and how a workflow target is passed. **W0.3** List spec 08 §Required tests as test names.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm the installed `runEvals` signature and how a workflow target is passed. **W0.3** List spec 08 §Required tests as test names.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -119,23 +119,23 @@ Baseline CI passed. Offline evaluation proceeded after #40 merged, with the sepa
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/scoring.test.ts` and `tests/eval-datasets.test.ts` (`green after W2`):
+- [x] **W1.1** `tests/scoring.test.ts` and `tests/eval-datasets.test.ts` (`green after W2`):
   - the reviewed dev labels replayed as predictions score 34 of 34; all abstentions score 4 of 34; all failures score 0 of 34
   - a rejected nearest article; a second acceptable ID; a wrong wrapper status with the right ID; a wrong selection on an unknown; empty metric slices
   - missing, unreviewed, duplicate, extra and unknown IDs rejected; shuffled labels joined correctly
   - a missing set is named and never replaced by dev; labels never reach a model input
-- [ ] **W1.2** `tests/eval-tune.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/eval-tune.test.ts` (`green after W3`):
   - stage-specific lookup with mixed providers and two models on one provider
   - equal scores resolved by the tie-breaks; a failed recheck; no feasible grid point
   - disabled stages held fixed; unrelated overrides unchanged; an atomic write failure leaves the file intact
-- [ ] **W1.3** `tests/eval-compare.test.ts` (`green after W4`), with a fixed clock and stubbed prices:
+- [x] **W1.3** `tests/eval-compare.test.ts` (`green after W4`), with a fixed clock and stubbed prices:
   - all seven tier rows plus the two hint variants; a rules-only run with 29 selections and five deferrals
   - an all-hint classifier run with zero coverage and independently scored choices
   - a matcher-only sweep, a fixed matcher with two judges and a 2 by 2 matrix: order, fixed counterpart, common threshold, role accounting
   - judge comparison for both enabled policies: a correction, a regression, an unchanged result, a timeout, and a batch with no eligible candidates
   - signed differences, unknown costs, and no extra requests for the paired replay
   - audit errors cannot change the primary score
-- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for evaluation`.
+- [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for evaluation`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -143,11 +143,11 @@ Baseline CI passed. Offline evaluation proceeded after #40 merged, with the sepa
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 08 §Datasets, §Scoring
 
-- [ ] **W2.1** `src/lib/scoring.ts` (D1, D2).
-- [ ] **W2.2** `src/lib/eval/datasets.ts` (D3, D4) and `src/cli/eval.ts` running `runEvals` on the registered workflow.
-- [ ] **W2.3** `src/lib/eval/report.ts` with the run record (D5).
+- [x] **W2.1** `src/lib/scoring.ts` (D1, D2).
+- [x] **W2.2** `src/lib/eval/datasets.ts` (D3, D4) and `src/cli/eval.ts` running `runEvals` on the registered workflow.
+- [x] **W2.3** `src/lib/eval/report.ts` with the run record (D5).
 - **Implementation acceptance:** W1.1 passes. Commit `feat: scorer and the eval command`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -155,9 +155,9 @@ Baseline CI passed. Offline evaluation proceeded after #40 merged, with the sepa
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 08 §Dev-only selection
 
-- [ ] **W3.1** `src/lib/eval/tune.ts` (D6).
+- [x] **W3.1** `src/lib/eval/tune.ts` (D6).
 - **Implementation acceptance:** W1.2 passes. Commit `feat: dev-only threshold tuning`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -165,10 +165,10 @@ Baseline CI passed. Offline evaluation proceeded after #40 merged, with the sepa
 
 **Owner:** `wave-plan-executor` · `test-creator` (W4.R) · **Docs:** spec 08 §Comparisons
 
-- [ ] **W4.1** `src/lib/eval/compare.ts` for `tiers`, `judge`, `models`, `providers` and `audit` (D7, D8).
-- [ ] **W4.2** Report tables per spec 08.
+- [x] **W4.1** `src/lib/eval/compare.ts` for `tiers`, `judge`, `models`, `providers` and `audit` (D7, D8).
+- [x] **W4.2** Report tables per spec 08.
 - **Implementation acceptance:** W1.3 passes. Commit `feat: evaluation comparisons and reports`.
-- [ ] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
+- [x] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W4.R done.
 
@@ -176,19 +176,19 @@ Baseline CI passed. Offline evaluation proceeded after #40 merged, with the sepa
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0070-evaluation/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0070-evaluation/`, not committed):
   - `npm run eval -- --tiers 1` on dev with no key: 29 selections, 5 deferrals, the metric table
   - the three replay scores: 34 of 34, 4 of 34 and 0 of 34
   - `npm run eval -- --set challenge` stops with the named missing-labels error
   - one comparison report produced from stubbed models, to show the table layout
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - no label field reaches a workflow or model input
   - `eval/thresholds.json` is unchanged by any comparison
   - the holdout path is read only by the dataset loader and only when asked for by name
   - proposal files are never scored
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
 **Verdict:** Pass on `a16423bed022162bba1023a3d1a035b084fabab6`. Full offline CI passed 380 tests. Rules selected 29 of 34 development tickets, deferred five and made zero calls. Replay scores were 34/34, 4/34 and 0/34. The challenge set stopped with exit 2 naming the missing reviewed labels. All five comparisons used stubs, with no change to thresholds. Evidence under `out/evidence/0070-evaluation/` includes the CLI logs, replay scores and stub comparison tables.
 
@@ -203,17 +203,17 @@ Temporary expected failures were verified with focused test runs. The repository
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Evaluation: scorer, eval command, tuning and comparisons` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Evaluation: scorer, eval command, tuning and comparisons` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] The scorer matches the spec pseudo-code
-- [ ] `npm run eval` scores dev through the registered workflow
-- [ ] Tuning and all five comparisons run with stubbed models
-- [ ] WV `pass`; PR open
+- [x] The scorer matches the spec pseudo-code
+- [x] `npm run eval` scores dev through the registered workflow
+- [x] Tuning and all five comparisons run with stubbed models
+- [x] WV `pass`; PR open
 
 ## Traceability
 
