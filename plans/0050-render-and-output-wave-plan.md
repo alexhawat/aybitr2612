@@ -213,6 +213,6 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 Results carry the rule explanation or the verified selected candidate rationale. The classifier reports its top probability without a fabricated quote. Steps remain an exact copy of the KB. See the [output guide](../README.md#what-a-match-shows).
 
-## Paste hints in HINT_PR
+## Paste hints in [PR #71](https://github.com/alexhawat/aybitr2612/pull/71)
 
 Both stdin shortcuts now explain rule hints and compare each suggestion with the final selection. The same formatter handles the optional Tier 2 vote when enabled through the CLI. [Spec 06](../docs/specs/06-render-and-output.md) covers agreement, no match and unresolved outcomes. Batch display, saved results and inference settings are unchanged.
