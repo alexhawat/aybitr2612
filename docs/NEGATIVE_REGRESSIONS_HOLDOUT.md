@@ -1,6 +1,6 @@
 # Required negative regressions: holdout no-match tickets
 
-These ten tickets were proposed `no_match` in the independently supplied 64-ticket holdout review source. They remain proposed labels pending completion of human review. Reviewing them here retires them to regression use: they can no longer contribute to an independent final score after informing implementation changes.
+[PR #61](https://github.com/alexhawat/aybitr2612/pull/61) exposed ten proposed `no_match` cases from the original 64-ticket review. These ten are permanent regression cases regardless of the eventual review answers. The [data freeze](../scripts/freeze.ts) rejects their IDs and checks for matching or near-duplicate text even under new IDs. See the [replacement procedure](EVALUATION.md#review-and-freeze-procedure).
 
 Every case must return exactly `{ "kind": "none" }` from `evaluateRules` with all Tier 1 rules and the pinned KB, in both `decide` and `hint` modes. Zero rule hits is required; a hint, veto, conflict, or decision is a regression. Tier 1 alone defers these tickets and cannot conclude `no_match`.
 
