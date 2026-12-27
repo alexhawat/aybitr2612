@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import kb from '../data/kb-articles.json';
 import { parseTicket } from '../src/lib/parse.js';
-import * as engine from '../src/lib/rule-engine.js';
+import { evaluateRules as evaluate, ruleVotes as votes } from '../src/lib/rule-engine.js';
 import type { Rule } from '../src/lib/rules.js';
-import { RuleOutcomeSchema, type RuleOutcome } from '../src/lib/schemas.js';
+import { RuleOutcomeSchema } from '../src/lib/schemas.js';
 
 const first: Rule = {
   id: 'R2',
@@ -20,15 +20,7 @@ const ticket = parseTicket(
   },
   1,
 );
-const evaluate = engine.evaluateRules as unknown as (
-  t: typeof ticket,
-  r: readonly Rule[],
-  a: typeof kb,
-  m: 'off' | 'hint' | 'decide',
-) => RuleOutcome | undefined;
-const votes = (engine as unknown as { ruleVotes: (outcome?: RuleOutcome) => string[] }).ruleVotes;
-
-it.fails('records no hits or a clean decision with earliest literal evidence [green after W2]', () => {
+it('records no hits or a clean decision with earliest literal evidence', () => {
   expect(evaluate(ticket, [{ ...first, all: [/alpha/, /other/] }], kb, 'decide')).toEqual({ kind: 'none' });
   const result = evaluate(ticket, [first], kb, 'decide');
   expect(RuleOutcomeSchema.parse(result)).toEqual({
@@ -39,7 +31,7 @@ it.fails('records no hits or a clean decision with earliest literal evidence [gr
     hits: [{ ruleId: 'R2', articleId: 'KB-001', reasons: [] }],
   });
 });
-it.fails('orders agreeing hits numerically without duplicate votes [green after W2]', () => {
+it('orders agreeing hits numerically without duplicate votes', () => {
   const result = evaluate(ticket, [second, first], kb, 'decide');
   expect(result).toMatchObject({
     kind: 'decided',
@@ -48,7 +40,7 @@ it.fails('orders agreeing hits numerically without duplicate votes [green after 
   });
   expect(votes(result)).toEqual(['KB-001']);
 });
-it.fails('preserves multiple reasons and excludes only missing votes [green after W2]', () => {
+it('preserves multiple reasons and excludes only missing votes', () => {
   const stale = { ...first, articleLastUpdated: '2020-01-01', categoryAreas: ['Source system'] };
   const result = evaluate(ticket, [other, stale], kb.slice(0, 1), 'hint');
   expect(RuleOutcomeSchema.parse(result)).toEqual({
@@ -72,7 +64,7 @@ it.fails('preserves multiple reasons and excludes only missing votes [green afte
     hits: [{ reasons: ['article_missing'] }],
   });
 });
-it.fails('suppresses decisions on conflict and disables all rule work in off mode [green after W2]', () => {
+it('suppresses decisions on conflict and disables all rule work in off mode', () => {
   const guard = vi.fn(() => true);
   const rules = [{ ...first, guard }, other];
   const result = evaluate(ticket, rules, kb, 'off');

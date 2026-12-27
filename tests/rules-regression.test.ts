@@ -9,7 +9,7 @@ import { RuleOutcomeSchema } from '../src/lib/schemas.js';
 import { ticket } from './fixtures/tickets.js';
 
 function run(text: string, articles = kb) {
-  return evaluateRules(parseTicket({ ticket_info: text }, 1), RULES, articles, 'decide' as never);
+  return evaluateRules(parseTicket({ ticket_info: text }, 1), RULES, articles, 'decide');
 }
 
 it.fails(

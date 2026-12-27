@@ -42,7 +42,7 @@ function check(id: string, { signals, steps = [], duration }: Fixture, positive 
   const chain = steps.map((s) => 'Operation on target ' + s + ' failed: ').join('');
   const text = line + 'Message:\r\n' + chain + signals.join(' ');
   const ticket = parseTicket({ ticket_info: text }, 1);
-  const result = evaluateRules(ticket, [rule!], kb, 'decide' as never);
+  const result = evaluateRules(ticket, [rule!], kb, 'decide');
   if (!positive) {
     expect(result, text).toEqual({ kind: 'none' });
     return;
@@ -52,7 +52,7 @@ function check(id: string, { signals, steps = [], duration }: Fixture, positive 
     expect(result.evidence.trim()).not.toBe('');
     expect(text).toContain(result.evidence);
     if (id === 'R14') expect(result.evidence).toBe(wrapper);
-    if (id === 'R16') expect(result.evidence).toBe(line.trimEnd());
+    if (id === 'R16') expect(result.evidence).toBe(line.slice(0, -2));
   }
 }
 
