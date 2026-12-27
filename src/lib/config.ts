@@ -1,30 +1,7 @@
-/**
- * Environment and command-line settings, and provider selection.
- * Specification: docs/specs/07-cli-and-config.md
- */
+import { resolve } from 'node:path';
 import type { DecisionProvider } from './schemas.js';
-import { NotImplementedError } from './not-implemented.js';
-
-export type Tier2Setting = 'auto' | 'off' | DecisionProvider;
-
-export interface ResolveOptions {
-  ticketsFile: string;
-  outFile: string;
-  tier2: Tier2Setting;
-  rulesDecide: boolean;
-  audit: boolean;
-  concurrency: number;
-  offlineKb: boolean;
-}
-
-export interface ProviderPlan {
-  /** Null when tier 2 is off or no key is available. */
-  classifier: { provider: DecisionProvider; modelId: string; mayDecide: boolean } | null;
-  /** Null when no chat key is available. */
-  matcherModel: string | null;
-  judgeModel: string | null;
-  judgeMode: 'llm' | 'decision';
-}
+import { type Flags, parseFlags, ProviderSetting, requireConfig } from './config-flags.js';
+export { ConfigError } from './config-flags.js';
 
 export const DEFAULTS = {
   outFile: 'out/results.json',
@@ -33,12 +10,190 @@ export const DEFAULTS = {
   thresholdsFile: 'eval/thresholds.json',
 } as const;
 
-/** Reads flags and environment into options. */
-export function parseResolveArgs(_argv: readonly string[], _env: NodeJS.ProcessEnv): ResolveOptions {
-  throw new NotImplementedError('parseResolveArgs', 'stage 4');
+// First entry per provider is the provisional default pending 0080 live qualification.
+const chatModels = {
+  openai: ['openai/gpt-6-luna', 'openai/gpt-6.3-astra'],
+  anthropic: ['anthropic/claude-sonnet-5-6', 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-6'],
+};
+const decisionModels = { openai: 'gpt-6-luna', typesafe: 'jev-1.16.0' };
+type Env = NodeJS.ProcessEnv;
+export type Tier = 1 | 2 | 3;
+export type Tier2Setting = 'auto' | 'off' | DecisionProvider;
+
+function classifierSetting(flags: Flags, env: Env, list?: string): Tier2Setting {
+  if (list && !list.includes('2')) {
+    requireConfig(!flags.tier2 || flags.tier2 === 'off', '--tier2 conflicts with selected tiers');
+    return 'off';
+  }
+  const setting = ProviderSetting.safeParse(flags.tier2 ?? (env.DECISION_PROVIDER?.trim() || 'auto'));
+  requireConfig(setting.success, 'Invalid DECISION_PROVIDER');
+  if (list && setting.data === 'off') {
+    requireConfig(!flags.tier2, 'Tier 2 cannot be disabled in this plan');
+    return 'auto';
+  }
+  return setting.data;
 }
 
-/** Picks classifier, matcher and judge from the available keys. */
-export function selectProviders(_tier2: Tier2Setting, _env: NodeJS.ProcessEnv): ProviderPlan {
-  throw new NotImplementedError('selectProviders', 'stage 4');
+function selectedTiers(flags: Flags) {
+  switch (flags.compare) {
+    case 'models':
+    case 'judge':
+      return '3';
+    case 'tiers':
+      return '1,2,3';
+    case 'providers':
+      return '2,3';
+    default:
+      return flags.tiers;
+  }
 }
+
+function rulesSetting(flags: Flags, list?: string) {
+  const mode = flags.rules ?? 'decide';
+  if (flags.tune) return 'off';
+  if (!list) return mode;
+  requireConfig(
+    !flags.rules || (mode !== 'off') === list.includes('1'),
+    '--rules conflicts with selected tiers',
+  );
+  return list.includes('1') ? mode : 'off';
+}
+
+export function resolveTierPlan(flags: Flags, env: Env) {
+  const list = selectedTiers(flags);
+  const rulesMode = rulesSetting(flags, list);
+  const setting = classifierSetting(flags, env, list);
+  const tiers = Object.freeze(
+    ([1, 2, 3] as const).filter((tier) => {
+      if (list) return list.includes(String(tier));
+      if (tier === 1) return rulesMode !== 'off';
+      return tier === 3 || setting !== 'off';
+    }),
+  );
+  requireConfig(rulesMode !== 'hint' || tiers.length > 1, 'Rule hints need a later tier');
+  const judgePolicy = flags.judge ?? (tiers.includes(3) ? 'auto' : 'off');
+  requireConfig(judgePolicy === 'off' || tiers.includes(3), 'Judging requires tier 3');
+  return { tiers, rulesMode, judgePolicy, setting } as const;
+}
+
+type Plan = ReturnType<typeof resolveTierPlan>;
+
+function auth(env: Env, provider: 'OPENAI' | 'ANTHROPIC') {
+  const mode = env[provider + '_AUTH']?.trim() || 'api';
+  requireConfig(mode === 'api' || mode === 'subscription', 'Invalid ' + provider + '_AUTH');
+  return mode;
+}
+
+function classifier({ setting }: Plan, flags: Flags, env: Env) {
+  if (setting === 'off') return null;
+  const openai = env.OPENAI_API_KEY?.trim();
+  if (setting === 'auto' && (auth(env, 'OPENAI') !== 'api' || !openai)) {
+    requireConfig(!selectedTiers(flags), 'Tier 2 needs a decision API key');
+    return null;
+  }
+  const provider = setting === 'auto' ? 'openai' : setting;
+  if (provider === 'openai' || flags.compare === 'providers') requireConfig(openai, 'Missing OPENAI_API_KEY');
+  if (provider === 'typesafe') requireConfig(env.TYPESAFE_AI_API_KEY?.trim(), 'Missing TYPESAFE_AI_API_KEY');
+  return Object.freeze({ provider, modelId: decisionModels[provider] });
+}
+
+function availableModels(env: Env, flags: Flags, provider: 'openai' | 'anthropic') {
+  const prefix = provider === 'openai' ? 'OPENAI' : 'ANTHROPIC';
+  if (auth(env, prefix) === 'subscription') {
+    requireConfig(flags['local-subscription'], 'Subscription chat requires --local-subscription');
+  } else if (!env[prefix + '_API_KEY']?.trim()) return [];
+  return chatModels[provider];
+}
+
+function modelList(role: 'matcher' | 'judge', flags: Flags, env: Env, supported: string[]) {
+  const id = flags[`${role}-model`] ?? env[role.toUpperCase() + '_MODEL']?.trim();
+  const values = flags[`${role}-models`]?.split(',') ?? (id ? [id] : supported.slice(0, 1));
+  requireConfig(new Set(values).size === values.length, 'Duplicate ' + role + ' model');
+  requireConfig(
+    values.every((value) => supported.includes(value)),
+    'Unsupported ' + role + ' model or missing credentials',
+  );
+  return Object.freeze(values);
+}
+
+function chatRoles(plan: Plan, flags: Flags, env: Env) {
+  const chat = plan.tiers.includes(3);
+  const judge = plan.judgePolicy !== 'off';
+  requireConfig(chat || !flags['matcher-model'], 'Matcher requires tier 3');
+  requireConfig(judge || !flags['judge-model'], 'Judge model requires enabled judge');
+  if (judge) requireConfig((env.JUDGE_MODE?.trim() || 'llm') === 'llm', 'Invalid JUDGE_MODE');
+  return { chat, judge };
+}
+
+function requiresChat(flags: Flags) {
+  return flags.tiers || flags.compare || flags.tune;
+}
+
+export function selectProviders(plan: Plan, flags: Flags, env: Env) {
+  const tier2 = classifier(plan, flags, env);
+  const { chat, judge } = chatRoles(plan, flags, env);
+  const openai = chat ? availableModels(env, flags, 'openai') : [];
+  const anthropic = chat ? availableModels(env, flags, 'anthropic') : [];
+  const empty = Object.freeze([]);
+  const matcherModels = chat ? modelList('matcher', flags, env, [...anthropic, ...openai]) : empty;
+  const matcherModel = matcherModels[0] ?? null;
+  if (chat && requiresChat(flags)) requireConfig(matcherModel, 'Chat credentials required');
+  const preferred = matcherModel?.startsWith('openai/')
+    ? [...anthropic, ...openai]
+    : [...openai, ...anthropic];
+  const judgeModels = judge ? modelList('judge', flags, env, preferred) : empty;
+  return { tier2, matcherModels, matcherModel, judgeModels, judgeModel: judgeModels[0] ?? null };
+}
+
+function common(flags: Flags, env: Env) {
+  const plan = resolveTierPlan(flags, env);
+  const { tiers, rulesMode, judgePolicy } = plan;
+  const providers = selectProviders(plan, flags, env);
+  const audit = flags.audit ?? flags.compare === 'audit';
+  if (audit)
+    requireConfig(
+      tiers.includes(3) && (rulesMode === 'decide' || providers.tier2),
+      'Audit requires tier 3 and an earlier decision tier',
+    );
+  return {
+    tiers,
+    rulesMode,
+    judgePolicy,
+    ...providers,
+    audit,
+    localSubscription: !!flags['local-subscription'],
+    concurrency: flags.concurrency ?? DEFAULTS.concurrency,
+  };
+}
+
+export function parseResolveArgs(argv: readonly string[], env: Env) {
+  const { flags, paths } = parseFlags(argv, 'resolve');
+  const ticketsFile = resolve(paths[0]!);
+  const out = resolve(flags.out ?? DEFAULTS.outFile);
+  const inputs = [ticketsFile, resolve(DEFAULTS.kbSnapshot), resolve(DEFAULTS.thresholdsFile)];
+  requireConfig(
+    !inputs.includes(out) && !inputs.includes(out + '.metrics.json'),
+    'Output would replace an input',
+  );
+  return Object.freeze({
+    ...common(flags, env),
+    ticketsFile,
+    out,
+    offlineKb: !!flags['offline-kb'],
+    kbUrl: env.KB_URL?.trim() || undefined,
+  });
+}
+
+export function parseEvalArgs(argv: readonly string[], env: Env) {
+  const { flags } = parseFlags(argv, 'eval');
+  return Object.freeze({
+    ...common(flags, env),
+    set: flags.set ?? 'dev',
+    compare: flags.compare,
+    tune: !!flags.tune,
+    offlineKb: true,
+    kbUrl: undefined,
+  });
+}
+
+export type RunConfig = ReturnType<typeof parseResolveArgs> | ReturnType<typeof parseEvalArgs>;
