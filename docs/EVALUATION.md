@@ -347,14 +347,14 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 
 1. Keep the 50 Set 2 proposals separate from the human review export. Convert a complete export with `node --import tsx scripts/review-to-labels.ts eval/golden-set2-proposed.json hitl/aybi-set2-review.raw.jsonl eval/golden-set2.json`. Check the reported changes and the review table before scoring. The converter refuses to replace an existing file.
 2. After independent authorship and human review, place the fresh tickets and labels at the paths in the protocol. Run `node --import tsx scripts/freeze.ts data`. The check compares IDs and normalized text with development and Set 2. It reports counts and rejects overlap. The near-duplicate heuristic uses a Jaccard similarity of at least 0.8 on contiguous three-token sequences after removing header and URL lines. It can miss paraphrases.
-3. Commit the data hashes. Freeze the API configuration with `ANTHROPIC_AUTH=api node --env-file=.env --import tsx scripts/freeze.ts config --tiers 1,3 --judge auto --matcher-model anthropic/claude-sonnet-5-6 --judge-model anthropic/claude-sonnet-5-6`. Use the same environment override and evaluation flags for each subsequent run. The manifest excludes credentials.
+3. Commit the data hashes. Select the API configuration after review. For automatic judging, set `MATCHER_MODEL` and `JUDGE_MODEL` to different qualified model IDs. For example, with tiers 1 and 3 use `OPENAI_AUTH=api ANTHROPIC_AUTH=api node --env-file=.env --import tsx scripts/freeze.ts config --tiers 1,3 --judge auto --matcher-model "$MATCHER_MODEL" --judge-model "$JUDGE_MODEL"`. For matcher-only scoring use `--judge off` and omit the judge model. Use the same environment override and evaluation flags for each subsequent run. The manifest excludes credentials.
 4. Commit the completed manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same flags and authentication modes for one held-out evaluation. A mismatched freeze stops evaluation before model calls. A change informed by its result retires the set to regression use.
 
 Human reviews, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.
 
 ## Distinct-model API comparison
 
-At `08d4ed4`, all ten smoke probes passed at low effort. Each of GPT-6 Luna, GPT-6.3 Astra, Claude Haiku 5.5, Claude Sonnet 5.6 and Claude Opus 5.6 returned the expected synthetic answer and confirmed its requested ID in both roles. The full ticket comparison uses Luna, Haiku and Sonnet. Astra and Opus were smoke-tested only in this round.
+The tests used the runtime from `08d4ed4`. Later batches ran at `0c51786` with the same runtime, prompts, data and thresholds. All ten smoke probes passed at low effort. Each of GPT-6 Luna, GPT-6.3 Astra, Claude Haiku 5.5, Claude Sonnet 5.6 and Claude Opus 5.6 returned the expected synthetic answer and confirmed its requested ID in both roles. The full ticket comparison uses Luna, Haiku and Sonnet. Astra and Opus were smoke-tested only in this round.
 
 Use the 27-article snapshot, shared matcher prompt, 0.80 threshold, concurrency four and API authentication for both providers. Each pair runs independently with `--tiers 3` and `--tiers 1,3`. Tier 2 is disabled in this matrix. Select `--judge off` without a judge model for the baseline, or use `--judge auto` with a different model. For example, run Luna with Haiku as follows.
 
@@ -365,3 +365,69 @@ npm run resolve -- data/tickets-set2.json --offline-kb --out out/set2-luna-haiku
 ```
 
 The evaluator scores the 34 reviewed development tickets. The resolver saves Set 2 predictions without reading proposed answers. Human labels are required to score those predictions. All comparisons exclude the independent holdout.
+
+Each row below represents two batches, 34 reviewed tickets and 50 unscored tickets. Exact results, false matches and paired judge effects use only the 34 reviewed cases. Failures are processing outcomes, including exhausted evidence checks. They count against exact accuracy. Model calls and estimated costs cover all 84 inputs in the row. Tier 1 decided 29 development tickets and 25 Set 2 tickets. The remaining 30 reached the matcher when rules were enabled.
+
+Costs use the input, cached input and output token counts reported by the APIs. The standard short-context rates per million tokens were $0.10 / $0.01 / $0.50 for [GPT-6 Luna](https://developers.openai.com/api/docs/pricing) and [Claude Haiku 5.5](https://platform.claude.com/docs/en/about-claude/pricing), and $2 / $0.20 / $10 for Sonnet 5.6 on 2026-12-27. The uncached estimate prices the same tokens without read discounts. Provider caching varied across runs, so a lower observed price with a judge does not imply a cheaper judge policy. No prompt caching was explicitly configured.
+
+### Matcher without rules
+
+| Matcher | Judge | Dev exact | False matches | Failures dev / Set 2 | Matcher / judge calls | Judge fixes / regressions on dev | USD with cache reads | USD at uncached rates |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Luna | Off | 33/34 | 0 | 1 / 1 | 87 / 0 | — | 0.0366 | 0.0375 |
+| Luna | Haiku | 34/34 | 0 | 0 / 1 | 86 / 18 | 0 / 0 | 0.0135 | 0.0409 |
+| Luna | Sonnet | 34/34 | 0 | 0 / 2 | 87 / 12 | 0 / 0 | 0.0539 | 0.0816 |
+| Haiku | Off | 31/34* | 0 | 3 / 6 | 87 / 0 | — | 0.0834 | 0.0834 |
+| Haiku | Luna | 29/34 | 1 | 1 / 0 | 85 / 46 | 0 / 0 | 0.0858 | 0.0858 |
+| Haiku | Sonnet | 26/34 | 0 | 0 / 0 | 84 / 64 | 0 / 2 | 0.3239 | 0.3239 |
+| Sonnet | Off | 34/34 | 0 | 0 / 0 | 84 / 0 | — | 1.3520 | 1.3520 |
+
+### Rules before matching
+
+| Matcher | Judge | Dev exact | False matches | Failures dev / Set 2 | Matcher / judge calls | Judge fixes / regressions on dev | USD with cache reads | USD at uncached rates |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Luna | Off | 34/34 | 0 | 0 / 0 | 30 / 0 | — | 0.0129 | 0.0129 |
+| Luna | Haiku | 34/34 | 0 | 0 / 0 | 30 / 14 | 0 / 0 | 0.0069 | 0.0164 |
+| Luna | Sonnet | 34/34 | 0 | 0 / 0 | 31 / 12 | 0 / 0 | 0.0474 | 0.0573 |
+| Haiku | Off | 34/34 | 0 | 0 / 1 | 30 / 0 | — | 0.0315 | 0.0315 |
+| Haiku | Luna | 34/34 | 0 | 0 / 0 | 30 / 31 | 0 / 0 | 0.0339 | 0.0339 |
+| Haiku | Sonnet | 34/34 | 0 | 0 / 0 | 30 / 38 | 0 / 0 | 0.1715 | 0.1715 |
+| Sonnet | Off | 34/34 | 0 | 0 / 0 | 30 / 0 | — | 0.4905 | 0.4905 |
+
+\* One Haiku matcher attempt on INC-61993 returned no model ID or usage. Exclude that development batch from model rankings. Its failed ticket remains in the denominator and the missing attempt is excluded from all token and cost sums.
+
+### Cost and selection
+
+Across [28 batches](api-comparison.csv), 1,176 ticket evaluations used 811 matcher calls and 235 judge calls. Recorded usage was 4,232,951 input tokens, including 837,274 cached, and 395,240 output tokens. Estimated spend was $0.0837 for OpenAI and $2.6599 for Anthropic, totaling $2.7436. At uncached input rates the same usage would cost $2.8189. These figures exclude smoke probes, the separate tier experiments and the unmetered attempt. They are estimates from reported tokens, not invoices. Batches overlapped, so elapsed times in the CSV include contention.
+
+**Start with rules, Luna and judging off.** This combination cost about $0.013 across 84 inputs at uncached rates and produced no processing failures. All seven rules-first configurations reached 34/34 on development tickets. No judge improved a rules-first decision in paired replay. Cached reads made the Luna and Haiku pair cheaper in this run, even though its uncached cost was higher. Collect reviewed Set 2 scores before making a final selection. A completed prediction alone says nothing about correctness.
+
+### What changed on development tickets
+
+Compare each automatic run against a [replay](#what-the-judge-changed) of its own verified candidates. A fresh matcher call can produce different quotes. Luna alone failed verification on INC-38140. Its separate runs with Haiku and Sonnet both scored 34/34, but neither judge corrected a ticket in replay.
+
+| Haiku matcher with rules off | Observed errors |
+|---|---|
+| Judge off | INC-57931, INC-38140 and INC-61993 failed after evidence rejection. |
+| Luna judge | INC-52445, INC-21265 and INC-16499 lost their evidence and ended in abstentions. INC-61993 failed verification. On INC-57931 the KB-006 evidence was rejected and Luna accepted KB-005. |
+| Sonnet judge | Rejected evidence led to abstentions on INC-52445, INC-95319, INC-57931, INC-21265, INC-92657 and INC-16499. Sonnet also rejected correct low-confidence KB-009 wrapper matches on INC-76510 and INC-39260. Those two regressions were isolated by replay. |
+
+### Separate OpenAI Decisions comparison
+
+Run `npm run eval -- --compare tiers --tier2 openai --matcher-model openai/gpt-6-luna --judge auto --judge-model anthropic/claude-haiku-5-5` with both API modes set. These are additional independent runs on the same 34 development tickets. Luna handles classification through OpenAI Decisions. The chat roles are Luna for matching and Haiku for judging. Tier 1 decides unless marked as hints. Calls include repairs.
+
+| Tiers | Exact | Deferred | Failed | False matches | Classifier / matcher / judge calls |
+|---|---:|---:|---:|---:|---:|
+| 1 | 29 | 5 | 0 | 0 | 0 / 0 / 0 |
+| 2 | 12 | 21 | 0 | 1 | 34 / 0 / 0 |
+| 3 | 34 | 0 | 0 | 0 | 0 / 34 / 5 |
+| 1, 2 | 29 | 5 | 0 | 0 | 5 / 0 / 0 |
+| 1, 3 | 34 | 0 | 0 | 0 | 0 / 5 / 3 |
+| 2, 3 | 31 | 0 | 1 | 1 | 34 / 23 / 12 |
+| 1, 2, 3 | 34 | 0 | 0 | 0 | 5 / 5 / 3 |
+| 1, 3 with hints | 34 | 0 | 0 | 0 | 0 / 34 / 5 |
+| 1, 2, 3 with hints | 33 | 0 | 0 | 0 | 34 / 22 / 13 |
+
+In both the standalone check and the Tier 2 arm, the classifier decided 13 cases and got 12 right. INC-41544 went to KB-008 instead of KB-007. The same incorrect article appeared with tiers 2 and 3. That arm also exhausted evidence checks on INC-52445 and lost INC-76510 when the judge rejected a correct wrapper match. Replay showed the same judge regression on INC-76510 with all three tiers in hint mode.
+
+With rules deciding first, the classifier deferred all five remaining tickets. Adding it to tiers 1 and 3 cost five extra calls with no accuracy gain. Keep it off for the cost comparison. The TypeSafe provider comparison and a new classifier threshold sweep remain outside this run.

@@ -234,3 +234,7 @@ Serial within. Runs in parallel with 0020, 0030 and 0050.
 ## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
 
 All matchers import [matcher.json](../src/prompts/matcher.json) and all judges import [judge.json](../src/prompts/judge.json). The [Haiku experiment](../docs/EVALUATION.md#haiku-evidence-experiments) remains outside runtime selection.
+
+## API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54)
+
+Both OpenAI and all three Claude models passed live API checks in both roles. The new comparison pins distinct matcher and judge IDs when judging is enabled. See the [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison).
