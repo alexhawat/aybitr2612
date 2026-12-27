@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { promptVersions } from '../prompts/versions.js';
 import { createScorer, runEvals } from '@mastra/core/evals';
-import { ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
+import { CODEX_MODEL, ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
 import { loadDataset, type Dataset } from '../lib/eval/datasets.js';
 import { assertFrozenConfig } from '../lib/eval/freeze.js';
 import { metricTable, type RunArm } from '../lib/eval/report.js';
@@ -15,15 +15,22 @@ import { InputError } from '../lib/tickets.js';
 import { createResolver } from '../mastra/workflows/resolve-tickets.js';
 import { CHAT_EFFORT } from '../mastra/agents/chat-config.js';
 import { loadEnvironment, preflightSubscriptions } from './preflight.js';
+import { serialPacer, CODEX_INTERVAL_MS } from './pacing.js';
 
 type Config = ReturnType<typeof parseEvalArgs>;
 
-function runner({ rows, kb, ticketsFile, labels }: Dataset): RunArm {
+function paceCodex(config: Config) {
+  return config.concurrency === 1 && config.matcherModel === CODEX_MODEL && config.judgeModel === CODEX_MODEL;
+}
+
+function runner({ rows, kb, ticketsFile, labels }: Dataset, base: Config): RunArm {
+  const pace = paceCodex(base) ? serialPacer(CODEX_INTERVAL_MS) : undefined;
   return async (config, settings) => {
     const answers = new Map<string, string>();
     const target = createResolver({
       onFirstAnswer: (id, answer) => answers.set(id, answer),
       ...settings,
+      beforeChatCall: pace,
       loadTickets: async () => rows,
       loadArticles: async () => kb,
     }).getWorkflow('resolve-tickets');
@@ -74,6 +81,7 @@ async function provenance(dataset: Dataset, config: Config) {
     revision: revision(),
     config,
     auth,
+    minimumCallIntervalMs: paceCodex(config) ? CODEX_INTERVAL_MS : 0,
     effort: CHAT_EFFORT,
     hashes: { ...dataset.hashes, thresholds: await hash(DEFAULTS.thresholdsFile) },
     prompts: promptVersions(config.matcherModel),
@@ -85,7 +93,7 @@ function previewModels(config: Config, count: number) {
   console.log(JSON.stringify({ pairs, policy: config.judgePolicy, tickets: count, maximumLogicalCalls }));
 }
 async function evaluate(dataset: Dataset, config: Config) {
-  const run = runner(dataset);
+  const run = runner(dataset, config);
   if (config.compare) {
     if (config.compare === 'models') previewModels(config, dataset.rows.length);
     const report = await compare(config, run, dataset);

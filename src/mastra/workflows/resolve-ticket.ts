@@ -25,7 +25,9 @@ import { createMatcherAgent, requestMatch } from '../agents/matcher.js';
 import { classifyTicket } from '../classifiers/article-classifier.js';
 
 export const RESOLVE_TICKET_WORKFLOW_ID = 'resolve-ticket';
-export interface TicketDeps extends Partial<Pick<Tier3Deps, 'match' | 'judge' | 'signal'>> {
+export interface TicketDeps extends Partial<
+  Pick<Tier3Deps, 'match' | 'judge' | 'signal' | 'beforeChatCall'>
+> {
   rules?: typeof evaluateRules;
   classifier?: typeof classifyTicket;
   pricing?: Pricing;
@@ -94,6 +96,7 @@ export function tier3Deps(
   let judge: ReturnType<typeof createJudgeAgent> | undefined;
   return {
     signal: deps.signal,
+    beforeChatCall: deps.beforeChatCall,
     match:
       deps.match ??
       ((input, signal) => requestMatch((matcher ??= createMatcherAgent(matcherModel!)), input, signal)),

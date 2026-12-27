@@ -27,12 +27,14 @@ async function smoke() {
 }
 
 if (process.argv[2] === 'smoke') await smoke();
-else if (process.argv[2] === 'judge') {
+else if (process.argv[2] === 'judge' || process.argv[2] === 'batch') {
+  const plan = process.argv[2] === 'judge' ? ['--compare', 'judge'] : ['--tiers', '3'];
   process.argv = [
     ...process.argv.slice(0, 2),
     '--local-subscription',
-    '--compare',
-    'judge',
+    ...plan,
+    '--concurrency',
+    '1',
     '--matcher-model',
     CODEX_MODEL,
     '--judge-model',
@@ -40,4 +42,4 @@ else if (process.argv[2] === 'judge') {
     ...process.argv.slice(3),
   ];
   await import('../src/cli/eval.js');
-} else throw new Error('Choose smoke or judge');
+} else throw new Error('Choose smoke, batch or judge');
