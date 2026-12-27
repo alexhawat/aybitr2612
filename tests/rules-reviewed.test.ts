@@ -43,6 +43,12 @@ it.each(suites)(
         deferredKnown.push(row.ticketId);
       } else {
         expect(isExact(row, label), row.ticketId).toBe(true);
+        expect(row).toMatchObject({
+          reasoning: expect.stringMatching(/\S/),
+          matchedConditions: expect.arrayContaining([
+            expect.objectContaining({ evidence: expect.stringMatching(/\S/) }),
+          ]),
+        });
       }
     }
     expect(deferredKnown.sort()).toEqual([...modelOnly].sort());

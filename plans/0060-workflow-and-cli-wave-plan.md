@@ -258,3 +258,7 @@ Rules and verified matching are the provisional default. Prefer GPT-6 Luna, then
 ## Single-ticket input in [PR #69](https://github.com/alexhawat/aybitr2612/pull/69)
 
 The [paste command](../README.md#paste-one-ticket) reads one ticket from standard input and uses the existing resolver, validation and paired output writer. The CLI accepts `-` in place of a file. Batch files still require JSON arrays. Tests cover quoted Markdown escapes, raw logs, invalid and multiple tickets, and INC-57931 through R20.
+
+## Match explanations in EXPLAIN_PR
+
+Both paste commands print the detailed explanation and original resolution steps. File runs keep their compact summary and save the detailed results in JSON. See the [output guide](../README.md#what-a-match-shows).

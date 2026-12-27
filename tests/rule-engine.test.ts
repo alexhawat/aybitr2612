@@ -81,3 +81,19 @@ it('suppresses decisions on conflict and disables all rule work in off mode', ()
   });
   expect(votes({ kind: 'none' })).toEqual([]);
 });
+
+it('restores CRLF inside a matched condition and records the primary explanation', () => {
+  const multiline = {
+    ...first,
+    all: [/alpha \n {3}beta/],
+    conditionNames: ['Diagnostic'],
+    reasoning: 'The two markers agree.',
+  };
+  const result = evaluate(ticket, [multiline], kb, 'decide');
+  expect(result).toMatchObject({
+    explanation: {
+      reasoning: multiline.reasoning,
+      matchedConditions: [{ condition: 'Diagnostic', evidence: 'alpha \r\n   beta' }],
+    },
+  });
+});

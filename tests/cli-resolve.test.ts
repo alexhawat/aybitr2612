@@ -173,7 +173,11 @@ it('resolves one pasted ticket in memory with the same workflow and metadata', (
   expect(output().run.ticketsFile).toBe('-');
   expect(output().results).toMatchObject([{ ticketId: 'INC-57931', status: 'matched', articleId: 'KB-006' }]);
   expect(existsSync(out + '.metrics.json')).toBe(true);
-  expect(result.stdout).not.toContain('PRIMARY KEY');
+  expect(result.stdout).toContain('Primary key constraint — Violation of PRIMARY KEY');
+  expect(result.stdout).toContain('Lake copy activity — Copy data from Data Lake to DWH');
+  expect(result.stdout).toMatch(/Evidence[\s\S]+Reasoning[\s\S]+Resolution/);
+  expect(result.stdout).toContain('SQL 2627 on the sink');
+  expect(result.stdout).toContain('3. Rerun the incremental load.');
 }, 25000);
 
 it('rejects multiple pasted tickets before writing output', () => {
@@ -181,4 +185,14 @@ it('rejects multiple pasted tickets before writing output', () => {
   expect(result.status).toBe(2);
   expect(result.stderr).toContain('Expected one ticket');
   expect(existsSync(out)).toBe(false);
+}, 25000);
+
+it('keeps a single-row file compact but records the explanation in JSON', () => {
+  const result = invoke([ticket('INC-57931')]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).not.toMatch(/PRIMARY KEY|Evidence|Reasoning|Resolution/);
+  expect(output().results[0]).toMatchObject({
+    reasoning: expect.stringContaining('duplicate business key'),
+    matchedConditions: expect.arrayContaining([{ condition: 'SQL error', evidence: 'SqlErrorNumber=2627' }]),
+  });
 }, 25000);

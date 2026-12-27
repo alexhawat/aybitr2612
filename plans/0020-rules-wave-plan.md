@@ -243,3 +243,7 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 | 03 §Rule table | W3, W4 |
 | 03 §Required tests | W1, W4 |
 | 01 §RuleOutcome | W2 |
+
+## Match explanations in EXPLAIN_PR
+
+All 24 rules supply deterministic explanations, named matches and guard checks. Across the 84 public cases, decisions, hints, original evidence spans and disabled outcomes match the preceding implementation. See the [output guide](../README.md#what-a-match-shows).

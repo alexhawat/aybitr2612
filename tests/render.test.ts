@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { formatTicketDetails, terminalText } from '../src/lib/ticket-details.js';
 import { ticket } from './fixtures/tickets.js';
 import snapshot from '../data/kb-articles.json';
 import type { Trail, ParsedTicket } from '../src/lib/schemas.js';
@@ -120,6 +121,8 @@ it('summarizes classifier decisions from descriptions and defers unresolved hint
     summary: articles[25]!.title + ' - ' + 'x'.repeat(200),
   });
   expect(row).not.toHaveProperty('evidence');
+  expect(formatTicketDetails(row)).toContain('The classifier supplied scores only.');
+  expect(formatTicketDetails(row)).toContain('ranked KB-026 first with probability 1');
   const trail = { classifier: { ...common, kind: 'hint', reason: 'veto' } } as const;
   const deferred = renderResult({ ...base, tiers: [2], trail });
   expect(deferred).toMatchObject({ status: 'deferred', trail, flags: { lowConfidence: false } });
@@ -136,7 +139,14 @@ it('uses final verified spans and distinguishes matcher from changed judge answe
     trail: { matcher, verify: { route: 'render', reasons: [], candidates } },
   });
   expect(direct).toMatchObject({ ...first, summary: matcher.summary, decidedBy: 'matcher' });
-  expect(renderResult({ ...base, trail: judgement })).toMatchObject({
+  expect(formatTicketDetails(direct)).toContain('Reasoning\n  Network');
+  expect(formatTicketDetails(direct)).toContain('“First”  result\\u000d\\u000asecond line');
+  const judged = renderResult({ ...base, trail: judgement });
+  const details = formatTicketDetails(judged);
+  expect(details).toContain('Reasoning\n  Date\n  Judge — Invalid date');
+  expect(details).not.toContain('Network');
+  expect(details).toContain('1. ' + terminalText(articles[10]!.resolution_steps[0]!));
+  expect(judged).toMatchObject({
     ...second,
     decidedBy: 'matcher+judge',
     summary: articles[10]!.title,
@@ -162,6 +172,8 @@ it('distinguishes rejection, unavailability and direct none for a wrapper', () =
     nearest: { articleId: 'KB-015', articleTitle: articles[14]!.title, rejectedBecause: 'Offline' },
   });
   expect(JSON.stringify(row)).not.toContain('resolutionSteps');
+  expect(formatTicketDetails(row)).toContain('Rejected KB-015 — Offline');
+  expect(formatTicketDetails(row)).not.toMatch(/Resolution|Evidence/);
   trail.judge = { accepted: null, unavailable: true, verdicts: [{ ...rejected, outcome: 'unavailable' }] };
   const failure = renderResult({ ...base, ticket: t, trail });
   expect(failure).toMatchObject({ status: 'failed', trail, flags: { lowConfidence: true } });
@@ -225,4 +237,11 @@ it('limits direct warnings to disabled judging and handles exhausted evidence', 
     error: 'No verified candidates',
     trail: failed,
   });
+});
+
+it('escapes terminal controls without changing source text', () => {
+  expect(terminalText('keep\u001b[31m\r\u202e')).toBe('keep\\u001b[31m\\u000d\\u202e');
+  const failed = renderFailure('T', 'Timeout', true);
+  expect(formatTicketDetails(failed)).toContain(failed.action);
+  expect(formatTicketDetails(failed)).not.toContain('Resolution');
 });
