@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The evaluation command is planned for [0070](plans/0070-evaluation-wave-plan.md). Default model IDs await qualification.
+**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. Default model IDs await qualification.
 
 ## Check the current checkout
 
@@ -70,6 +70,12 @@ Expect 29 selections and five deferrals. To try the model path, follow these ste
 4. Inspect the terminal summary and `out/results.json`. Timings, calls and audit data go to `out/results.json.metrics.json`. Check individual failures even when the command succeeds.
 
 **Data handling.** Model calls send ticket content and article information to configured providers. Use inputs approved for that purpose. `--offline-kb` selects the local article snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
+
+## Evaluate reviewed tickets
+
+Run `npm run eval -- --tiers 1` without credentials to score the 34 reviewed development tickets. The command prints exact accuracy, coverage, errors and deferrals. Detailed JSON reports under `out/eval/` include predictions and ticket-level measurements. Keep them private.
+
+The default set is `dev`. A missing or unreviewed set stops the command before inference, including when you request `--set all`. Comparisons are independent dev runs. `npm run eval -- --tune` makes repeated provider calls and can update `eval/thresholds.json` after a successful dev recheck.
 
 ## Tier controls
 

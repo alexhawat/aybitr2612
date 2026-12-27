@@ -11,7 +11,7 @@ parallel_with: []
 **Status:** Draft. Awaiting 0060 on `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0070-evaluation` · one worktree, one PR into `test`
+**Base:** `test` @ `1aa60cf3dee0c3b81e4c727f2b29774d914596eb` · **Branch:** `wave/0070-evaluation` · one worktree, one PR into `test`
 **Source:** spec 08 (all), spec 07 §Commands and flags (eval), spec 06 §Measurements and audit
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W4.R`) · `wave-verifier` (WV)
 **Live gates:** none (every test uses stubbed models; live runs belong to 0080)
@@ -38,7 +38,9 @@ Everything here is tested with stubbed models. Running it against real models is
 - **Evaluation:** `src/lib/eval/datasets.ts`, `src/lib/eval/tune.ts`, `src/lib/eval/compare.ts`, `src/lib/eval/report.ts` (all new)
 - **Command:** `src/cli/eval.ts`
 - **Tests (W1 / `Wn.R`):** `tests/scoring.test.ts`, `tests/eval-datasets.test.ts`, `tests/eval-tune.test.ts`, `tests/eval-compare.test.ts`
-- **Docs:** `docs/BUILD_PLAN.md`
+- **Integration:** `src/lib/config.ts` exports the classifier model IDs. `src/lib/tier3.ts` and `src/mastra/workflows/resolve-ticket.ts` preserve the first valid matcher answer before repair. Comparison helpers live in `src/lib/eval/comparison-tables.ts` and `src/lib/eval/judge-replay.ts`.
+- **Verification:** `tests/fixtures/predictions.ts`, `tests/eval-cli.test.ts`, `tests/tier3.test.ts`. Root the dataset ignore in `.prettierignore` so evaluation source receives formatting checks.
+- **Docs:** `README.md`, `plans/README.md`, `docs/BUILD_PLAN.md`
 
 ## Docs ↔ code reconciliation
 
@@ -110,6 +112,8 @@ Serial within.
 - [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Confirm the installed `runEvals` signature and how a workflow target is passed. **W0.3** List spec 08 §Required tests as test names.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
+
+Baseline CI passed. Offline evaluation proceeded after #40 merged, with the separate live checks still pending. Mastra requires at least one scorer. The registered batch workflow receives only the tickets path and configuration. The scorer closes over the reviewed labels and computes exact accuracy from the batch output.
 
 ## Wave W1 — RED suite
 
@@ -186,7 +190,9 @@ Serial within.
 - [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
 - [ ] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Pass on `a16423bed022162bba1023a3d1a035b084fabab6`. Full offline CI passed 380 tests. Rules selected 29 of 34 development tickets, deferred five and made zero calls. Replay scores were 34/34, 4/34 and 0/34. The challenge set stopped with exit 2 naming the missing reviewed labels. All five comparisons used stubs, with no change to thresholds. Evidence under `out/evidence/0070-evaluation/` includes the CLI logs, replay scores and stub comparison tables.
+
+Temporary expected failures were verified with focused test runs. The repository marker check intentionally rejects intermediate red suites, so full CI ran after activation. No live model or holdout evaluation was performed.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|

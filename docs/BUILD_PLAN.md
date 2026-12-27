@@ -9,9 +9,10 @@ The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](
 - **Stage 2, KB loading.** The loader and [local server](../README.md#test-a-new-kb-article-locally) work. The classifier question and matcher schema accept newly loaded IDs. The [ticket loader and parser](../plans/0010-load-and-parse-wave-plan.md) retain positions, duplicate IDs and original text. The CLI routes valid rows and retains failures in order.
 - **Stages 4 and 6, agent calls.** Explicit native structured output, Zod validation and [five-model smoke tests](../README.md#live-model-smoke-tests) with the API path are available. A local-only subscription path sits in `src/local/`, outside the resolver; `resolve` activates it only with `--local-subscription`. [Tier 3](../plans/0040-matcher-verify-judge-wave-plan.md) verifies evidence, checks candidates in order and shares one matcher repair between invalid structure and exhausted evidence. Full live qualification remains open.
 - **Stage 3, original labels.** [Original review](../eval/golden.md) complete. The [Set 2 proposals](../eval/golden-set2-proposed.md) still require independent human review.
+- **Stage 5, scoring.** On the reviewed development set, `npm run eval -- --tiers 1` scored 29/34 exact with five deferrals, no false matches and no failures. Tiers 2 and 3 were disabled. Model qualification and independent evaluation remain open.
 - **Stage 8, classifier.** The [tier 2 classifier](../plans/0030-classifier-wave-plan.md) uses native OpenAI Decisions or TypeSafe Jev. Offline tests cover request fields, probability validation, thresholds and rule vetoes. Live decision provider qualification remains open.
 
-The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) runs end to end. Evaluation follows in plan 0070.
+The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) runs end to end. The [evaluation command](../plans/0070-evaluation-wave-plan.md) scores reviewed datasets and supports dev-only tuning and comparisons.
 
 ## Remaining milestones
 
