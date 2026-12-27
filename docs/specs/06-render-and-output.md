@@ -4,17 +4,19 @@ Render is deterministic. Use the primary trail and the KB version loaded for thi
 
 ## Status and next action
 
-Apply the first matching row. A wrapper is identified by the parsed `flags.wrapperOnly`.
+Apply the first matching row. A selection needs the child error when the parsed `flags.wrapperOnly` is set **or** the selected article is child-diagnostic. Rendering and result validation share one helper, [`requiresChildError`](../../src/lib/child-diagnostic.ts), so they cannot disagree.
+
+An article is child-diagnostic when its resolution steps send the engineer to the child run for the real error and then back to the knowledge base, and it offers no fix of its own. The reviewed list is KB-009 and KB-016. KB-010 is not on it: it lists its own fixes per cause. The list is reviewed like a tier 1 rule. A new article renders as `matched` until someone checks it against this criterion and adds its ID to the list, with a test.
 
 | Condition | Status | `action` |
 | --- | --- | --- |
 | Processing failed, including an inconclusive required judge check with no acceptance | `failed` | Give a specific recovery step, such as retrying the unavailable check |
-| Article selected for a pure wrapper | `needs_child_error` | Open the failed child run and run the resolver on its underlying error |
+| Article selected for a pure wrapper, or a child-diagnostic article selected | `needs_child_error` | Open the failed child run and run the resolver on its underlying error |
 | Any other article selected | `matched` | Omit except for the notes below |
 | Selected tiers exhausted without a decision and tier 3 omitted | `deferred` | Run with tier 3 enabled or request manual review |
 | Tier 3 successfully concluded that no article fits | `no_match` | For a pure wrapper, obtain the child error and resubmit. Otherwise escalate for engineering review and possible KB coverage |
 
-For a matched KB-010 or KB-016, copy the first resolution step into `action` to direct the reader to the compute output or child run. For a KB-017 timeout in `Wait for non-empty file`, use the step that checks whether the export was written (step 3 in the snapshot). Omit the note if the corresponding step no longer exists.
+For a matched KB-010, copy the first resolution step into `action` to direct the reader to the compute output. KB-016 needs no note: it always carries the child-run action above. For a KB-017 timeout in `Wait for non-empty file`, use the step that checks whether the export was written (step 3 in the snapshot). Omit the note if the corresponding step no longer exists.
 
 ## Field provenance
 
@@ -98,7 +100,8 @@ For standard input, show **Hints** only for `kind: hint` in the primary trail. P
 ## Required tests
 
 - Validate the complete example and fixtures for the other four statuses. Assert exact KB steps, no fix on failure or abstention, and correct action for all three special articles.
-- Check KB-009 wrappers INC-76510, INC-39260 and INC-92238, named failures INC-38140 and INC-26226, a wrapper with no fit, and INC-16328 with a real leaf error.
+- Check KB-009 wrappers INC-76510, INC-39260 and INC-92238, the KB-016 parent INC-38140 (`needs_child_error`), the named failure INC-26226 (`matched`), a wrapper with no fit, and INC-16328 with a real leaf error.
+- For KB-009 and KB-016, check every selection route (rule, classifier, matcher, matcher with judge) on a ticket that is not a pure wrapper: each gives `needs_child_error` with the action. An article added at run time with similar steps stays `matched`.
 - Switch from a rejected first article to a second one and check its title, reasoning and original quote including curly quotes, CRLF and repeated spaces. Cover missing evidence, guard-only rules, description-only summaries, late failures and abstentions with and without a rejection.
 - Force out-of-order completion, duplicates, an invalid row and an empty batch. Reconcile all totals and positions. Simulate a write failure with an existing valid output.
 - Verify that deferrals count toward total inputs but never toward deciders or failures. Check stage timings under concurrency, cached pricing, missing rates and retry costs.

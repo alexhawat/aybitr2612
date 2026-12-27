@@ -85,7 +85,7 @@ describe('repository data', () => {
     const labels = ExpectedLabelsSchema.parse(readJson('eval/golden.json'));
     expect(labels).toHaveLength(34);
     const count = (status: string) => labels.filter((l) => l.expected_status === status).length;
-    expect([count('matched'), count('needs_child_error'), count('no_match')]).toEqual([27, 3, 4]);
+    expect([count('matched'), count('needs_child_error'), count('no_match')]).toEqual([26, 4, 4]);
     expect(labels.every((l) => l.reviewed_by && l.reviewed_at)).toBe(true);
   });
 
@@ -635,9 +635,11 @@ describe('boundary checks', () => {
   const articles = ArticlesSchema.parse(readJson('data/kb-articles.json'));
   const article = articles.find((a) => a.id === hit.articleId)!;
   const ticket = { ...parsedTicket, rawText: evidence };
+  // KB-009 is child-diagnostic, so every selection of it needs the child error.
   const selection = {
     ...base,
-    status: 'matched',
+    status: 'needs_child_error',
+    action: 'Open the failed child run and run the resolver on its underlying error.',
     articleId: article.id,
     articleTitle: article.title,
     resolutionSteps: article.resolution_steps,
@@ -697,11 +699,28 @@ describe('boundary checks', () => {
       { ...classified, trail: { rules, classifier: decided } },
       { ...classified, articleId: 'KB-001' },
       { ...classified, evidence },
-      { ...classified, status: 'needs_child_error' },
+      { ...classified, status: 'matched', action: undefined },
       { ...deferred, trail: { classifier: { ...hint, top: [{ articleId: 'KB-999', probability: null }] } } },
     ])
       expect(() => check(row)).toThrow();
     expect(() => checkTicketResult(TicketResultSchema.parse(direct), parsedTicket, articles)).toThrow();
+  });
+  it('ties the wrapper status to the selected article as well as the parsed flag', () => {
+    const other = articles.find((a) => a.id === 'KB-016')!;
+    const decidedOther = {
+      ...decided,
+      articleId: other.id,
+      top: [{ ...decided.top[0]!, articleId: other.id }, ...decided.top.slice(1)],
+    };
+    const child = {
+      ...classified,
+      articleId: other.id,
+      articleTitle: other.title,
+      resolutionSteps: other.resolution_steps,
+      trail: { classifier: decidedOther },
+    };
+    expect(() => check(child)).not.toThrow();
+    expect(() => check({ ...child, status: 'matched', action: undefined })).toThrow('Wrong wrapper status');
   });
   it('requires nearest to agree with the rejection and KB', () => {
     const nearest = { articleId: article.id, articleTitle: article.title, rejectedBecause: rejected.reason };

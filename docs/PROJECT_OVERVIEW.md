@@ -18,7 +18,7 @@ Three tickets report a duplicate key. The target object and key shape determine 
 
 In INC-16328 the loop reports a failed child, but the message continues with a SQL routing timeout. The engineer can use KB-014. INC-76510 stops at a repeated inner-activity failure. KB-009 tells the engineer how to find the missing error, so the status is `needs_child_error`.
 
-INC-38140 names the failed Central middleware run and says the data mart still ran. KB-016 explains that deliberate parent failure and identifies what to rerun. The reviewed status is `matched`.
+INC-38140 names the failed Central middleware run and says the data mart still ran. KB-016 explains that deliberate parent failure and identifies what to rerun, but its first step is to open the child run and get the actual error. The status is `needs_child_error`, as for KB-009. It was reviewed as `matched` on 2026-12-26 and changed on 2026-12-27 ([decision D11](DECISIONS.md)).
 
 ## No error text
 

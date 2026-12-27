@@ -74,7 +74,6 @@ it('renders three KB-009 wrappers with all steps and no inferred leaf', () => {
 });
 it('renders named failures and the SQL leaf as matches', () => {
   for (const [id, index] of [
-    ['INC-38140', 16],
     ['INC-26226', 10],
     ['INC-16328', 14],
   ] as const) {
@@ -92,6 +91,77 @@ it('renders named failures and the SQL leaf as matches', () => {
     else expect(row).toHaveProperty('action', article.resolution_steps[0]);
   }
 });
+
+const childAction = 'Open the failed child run and run the resolver on its underlying error.';
+const kb = (id: string) => articles.find((a) => a.id === id)!;
+function matched(articleId: string, judged = false): Trail {
+  const candidate = { articleId, reasoning: 'Parent reports the child failed', evidence: quote };
+  const chosen = { answer: articleId, summary: 'Parent failure.', candidates: [candidate], confidence: 1 };
+  if (!judged) return { matcher: chosen, verify: { route: 'render', reasons: [], candidates: [candidate] } };
+  return {
+    matcher: chosen,
+    verify: { route: 'judge', reasons: [], candidates: [candidate] },
+    judge: {
+      verdicts: [{ articleId, outcome: 'accepted', reason: 'Explains the parent' }],
+      accepted: articleId,
+      unavailable: false,
+    },
+  };
+}
+function classified(articleId: string): Trail {
+  return {
+    classifier: {
+      kind: 'decided',
+      articleId,
+      top: [
+        { articleId, probability: 0.97 },
+        { articleId: 'KB-001', probability: 0.01 },
+      ],
+      provider: 'openai',
+      modelId: 'gpt-6-luna',
+    },
+  } as Trail;
+}
+
+it('asks for the child error whenever a child-diagnostic article is selected', () => {
+  // The ticket is not a pure wrapper: the status comes from the article alone.
+  for (const id of ['KB-009', 'KB-016'])
+    for (const trail of [rule(id, quote), matched(id), matched(id, true), classified(id)]) {
+      const row = renderResult({ ...base, trail });
+      expect(row).toMatchObject({
+        status: 'needs_child_error',
+        articleId: id,
+        action: childAction,
+        resolutionSteps: kb(id).resolution_steps,
+      });
+    }
+  // INC-38140 is the reviewed development case for KB-016.
+  const t = parsed('INC-38140');
+  const row = renderResult({ ...base, ticket: t, trail: rule('KB-016', t.rawText.slice(-30)) });
+  expect(row).toMatchObject({ status: 'needs_child_error', articleId: 'KB-016', action: childAction });
+});
+
+it('keeps ordinary articles, KB-010 and unreviewed new articles as matches', () => {
+  for (const id of ['KB-010', 'KB-014', 'KB-006', 'KB-015'])
+    for (const trail of [rule(id, quote), matched(id)])
+      expect(renderResult({ ...base, trail })).toMatchObject({ status: 'matched', articleId: id });
+  // A new article is not child-diagnostic until it is reviewed and listed, whatever its steps say.
+  const added = {
+    ...kb('KB-016'),
+    id: 'KB-028',
+    title: 'New parent wrapper',
+    resolution_steps: ['Open the child run and get the actual error.'],
+  };
+  const row = renderResult({ ...base, articles: [...articles, added], trail: matched('KB-028') });
+  expect(row).toMatchObject({ status: 'matched', articleId: 'KB-028' });
+  expect(row).not.toHaveProperty('action');
+});
+
+it('still treats a pure wrapper as needing the child error for any selected article', () => {
+  const row = renderResult({ ...base, ticket: parsed('test', true), trail: classified('KB-014') });
+  expect(row).toMatchObject({ status: 'needs_child_error', articleId: 'KB-014', action: childAction });
+});
+
 it('uses the export check only on a wait timeout when present', () => {
   const raw = parsed('INC-65642');
   const t = {

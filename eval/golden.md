@@ -3,10 +3,11 @@
 Source: `hitl/aybi-ground-truth-review.raw.jsonl`, the review of the proposed labels in `eval/expected.json`. Reviewed by Alex on 2026-12-26.
 
 - **Total:** 34
-- **matched:** 27
-- **needs_child_error:** 3
+- **matched:** 26
+- **needs_child_error:** 4
 - **no_match:** 4
 - **Changed in review:** 1 (INC-38140: `needs_child_error` to `matched`)
+- **Amended after review:** 1 (INC-38140 back to `needs_child_error` on 2026-12-27, under the child-diagnostic policy; see [label amendments](label-amendments.json))
 
 | # | Ticket | Status | Article | Changed | Notes |
 |---:|---|---|---|---|---|
@@ -22,7 +23,7 @@ Source: `hitl/aybi-ground-truth-review.raw.jsonl`, the review of the proposed la
 | 10 | `INC-86387` | `matched` | KB-002 |  | Transient source Flight SQL endpoint timeout during evening incremental window. |
 | 11 | `INC-17602` | `matched` | KB-011 |  | Zero-date string in staging view; '0000-00-00 00:00:00' is explicitly cited in KB-011. |
 | 12 | `INC-76510` | `needs_child_error` | KB-009 |  | Wrapper error only — root cause is in the child activity run inside Switch; flag that child run error is required. |
-| 13 | `INC-38140` | `matched` | KB-016 | Yes | Deliberate parent fail-at-the-end wrapper; root cause is in the Central MW child pipeline run. |
+| 13 | `INC-38140` | `needs_child_error` | KB-016 | Yes, then amended | Deliberate parent fail-at-the-end wrapper; root cause is in the Central MW child pipeline run. |
 | 14 | `INC-14914` | `matched` | KB-008 |  | Missing EXECUTE grant on adm.udp_InsertWatermark. |
 | 15 | `INC-21265` | `matched` | KB-004 |  | Dropped SQL connection (error number 0) while querying upload view for Central. |
 | 16 | `INC-66838` | `matched` | KB-002 |  | Transient source Flight SQL timeout during evening load window. |

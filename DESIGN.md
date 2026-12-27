@@ -24,7 +24,7 @@ Tickets + validated KB
 
 **An empty error with a useful duration.** INC-52445 describes a full table copy that ran for almost a week. The leaf error ends without an explanation. The combination of the operation, duration and empty error tail matches the timeout signature in KB-024. The rule stops the search and the engineer gets the article’s troubleshooting steps. An empty message by itself would be weak evidence.
 
-**A parent reporting failure.** INC-76510 reports that a Switch activity failed. The wrapper omits the underlying child error. The resolver selects KB-009 with `needs_child_error`. Reporting the parent as the root cause would leave the engineer working on the wrong pipeline.
+**A parent reporting failure.** INC-76510 reports that a Switch activity failed. The wrapper omits the underlying child error. The resolver selects KB-009 with `needs_child_error`. Reporting the parent as the root cause would leave the engineer working on the wrong pipeline. The status comes from either of two facts: the parser saw only the literal wrapper sentence, or the selected article is one of the two reviewed child-diagnostic articles, KB-009 and KB-016, whose steps only send the engineer to the child run and back to the knowledge base. A new article of that kind renders as `matched` until it is reviewed and added to [that list](src/lib/child-diagnostic.ts).
 
 **A misleading duplicate key.** INC-85642 has a familiar SQL error on the watermark table. The duplicate-key articles describe other tables. Rules alone return `deferred`. With chat enabled the matcher can examine the catalogue and propose an abstention. The reviewed outcome is `no_match`. A timeout or invalid model response is a processing failure and cannot establish that the KB lacks an answer.
 
@@ -40,7 +40,7 @@ Tickets + validated KB
 
 ## Evidence and limits
 
-**The [independent API run](docs/EVALUATION.md#frozen-api-evaluation) scored 60/64 (93.75%).** Tier 1 decided three cases. Luna handled 61. All 54 article selections and ten abstentions were correct, but four pure wrappers were reported as matches without requesting the child error. The parser supplies that flag to the renderer. These synthetic results suggest checking wrapper recognition and budgeting for more model calls than the development sets imply.
+**The [independent API run](docs/EVALUATION.md#frozen-api-evaluation) scored 60/64 (93.75%).** Tier 1 decided three cases. Luna handled 61. All 54 article selections and ten abstentions were correct, but four pure wrappers were reported as matches without requesting the child error. At that revision only the parser's literal wrapper flag set the status. A later change also sets it from the selected article; that change has no independent score. These synthetic results suggest checking wrapper recognition and budgeting for more model calls than the development sets imply.
 
 Rules were written using the development tickets. On those 34 tickets the rules-only run made 29 decisions, all correct, and deferred five. That is 85.29% exact accuracy over all inputs. One deferral had a known article and four required abstention. Set 2 also influenced rule design. After the [rule updates](docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes), Tier 1 decided 34 of its 50 tickets correctly and deferred 16. The [evaluation appendix](docs/EVALUATION.md) explains every deferral and distinguishes measured results from planned experiments.
 

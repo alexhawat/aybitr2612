@@ -44,9 +44,11 @@ Whitespace and quotation marks can change in a model response. Compare normalise
 
 Generating a tailored fix risks adding actions outside the approved article. Returning the article's steps unchanged makes the proposal auditable.
 
-## D11. Use ticket evidence to detect a pure wrapper
+## D11. Detect a wrapper from ticket evidence or a child-diagnostic article
 
-Several articles share wrapper tags. The review changed INC-38140 to `matched` because the message identifies the failed middleware run. INC-26226 also identifies a specific failed job. A generic inner-activity failure still needs child evidence. [Worked examples](PROJECT_OVERVIEW.md) explain the distinction.
+Several articles share wrapper tags. A result is `needs_child_error` when the ticket is a pure wrapper, or when the selected article is child-diagnostic: its steps send the engineer to the child run for the real error and back to the knowledge base, and it offers no fix of its own. KB-009 and KB-016 qualify. KB-010 does not, because it lists its own fixes per cause, so INC-26226 stays `matched`.
+
+The 2026-12-26 review had changed INC-38140 (KB-016) to `matched` because the message identifies the failed middleware run. On 2026-12-27 the owner reversed that, after the independent run returned `matched` for all four tickets that needed a child error. The reversal and the matching Set 2 change (INC-99832) are recorded in [label amendments](../eval/label-amendments.json); the raw review is unchanged. The list is reviewed like a rule: a new article renders as `matched` until someone adds it. [Worked examples](PROJECT_OVERVIEW.md) explain the distinction.
 
 ## D12. Isolate row failures
 

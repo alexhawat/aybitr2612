@@ -117,7 +117,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 
 - [x] **W1.1** `tests/render.test.ts` (`green after W2`), from hand-built trails:
   - each status row; the order when two rows could apply
-  - KB-009 on a pure wrapper gives `needs_child_error`; INC-38140 (KB-016) and INC-26226 (KB-010) give `matched` with the note
+  - KB-009 on a pure wrapper gives `needs_child_error`; INC-26226 (KB-010) gives `matched` with the note. Since 2026-12-27 INC-38140 (KB-016) gives `needs_child_error`: KB-009 and KB-016 are child-diagnostic (spec 06)
   - the KB-017 wait-timeout note; no note when the step is missing
   - a matched result carries the article steps exactly and in order
   - summary text for rule, classifier, matcher, judge acceptance and judge rejection

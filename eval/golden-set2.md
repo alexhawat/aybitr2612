@@ -1,6 +1,6 @@
 # Set 2 reviewed labels
 
-The private HITL export confirms all 50 [proposals](golden-set2-proposed.json) on 2026-12-27. No status or article selection changed. The [scoring file](golden-set2.json) contains 40 matches, two wrappers requiring a child error and eight abstentions. Use these cases for regression testing. They informed rule design.
+The private HITL export confirms all 50 [proposals](golden-set2-proposed.json) on 2026-12-27. No status or article selection changed in that review. One status was amended afterwards: INC-99832 (KB-016) from `matched` to `needs_child_error`, under the child-diagnostic policy recorded in [label amendments](label-amendments.json). The [scoring file](golden-set2.json) now contains 39 matches, three cases requiring a child error and eight abstentions. Use these cases for regression testing. They informed rule design.
 
 | Ticket | Reviewed status | KB articles |
 |---|---|---|
@@ -29,7 +29,7 @@ The private HITL export confirms all 50 [proposals](golden-set2-proposed.json) o
 | INC-16261 | `matched` | KB-026 |
 | INC-29331 | `matched` | KB-010 |
 | INC-57726 | `matched` | KB-012 |
-| INC-99832 | `matched` | KB-016 |
+| INC-99832 | `needs_child_error` | KB-016 |
 | INC-33362 | `matched` | KB-018 |
 | INC-78584 | `matched` | KB-020 |
 | INC-84175 | `matched` | KB-001 |

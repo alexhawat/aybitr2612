@@ -157,7 +157,7 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 - [x] **W1.3** `tests/rules-regression.test.ts` (`green after W4`):
   - on `eval/golden.json`: no wrong decision; the decided set is exactly the 34 IDs minus INC-21889, INC-84115, INC-18108, INC-85642 and INC-61993
   - the primary rule ID per expected article
-  - R14 selects the three KB-009 wrappers; INC-16328 selects R17; INC-38140 and INC-26226 stay named failures
+  - R14 selects the three KB-009 wrappers; INC-16328 selects R17; INC-38140 and INC-26226 stay rule decisions for KB-016 and KB-010 (the status of INC-38140 is `needs_child_error` since 2026-12-27, set at render time, not by the rule)
   - INC-84115 yields no hit; a matching R18 ticket with an integration-runtime category yields a vetoed hint
 - [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for the rule engine and table`.
 
