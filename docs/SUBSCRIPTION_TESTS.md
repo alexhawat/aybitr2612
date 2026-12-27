@@ -47,7 +47,9 @@ Use both local logins described above. Run the two commands sequentially from th
 (
   set -e
   export OPENAI_AUTH=subscription ANTHROPIC_AUTH=subscription
-  export OPENAI_API_KEY='' ANTHROPIC_API_KEY='' TYPESAFE_AI_API_KEY=''
+  export OPENAI_API_KEY=''
+  export ANTHROPIC_API_KEY=''
+  export TYPESAFE_AI_API_KEY=''
   C=anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
   G=openai/gpt-5.6-luna
   npm run eval -- --local-subscription --concurrency 1 --compare models --judge auto \
