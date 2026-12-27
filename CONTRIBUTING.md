@@ -39,6 +39,7 @@ mergeCraft reviews every pull request into `test` (`.github/workflows/mergecraft
 - Without a credential it fails on purpose, so a required check can never pass on a pull request nobody reviewed.
 - It runs under `pull_request_target`, so GitHub takes the workflow from `main`. A change to the workflow takes effect after it reaches `main`.
 - It does not run again on `test` into `main`: everything there has already been reviewed.
+- Its settings are in `.mergecraft/config.yaml`, also read from `main`. `trust.selfReview: full` lets a same-repository pull request reach a passing verdict; without it every run ends `neutral`, which blocks. The reviewer cannot push, run commands, approve or merge.
 
 ## Size and complexity limits
 
