@@ -147,7 +147,7 @@ Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the in
 **Owner:** `wave-plan-executor` · operator (gate `label-review`) · **Docs:** `eval/golden-set2.md`
 
 - [x] **W2.1** `scripts/review-to-labels.ts` (D1). W1.1 passes; turn it green.
-- [ ] **W2.2** Operator reviews the 50 proposals with the `hitl/` workflow and commits the raw review file.
+- [ ] **W2.2** Operator reviews the 50 proposals with the [Set 2 HITL workflow](../hitl/README.md) from [PR #49](https://github.com/alexhawat/aybitr2612/pull/49) and commits the raw review file.
 - [ ] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
 - [ ] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
 
