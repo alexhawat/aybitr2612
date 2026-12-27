@@ -132,21 +132,21 @@ it('R12 requires both parts of the named compute failure', () => {
     'Workload failed, see run output for details',
   ]);
 });
-it.fails('R13 requires the final Central child failure [green after W4]', () => {
+it('R13 requires the final Central child failure', () => {
   const fail = 'Fail - Central MW Daily Load';
   minimal('R13', [child], [fail]);
   check('R13', { signals: [child], steps: [fail, 'Other'] }, false);
 });
-it.fails('R14 requires a pure wrapper ending at Switch below ForEach [green after W4]', () => {
+it('R14 requires a pure wrapper ending at Switch below ForEach', () => {
   minimal('R14', [wrapper], ['ForEach dataset', 'Switch']);
   check('R14', { signals: [wrapper], steps: ['Switch', 'ForEach dataset'] }, false);
 });
-it.fails('R15 accepts only a single mart hash [green after W4]', () => {
+it('R15 accepts only a single mart hash', () => {
   minimal('R15', mart);
   minimal('R15', [mart[0]!, object + "dm.sales FACT'", key + '(0123456789ABCDEF)']);
   check('R15', { signals: [...mart.slice(0, 2), key + '(123,456)'] }, false);
 });
-it.fails('R16 pins inclusive duration bounds and rules out pure wrappers [green after W4]', () => {
+it('R16 pins inclusive duration bounds and rules out pure wrappers', () => {
   const steps = [full, copy];
   for (const time of [596160, 613440]) minimal('R16', [], steps, time);
   for (const duration of [596159, 613441]) check('R16', { steps, signals: [], duration }, false);
@@ -154,7 +154,7 @@ it.fails('R16 pins inclusive duration bounds and rules out pure wrappers [green 
     check('R16', { steps, signals: [value], duration: 600000 }, false);
   check('R16', { steps: [copy, full], signals: [], duration: 600000 }, false);
 });
-it.fails('R17 scopes database availability to the target [green after W4]', () => {
+it('R17 scopes database availability to the target', () => {
   for (const step of ['Truncate Staging Table', 'log pipeline start', 'Get Watermark'])
     minimal('R17', [connection, unavailable], [step]);
   minimal('R17', [
@@ -166,7 +166,7 @@ it.fails('R17 scopes database availability to the target [green after W4]', () =
     check('R17', { signals: [connection, unavailable, sink, reason] }, false);
   check('R17', { signals: [connection, unavailable, sink], steps: ['Copy Source'] }, false);
 });
-it.fails('R18 requires a source or fetch network failure and excludes Sink [green after W4]', () => {
+it('R18 requires a source or fetch network failure and excludes Sink', () => {
   for (const step of ['fetch', copy, 'copy_data_to_lake']) minimal('R18', [network], [step]);
   for (const error of [
     network,
@@ -176,13 +176,13 @@ it.fails('R18 requires a source or fetch network failure and excludes Sink [gree
     minimal('R18', [error, source]);
   check('R18', { signals: [network, sink], steps: ['fetch'] }, false);
 });
-it.fails('R19 requires a lone zero SQL number [green after W4]', () => {
+it('R19 requires a lone zero SQL number', () => {
   for (const code of [sql + '0', 'SqlErrorNumber=0']) minimal('R19', [severe, code]);
   for (const code of [sql + '42', 'SqlErrorNumber=9', 'Error code 1104'])
     check('R19', { signals: [severe, sql + '0', code] }, false);
   check('R19', { signals: [severe, sql + '23'] }, false);
 });
-it.fails('R20 restricts multi-part keys to sink staging copies [green after W4]', () => {
+it('R20 restricts multi-part keys to sink staging copies', () => {
   minimal('R20', staging, [dwh]);
   minimal(
     'R20',
@@ -207,19 +207,19 @@ it.fails('R20 restricts multi-part keys to sink staging copies [green after W4]'
   ])
     check('R20', { signals, steps: [dwh] }, false);
 });
-it.fails('R21 requires a Central landing step and a timeout or outage [green after W4]', () => {
+it('R21 requires a Central landing step and a timeout or outage', () => {
   for (const step of ['Send file and Announce', 'Wait for non-empty file'])
     for (const message of ['Activity timed out', 'activity times out', 'The service is unavailable'])
       minimal('R21', [message], [central, step]);
 });
-it.fails('R22 requires Oracle memory exhaustion on a full source copy [green after W4]', () => {
+it('R22 requires Oracle memory exhaustion on a full source copy', () => {
   minimal('R22', oracle, [full, 'Copy']);
   check('R22', { signals: [...oracle, sink], steps: [full, 'Copy'] }, false);
 });
-it.fails('R23 requires an ODS update and a missing column [green after W4]', () => {
+it('R23 requires an ODS update and a missing column', () => {
   minimal('R23', ["Column 'x' not found in any table"], ['Update ODS table']);
 });
-it.fails('R24 requires both catalog conflict signals [green after W4]', () => {
+it('R24 requires both catalog conflict signals', () => {
   for (const signal of ['ReferenceConflict', 'reference conflict'])
     minimal('R24', ['conflicting put-operation from commit', signal]);
 });

@@ -2,7 +2,7 @@
  * Tier 1 rule data. Adding a failure type is one entry plus one test case.
  * Specification: docs/specs/03-rules.md
  */
-import { Central, Full, Sink } from './rule-guards.js';
+import { Central, Full, Sink, Fetch, Source } from './rule-guards.js';
 import type { ParsedTicket } from './schemas.js';
 
 export interface Rule {
@@ -116,5 +116,131 @@ export const RULES: readonly Rule[] = [
       /Transform job execution failed with error state: Terminated/,
       /Workload failed, see run output for details/,
     ],
+  },
+  {
+    id: 'R13',
+    articleId: 'KB-016',
+    articleLastUpdated: '2026-10-21',
+    all: [/see the Central MW child pipeline run for details/],
+    guard: (t) => /^Fail - Central MW .*Load$/.test(t.targetChain.at(-1) ?? ''),
+  },
+  {
+    id: 'R14',
+    articleId: 'KB-009',
+    articleLastUpdated: '2026-11-03',
+    all: [],
+    guard: (t) =>
+      t.flags.wrapperOnly &&
+      t.targetChain.at(-1) === 'Switch' &&
+      t.targetChain.some((s) => /^ForEach\b/.test(s)),
+  },
+  {
+    id: 'R15',
+    articleId: 'KB-005',
+    articleLastUpdated: '2026-10-05',
+    all: [
+      /Violation of PRIMARY KEY constraint 'PK_dm_/,
+      /Cannot insert duplicate key in object 'dm\.[^']+[ _](?:DIM|FACT)'/,
+      /The duplicate key value is \((<HASH>|[0-9A-Fa-f]{16,})\)/,
+    ],
+  },
+  {
+    id: 'R16',
+    articleId: 'KB-024',
+    articleLastUpdated: '2026-09-18',
+    all: [],
+    guard: (t) =>
+      Full(t) &&
+      t.targetChain.at(-1) === 'Copy data to Raw layer' &&
+      t.flags.emptyError &&
+      !t.flags.wrapperOnly &&
+      t.durationSeconds !== null &&
+      t.durationSeconds >= 596160 &&
+      t.durationSeconds <= 613440,
+  },
+  {
+    id: 'R17',
+    articleId: 'KB-014',
+    articleLastUpdated: '2026-11-21',
+    all: [
+      /Cannot connect to SQL Database/i,
+      /is not currently available|Server provided routing information, but timeout already expired/,
+    ],
+    guard: (t) => {
+      const last = t.targetChain.at(-1) ?? '';
+      return (
+        !Source(t) &&
+        !/\bsource\b/i.test(last) &&
+        !/Source database:/i.test(t.innermostError) &&
+        (Sink(t) || /^(?:Truncate Staging Table|Log Pipeline Start|Get Watermark)$/i.test(last))
+      );
+    },
+  },
+  {
+    id: 'R18',
+    articleId: 'KB-015',
+    articleLastUpdated: '2026-12-05',
+    all: [/(?:network-related(?: or instance-specific)?|instance-specific) error occurred/],
+    guard: (t) => !Sink(t) && (Source(t) || Fetch(t)),
+    categoryAreas: ['Source system'],
+  },
+  {
+    id: 'R19',
+    articleId: 'KB-004',
+    articleLastUpdated: '2026-11-02',
+    all: [/A severe error occurred on the current command/, /(?:Sql error number: |SqlErrorNumber=)0(?!\d)/],
+    guard: (t) => !/(?:Sql error number: |SqlErrorNumber=|Error code )[1-9]\d*/.test(t.innermostError),
+  },
+  {
+    id: 'R20',
+    articleId: 'KB-006',
+    articleLastUpdated: '2026-10-01',
+    all: [
+      /Failure happened on 'Sink' side/,
+      /(?:Sql error number: |SqlErrorNumber=)2627(?!\d)/,
+      /Violation of PRIMARY KEY constraint 'PK_(?:stg_|staging_|<SCHEMA>_<ENTITY>')/,
+      /Cannot insert duplicate key in object '(?:(?:stg|staging)\.[^']+|<SCHEMA>\.<ENTITY>)'/,
+      /The duplicate key value is \((?:<TERMINAL>|[A-Za-z0-9_-]+), (?:<BUSINESS_KEY>|[A-Za-z0-9_-]+)\)/,
+    ],
+    guard: (t) => {
+      if (Source(t) || !t.targetChain.includes('Copy data from Data Lake to DWH')) return false;
+      const text = t.innermostError;
+      return (
+        !text.includes("Cannot insert duplicate key in object '<SCHEMA>.<ENTITY>'") ||
+        (text.includes("Violation of PRIMARY KEY constraint 'PK_<SCHEMA>_<ENTITY>'") &&
+          text.includes('The duplicate key value is (<TERMINAL>, <BUSINESS_KEY>)'))
+      );
+    },
+  },
+  {
+    id: 'R21',
+    articleId: 'KB-017',
+    articleLastUpdated: '2026-11-08',
+    all: [/\bactivity tim(?:ed|es) out\b|The service is unavailable/i],
+    guard: (t) =>
+      Central(t) &&
+      ['Send file and Announce', 'Wait for non-empty file'].includes(t.targetChain.at(-1) ?? ''),
+  },
+  {
+    id: 'R22',
+    articleId: 'KB-019',
+    articleLastUpdated: '2026-09-29',
+    all: [/System\.OutOfMemoryException/, /Oracle\.ManagedDataAccess/],
+    guard: (t) => Source(t) && !Sink(t) && Full(t) && t.targetChain.some((s) => /copy/i.test(s)),
+    categoryAreas: ['Source system'],
+  },
+  {
+    id: 'R23',
+    articleId: 'KB-021',
+    articleLastUpdated: '2026-10-05',
+    all: [/Column '[^']+' not found in any table/],
+    guard: (t) => t.targetChain.includes('Update ODS table'),
+    categoryAreas: ['Source system'],
+  },
+  {
+    id: 'R24',
+    articleId: 'KB-023',
+    articleLastUpdated: '2026-09-25',
+    all: [/conflicting put-operation from commit/, /reference\s*conflict/i],
   },
 ];

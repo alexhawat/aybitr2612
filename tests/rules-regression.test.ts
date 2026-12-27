@@ -12,34 +12,38 @@ function run(text: string, articles = kb) {
   return evaluateRules(parseTicket({ ticket_info: text }, 1), RULES, articles, 'decide');
 }
 
-it.fails(
-  'locks all 29 decisions to the correct ID, rule, article, evidence and status [green after W4]',
-  () => {
-    const articles = [3, 7, 8, 20, 1, 2, 22, 18, 11, 25, 12, 10, 16, 9, 5, 24, 14, 15, 4, 6, 17, 19, 21, 23];
-    expect(RULES.map((r) => Number(r.articleId.slice(3)))).toEqual(articles);
-    const skipped = ['INC-21889', 'INC-84115', 'INC-18108', 'INC-85642', 'INC-61993'];
-    const decided: string[] = [];
-    const wrappers: string[] = [];
-    expect(golden).toHaveLength(34);
-    for (const label of golden) {
-      const id = label.ticket_id;
-      const text = ticket(id).ticket_info;
-      const result = RuleOutcomeSchema.parse(run(text));
-      if (result.kind !== 'decided') continue;
-      decided.push(id);
-      expect(label.expected_article_ids, id).toContain(result.articleId);
-      expect(text, id).toContain(result.evidence);
-      const index = articles.indexOf(Number(result.articleId.slice(3)));
-      expect(result.ruleId, id).toBe('R' + String(index + 1).padStart(2, '0'));
-      if (result.ruleId === 'R14') wrappers.push(id);
-      expect(label.expected_status, id).toBe(result.ruleId === 'R14' ? 'needs_child_error' : 'matched');
-    }
-    expect(wrappers).toEqual(['INC-76510', 'INC-39260', 'INC-92238']);
-    expect(decided).toHaveLength(29);
-    expect(decided).toEqual(golden.map((l) => l.ticket_id).filter((id) => !skipped.includes(id)));
-  },
-);
-it.fails('preserves named failures, source exclusions and category vetoes [green after W4]', () => {
+it('locks all 29 decisions to the correct ID, rule, article, evidence and status', () => {
+  const articles = [3, 7, 8, 20, 1, 2, 22, 18, 11, 25, 12, 10, 16, 9, 5, 24, 14, 15, 4, 6, 17, 19, 21, 23];
+  expect(RULES.map((r) => Number(r.articleId.slice(3)))).toEqual(articles);
+  const expected = [
+    52445, 29772, 61750, 95319, 16328, 19494, 80239, 22337, 57931, 86387, 17602, 76510, 38140, 14914, 21265,
+    66838, 64810, 19156, 41544, 82226, 65642, 17747, 26226, 39260, 92657, 92238, 86414, 86748, 16499,
+  ].map((id) => 'INC-' + id);
+  const decided: string[] = [];
+  const wrappers: string[] = [];
+  expect(golden).toHaveLength(34);
+  for (const label of golden) {
+    const id = label.ticket_id;
+    const text = ticket(id).ticket_info;
+    const result = RuleOutcomeSchema.parse(run(text));
+    if (result.kind !== 'decided') continue;
+    decided.push(id);
+    expect(label.expected_article_ids, id).toContain(result.articleId);
+    expect(text, id).toContain(result.evidence);
+    const index = articles.indexOf(Number(result.articleId.slice(3)));
+    expect(result.ruleId, id).toBe('R' + String(index + 1).padStart(2, '0'));
+    if (result.ruleId === 'R14') wrappers.push(id);
+    expect(label.expected_status, id).toBe(result.ruleId === 'R14' ? 'needs_child_error' : 'matched');
+  }
+  expect(wrappers.sort()).toEqual(['INC-39260', 'INC-76510', 'INC-92238']);
+  expect(decided).toHaveLength(29);
+  expect(new Set(decided)).toEqual(new Set(expected));
+  const skipped = golden.map((label) => label.ticket_id).filter((id) => !decided.includes(id));
+  expect(new Set(skipped)).toEqual(
+    new Set(['INC-21889', 'INC-84115', 'INC-18108', 'INC-85642', 'INC-61993']),
+  );
+});
+it('preserves named failures, source exclusions and category vetoes', () => {
   for (const [id, ruleId] of [
     ['16328', 'R17'],
     ['38140', 'R13'],
@@ -66,5 +70,19 @@ it('does not infer rules from a new local article', () => {
     kind: 'decided',
     ruleId: 'R01',
     articleId: 'KB-003',
+  });
+});
+
+it('scopes category vetoes to the six reviewed rules', () => {
+  const declared = RULES.filter((r) => r.categoryAreas);
+  expect(declared.map((r) => r.id)).toEqual(['R04', 'R06', 'R07', 'R18', 'R22', 'R23']);
+  for (const rule of declared) {
+    expect(rule.categoryAreas).toEqual(
+      rule.id === 'R04' ? ['Source system', 'Integration runtime'] : ['Source system'],
+    );
+  }
+  expect(run('Category: Integration runtime\nMessage:\nDB2 SQL1109N')).toMatchObject({
+    kind: 'decided',
+    ruleId: 'R04',
   });
 });
