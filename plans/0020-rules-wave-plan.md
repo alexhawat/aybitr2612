@@ -8,13 +8,36 @@ parallel_with: [0030, 0040, 0050]
 
 # Tier 1: rule engine and rule table — wave plan
 
-**Status:** Draft. Awaiting 0010 on `test`.
+**Status:** DONE · [PR #36](https://github.com/alexhawat/aybitr2612/pull/36) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0020-rules` · one worktree, one PR into `test`
+**Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0020-rules` · one worktree, one PR into `test`
 **Source:** spec 03 (all), spec 01 §RuleOutcome, `docs/APPENDIX-RULES.md` (background)
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W4.R`) · `wave-verifier` (WV)
 **Live gates:** none
+
+## Execution record
+
+- Baseline CI passed after [load and parse PR #33](https://github.com/alexhawat/aybitr2612/pull/33). All 24 article dates match the reviewed snapshot. The table stores those dates as literals.
+- W1 proved 31 failing tests against the empty table and stub engine. At W1, W2 and W3 the final marker check rejected 31, 27 and 14 temporary expected failures respectively. Lint, formatting, types and the wrapped test suite passed at each step. W4 removed all markers.
+- The engine supplies no outcome or votes in off mode. With the local KB-028 added, the heartbeat symptom produces no hit and R01 still selects KB-003. Plan 0060 owns the downstream routing and model call assertions for these cases.
+
+### Guard inventory
+
+| Rule | Guard | Rule | Guard |
+| --- | --- | --- | --- |
+| R01 | Expressions only | R13 | Last Central MW fail step |
+| R02 | Expressions only | R14 | Pure wrapper, Switch and ForEach |
+| R03 | Expressions only | R15 | Expressions only |
+| R04 | Expressions only | R16 | Full, raw copy, duration and empty tail |
+| R05 | create_table | R17 | Target-side SQL failure, Sink or named step, no Source |
+| R06 | Expressions only | R18 | Source or Fetch, no Sink |
+| R07 | Fetch or reference, no Central, announce, landing or upload | R19 | No additional positive SQL number or inner code |
+| R08 | Central, Full, no Sink | R20 | DWH copy, no Source, anonymized key check |
+| R09 | create_table | R21 | Central and last landing step |
+| R10 | No steps | R22 | Source, no Sink, Full and copy |
+| R11 | Central and last validation step | R23 | Update ODS table |
+| R12 | Expressions only | R24 | Expressions only |
 
 ## Docs touched
 
@@ -84,13 +107,13 @@ The classifier and matcher (0030, 0040). Routing a rule decision to a result (00
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Hits, reasons, modes, evidence | spec 03 §Evaluation | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | First half of the table | spec 03 §Rule table | [ ] |
-| W4 | `wave-plan-executor` · `test-creator` (W4.R) | Second half and the locked decision set | spec 03 §Rule table, §Required tests | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Hits, reasons, modes, evidence | spec 03 §Evaluation | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | First half of the table | spec 03 §Rule table | [x] |
+| W4 | `wave-plan-executor` · `test-creator` (W4.R) | Second half and the locked decision set | spec 03 §Rule table, §Required tests | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -104,7 +127,7 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Re-read spec 03 and list the 24 rules with their guard names. **W0.3** Confirm each pinned `last_updated` against `data/kb-articles.json`.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Re-read spec 03 and list the 24 rules with their guard names. **W0.3** Confirm each pinned `last_updated` against `data/kb-articles.json`.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -112,23 +135,23 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/rule-engine.test.ts` (`green after W2`), with two or three toy rules:
+- [x] **W1.1** `tests/rule-engine.test.ts` (`green after W2`), with two or three toy rules:
   - zero hits gives `none`; one clean hit gives `decided` with the rule ID and evidence
   - agreeing hits in reverse order still pick the lowest rule ID
   - conflicting IDs, a missing article, a changed version, and a veto with a conflict at once
   - each mode; in `off` no outcome is produced
   - evidence is a non-blank literal span of `rawText`
-- [ ] **W1.2** `tests/rules.test.ts` (`green after W3` for R01 to R12, `green after W4` for R13 to R24):
+- [x] **W1.2** `tests/rules.test.ts` (`green after W3` for R01 to R12, `green after W4` for R13 to R24):
   - for each rule: a positive fixture, each alternative, and removal of each required signal
   - synthetic positives for R18, R22, R23 and R24
   - R16 at both inclusive bounds and the adjacent seconds
   - the named negatives in spec 03: R02 custom procedure, R03 other `adm` object, R08 incremental, R11 non-key column and zero count, R07 Central announce 502, R20 audit and watermark tables, R22 sink side, R19 non-zero error
-- [ ] **W1.3** `tests/rules-regression.test.ts` (`green after W4`):
+- [x] **W1.3** `tests/rules-regression.test.ts` (`green after W4`):
   - on `eval/golden.json`: no wrong decision; the decided set is exactly the 34 IDs minus INC-21889, INC-84115, INC-18108, INC-85642 and INC-61993
   - the primary rule ID per expected article
   - R14 selects the three KB-009 wrappers; INC-16328 selects R17; INC-38140 and INC-26226 stay named failures
   - INC-84115 yields no hit; a matching R18 ticket with an integration-runtime category yields a vetoed hint
-- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for the rule engine and table`.
+- [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for the rule engine and table`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -136,10 +159,10 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 03 §Evaluation
 
-- [ ] **W2.1** `evaluateRules(ticket, rules, kb, mode)` (D3 to D6).
-- [ ] **W2.2** `src/lib/rule-guards.ts` (D2).
+- [x] **W2.1** `evaluateRules(ticket, rules, kb, mode)` (D3 to D6).
+- [x] **W2.2** `src/lib/rule-guards.ts` (D2).
 - **Implementation acceptance:** W1.1 passes. Commit `feat: rule engine with hits, reasons and modes`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -147,9 +170,9 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 03 §Rule table
 
-- [ ] **W3.1** Add R01 to R12 with pins (D1, D7).
+- [x] **W3.1** Add R01 to R12 with pins (D1, D7).
 - **Implementation acceptance:** the R01 to R12 tests pass. Commit `feat: rules R01 to R12`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -157,10 +180,10 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W4.R) · **Docs:** spec 03 §Rule table, §Required tests
 
-- [ ] **W4.1** Add R13 to R24.
-- [ ] **W4.2** Run the challenge set and record the result (D8).
+- [x] **W4.1** Add R13 to R24.
+- [x] **W4.2** Run the challenge set and record the result (D8).
 - **Implementation acceptance:** the R13 to R24 tests and the regression test pass. Commit `feat: rules R13 to R24 and the dev regression lock`.
-- [ ] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
+- [x] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W4.R done.
 
@@ -168,20 +191,20 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0020-rules/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0020-rules/`, not committed):
   - per-ticket table for the 34 reviewed tickets: hits, reasons, outcome, expected label
   - the same table for the 50 challenge tickets, with any decision that contradicts a proposed label highlighted
   - a run with `--rules off` semantics showing no outcome is produced
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - no rule pin is read from a live response
   - every decision carries non-blank evidence found in `rawText`
   - no rule exists for KB-013, KB-026 or KB-027
   - the holdout path is not read
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Pass at `b4992588e5b12741b4ed0f21f3c3dcf4a16cc76a`. All 256 tests passed. Rules selected the expected article on the 29 locked development tickets and left five open. On the challenge set, 25 of 50 tickets had decisions and none contradicted the unreviewed proposals. This count is informational. Every decision carried a nonblank literal span, and off mode yielded no outcome on all 84 rows. No rule targets KB-013, KB-026 or KB-027. The verifier used only the development and challenge sets. Local tables are in `out/evidence/0020-rules/`. No outstanding rule differences were found.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
@@ -192,17 +215,17 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 1 rule engine and rule table` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 1 rule engine and rule table` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] 24 rules implemented as data with shared guards
-- [ ] Exactly the 29 expected dev tickets are decided, none wrongly
-- [ ] All three modes work
-- [ ] WV `pass`; PR open
+- [x] 24 rules implemented as data with shared guards
+- [x] Exactly the 29 expected dev tickets are decided, none wrongly
+- [x] All three modes work
+- [x] WV `pass`; PR open
 
 ## Traceability
 

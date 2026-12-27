@@ -8,7 +8,7 @@ parallel_with: [0010, 0020, 0030, 0040]
 
 # Render and output: statuses, results file, measurements — wave plan
 
-**Status:** DONE · [PR #35](https://github.com/alexhawat/aybi-ticket-resolver/pull/35) into `test`.
+**Status:** DONE · [PR #35](https://github.com/alexhawat/aybitr2612/pull/35) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `de0d0c8e81fd288672c95fac6021522d065be291` · **Branch:** `wave/0050-render-and-output` · one worktree, one PR into `test`
