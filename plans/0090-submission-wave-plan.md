@@ -118,7 +118,7 @@ Baseline CI passed. [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) de
 
 ## Wave W2 — README
 
-CLI_PR adds the [new-ticket CLI walkthrough](../README.md#resolve-new-tickets-from-the-cli) and groups [environment settings](../.env.example) by purpose. The example defaults to the snapshot and keeps automatic Luna or Sonnet selection. The walkthrough uses an ignored input path and preserves existing credentials.
+[PR #66](https://github.com/alexhawat/aybitr2612/pull/66) adds the [new-ticket CLI walkthrough](../README.md#resolve-new-tickets-from-the-cli) and groups [environment settings](../.env.example) by purpose. The example defaults to the snapshot and keeps automatic Luna or Sonnet selection. The walkthrough uses an ignored input path and preserves existing credentials.
 
 **Owner:** `wave-plan-executor` · operator (gate `fresh-clone`) · **Docs:** `README.md`
 
