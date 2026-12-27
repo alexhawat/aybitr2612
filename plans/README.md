@@ -13,7 +13,7 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 | [0050](0050-render-and-output-wave-plan.md) | Render and output: statuses, results file, measurements | `docs/specs/06-render-and-output.md` | 0001 | 0010, 0020, 0030, 0040 | DONE |
 | [0060](0060-workflow-and-cli-wave-plan.md) | Workflows and the resolve command | `docs/ARCHITECTURE.md` | 0010, 0020, 0030, 0040, 0050 | — | Merged [#40](https://github.com/alexhawat/aybitr2612/pull/40) · live checks pending |
 | [0070](0070-evaluation-wave-plan.md) | Evaluation: scorer, eval command, tuning, comparisons | `docs/specs/08-evaluation.md` | 0060 | — | DONE |
-| [0080](0080-data-and-freeze-wave-plan.md) | Data, live qualification and freeze | `docs/specs/08-evaluation.md` | 0070 | — | TODO |
+| [0080](0080-data-and-freeze-wave-plan.md) | Data, live qualification and freeze | `docs/specs/08-evaluation.md` | 0070 | — | PARTIAL · review and live results pending |
 | [0090](0090-submission-wave-plan.md) | Submission: design document, README, repository hygiene | `docs/BUILD_PLAN.md` | 0080 | — | TODO |
 
 ## Order
