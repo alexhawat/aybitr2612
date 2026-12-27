@@ -1,0 +1,199 @@
+/**
+ * Quality gates from plans/0000-quality-gates-wave-plan.md: lint limits and
+ * import boundaries, the CI guard scripts, the workflows and the rulesets.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { ESLint } from 'eslint';
+import { parse } from 'yaml';
+import { describe, expect, it } from 'vitest';
+import { compareCoverage } from '../scripts/ci/check-coverage-ratchet.js';
+import { findMarkers } from '../scripts/ci/check-markers.js';
+import { findBrokenLinks } from '../scripts/ci/check-links.js';
+
+const lines = (n: number) => Array.from({ length: n }, (_, i) => `  const v${i} = ${i};`).join('\n');
+const fn = (bodyLines: number) => `export function f() {\n${lines(bodyLines)}\n  return 0;\n}\n`;
+
+async function ruleIds(code: string, filePath: string): Promise<string[]> {
+  const eslint = new ESLint({ overrideConfig: [{ rules: { '@typescript-eslint/no-unused-vars': 'off' } }] });
+  const [result] = await eslint.lintText(code, { filePath });
+  return result!.messages.map((m) => m.ruleId ?? m.message);
+}
+
+describe('lint limits [W2]', () => {
+  it.fails('reports a function over 60 lines and accepts one at the limit [green after W2]', async () => {
+    expect(await ruleIds(fn(59), 'src/lib/sample.ts')).toContain('max-lines-per-function');
+    expect(await ruleIds(fn(58), 'src/lib/sample.ts')).not.toContain('max-lines-per-function');
+  });
+
+  it.fails('reports a file over 300 lines and accepts one at the limit [green after W2]', async () => {
+    const file = (n: number) => Array.from({ length: n }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
+    expect(await ruleIds(file(301), 'src/lib/sample.ts')).toContain('max-lines');
+    expect(await ruleIds(file(300), 'src/lib/sample.ts')).not.toContain('max-lines');
+  });
+
+  it.fails('reports complexity over 12, depth over 3 and more than four parameters [green after W2]', async () => {
+    const branches = (n: number) =>
+      `export function g(x: number) {\n${Array.from({ length: n }, (_, i) => `  if (x === ${i}) return ${i};`).join('\n')}\n  return -1;\n}\n`;
+    expect(await ruleIds(branches(12), 'src/lib/sample.ts')).toContain('complexity');
+    expect(await ruleIds(branches(11), 'src/lib/sample.ts')).not.toContain('complexity');
+    const deep = (n: number) => `export function h(x: number) {\n${'if (x) {'.repeat(n)} x += 1; ${'}'.repeat(n)}\n  return x;\n}\n`;
+    expect(await ruleIds(deep(4), 'src/lib/sample.ts')).toContain('max-depth');
+    expect(await ruleIds(deep(3), 'src/lib/sample.ts')).not.toContain('max-depth');
+    expect(await ruleIds('export function p(a: number, b: number, c: number, d: number, e: number) { return a + b + c + d + e; }\n', 'src/lib/sample.ts')).toContain('max-params');
+  });
+
+  it.fails('exempts the schemas file and the rule table from the file length limit only [green after W2]', async () => {
+    const file = Array.from({ length: 301 }, (_, i) => `export const c${i} = ${i};`).join('\n') + '\n';
+    expect(await ruleIds(file, 'src/lib/schemas.ts')).not.toContain('max-lines');
+    expect(await ruleIds(file, 'src/lib/rules.ts')).not.toContain('max-lines');
+    expect(await ruleIds(fn(59), 'src/lib/schemas.ts')).toContain('max-lines-per-function');
+  });
+
+  it.fails('does not apply size limits to test files [green after W2]', async () => {
+    expect(await ruleIds(fn(80), 'tests/sample.test.ts')).not.toContain('max-lines-per-function');
+  });
+});
+
+describe('import boundaries [W2]', () => {
+  const imp = (from: string) => `import x from '${from}';\nexport default x;\n`;
+
+  it.fails('keeps Mastra, model SDKs, network and process modules out of src/lib [green after W2]', async () => {
+    for (const from of ['@mastra/core', 'ai', '@ai-sdk/openai', 'node:http', 'node:child_process', '../mastra/index.js', '../local/subscription.js']) {
+      expect(await ruleIds(imp(from), 'src/lib/sample.ts'), from).toContain('no-restricted-imports');
+    }
+    expect(await ruleIds(imp('node:fs'), 'src/lib/sample.ts')).not.toContain('no-restricted-imports');
+    expect(await ruleIds(imp('zod'), 'src/lib/sample.ts')).not.toContain('no-restricted-imports');
+  });
+
+  it.fails('lets the two I/O modules use the network [green after W2]', async () => {
+    expect(await ruleIds(imp('node:http'), 'src/lib/kb-server.ts')).not.toContain('no-restricted-imports');
+  });
+
+  it.fails('keeps the resolver from importing src/local statically [green after W2]', async () => {
+    expect(await ruleIds(imp('../../local/subscription.js'), 'src/mastra/agents/sample.ts')).toContain('no-restricted-imports');
+    expect(await ruleIds(imp('../local/subscription.js'), 'src/cli/sample.ts')).toContain('no-restricted-imports');
+    const dynamic = "export const load = () => import('../local/subscription.js');\n";
+    expect(await ruleIds(dynamic, 'src/cli/sample.ts')).not.toContain('no-restricted-imports');
+  });
+
+  it.fails('requires a reason on every disable comment [green after W2]', async () => {
+    const bare = '// eslint-disable-next-line no-console\nconsole.log(1);\n';
+    const reasoned = '// eslint-disable-next-line no-console -- prints the summary table\nconsole.log(1);\n';
+    expect(await ruleIds(bare, 'src/lib/sample.ts')).toContain('@eslint-community/eslint-comments/require-description');
+    expect(await ruleIds(reasoned, 'src/lib/sample.ts')).not.toContain('@eslint-community/eslint-comments/require-description');
+  });
+});
+
+describe('coverage ratchet [W2]', () => {
+  const baseline = { lines: 80, branches: 70 };
+
+  it.fails('fails when either percentage drops [green after W2]', () => {
+    expect(compareCoverage(baseline, { lines: 79.5, branches: 70 }).ok).toBe(false);
+    expect(compareCoverage(baseline, { lines: 80, branches: 69 }).ok).toBe(false);
+  });
+
+  it.fails('passes when coverage holds or rises [green after W2]', () => {
+    expect(compareCoverage(baseline, { lines: 80, branches: 70 }).ok).toBe(true);
+    expect(compareCoverage(baseline, { lines: 91, branches: 75 }).ok).toBe(true);
+  });
+});
+
+describe('guard scripts [W3]', () => {
+  it.fails('finds a red-test marker and ignores a plain it.fails [green after W3]', () => {
+    const marked = "it.fails('parses headers [green after W3]', () => {});";
+    expect(findMarkers(marked)).toHaveLength(1);
+    expect(findMarkers("test.fails('x [green after W2]', () => {});")).toHaveLength(1);
+    expect(findMarkers("it.fails('known upstream bug', () => {});")).toHaveLength(0);
+    expect(findMarkers("it('mentions green after W2 in a name', () => {});")).toHaveLength(0);
+  });
+
+  it.fails('finds a relative link whose target is missing [green after W3]', () => {
+    const exists = (p: string) => p === 'docs/ARCHITECTURE.md';
+    const text = '[a](ARCHITECTURE.md) [b](MISSING.md#part) [c](https://example.com) [d](#top)';
+    expect(findBrokenLinks(text, 'docs/README.md', exists)).toEqual(['MISSING.md#part']);
+  });
+});
+
+type Workflow = { on: Record<string, { branches?: string[] }>; permissions: unknown; jobs: Record<string, { name: string; needs?: string[]; steps?: { uses?: string }[] }> };
+const workflow = (name: string) => parse(readFileSync(`.github/workflows/${name}`, 'utf8')) as Workflow;
+
+describe('CI workflows [W3]', () => {
+  it.fails('runs a fast workflow for test that ends in CI gate [green after W3]', () => {
+    const wf = workflow('ci-test.yml');
+    expect(wf.on.pull_request!.branches).toEqual(['test']);
+    expect(wf.jobs.gate!.name).toBe('CI gate');
+    const others = Object.keys(wf.jobs).filter((j) => j !== 'gate');
+    expect(wf.jobs.gate!.needs!.sort()).toEqual(others.sort());
+    expect(others).not.toContain('secrets');
+    expect(others).not.toContain('fresh-clone');
+  });
+
+  it.fails('runs a stricter workflow for main that ends in Release gate [green after W3]', () => {
+    const wf = workflow('ci-main.yml');
+    expect(wf.on.pull_request!.branches).toEqual(['main']);
+    expect(wf.jobs.gate!.name).toBe('Release gate');
+    const others = Object.keys(wf.jobs).filter((j) => j !== 'gate');
+    expect(wf.jobs.gate!.needs!.sort()).toEqual(others.sort());
+    for (const job of ['checks', 'workflows', 'secrets', 'fresh-clone', 'docs-links', 'audit']) expect(others).toContain(job);
+  });
+
+  it.fails('names every CI job with the prefix mergeCraft waits for [green after W3]', () => {
+    for (const file of ['ci-test.yml', 'ci-main.yml']) {
+      const wf = workflow(file);
+      for (const [id, job] of Object.entries(wf.jobs)) if (id !== 'gate') expect(job.name, `${file}:${id}`).toMatch(/^CI \(/);
+    }
+  });
+
+  it.fails('pins every action by commit and starts from no permissions [green after W3]', () => {
+    for (const file of ['ci-test.yml', 'ci-main.yml', 'merge-source.yml']) {
+      const wf = workflow(file);
+      expect(wf.permissions, file).toEqual(file === 'merge-source.yml' ? {} : { contents: 'read' });
+      for (const job of Object.values(wf.jobs)) for (const step of job.steps ?? []) {
+        if (step.uses) expect(step.uses, file).toMatch(/@[0-9a-f]{40}$/);
+      }
+    }
+  });
+
+  it.fails('lets only the test branch merge into main [green after W3]', () => {
+    const wf = workflow('merge-source.yml');
+    expect(wf.on.pull_request_target!.branches).toEqual(['main']);
+    expect(wf.jobs['merge-source']!.name).toBe('Merge source (test only)');
+    expect(readFileSync('.github/workflows/merge-source.yml', 'utf8')).toContain('ALLOWED_HEAD: test');
+  });
+});
+
+type Ruleset = { conditions: { ref_name: { include: string[] } }; rules: { type: string; parameters?: { allowed_merge_methods?: string[]; required_status_checks?: { context: string }[] } }[] };
+const ruleset = (name: string) => JSON.parse(readFileSync(`.github/rulesets/${name}`, 'utf8')) as Ruleset;
+const checks = (r: Ruleset) => r.rules.find((x) => x.type === 'required_status_checks')!.parameters!.required_status_checks!.map((c) => c.context).sort();
+const methods = (r: Ruleset) => r.rules.find((x) => x.type === 'pull_request')!.parameters!.allowed_merge_methods;
+
+describe('branch rules and review [W4]', () => {
+  it.fails('protects test with CI gate and the mergeCraft review, squash only [green after W4]', () => {
+    const r = ruleset('protect-test.json');
+    expect(r.conditions.ref_name.include).toEqual(['refs/heads/test']);
+    expect(checks(r)).toEqual(['CI gate', 'mergeCraft review']);
+    expect(methods(r)).toEqual(['squash']);
+  });
+
+  it.fails('protects main with Release gate and the merge-source check, merge commit only [green after W4]', () => {
+    const r = ruleset('protect-main.json');
+    expect(r.conditions.ref_name.include).toEqual(['~DEFAULT_BRANCH']);
+    expect(checks(r)).toEqual(['Merge source (test only)', 'Release gate']);
+    expect(methods(r)).toEqual(['merge']);
+  });
+
+  it.fails('forbids deletion and force push on both branches [green after W4]', () => {
+    for (const name of ['protect-test.json', 'protect-main.json']) {
+      const types = ruleset(name).rules.map((x) => x.type);
+      expect(types).toContain('deletion');
+      expect(types).toContain('non_fast_forward');
+    }
+  });
+
+  it.fails('reviews pull requests into test with mergeCraft [green after W4]', () => {
+    const wf = workflow('mergecraft.yml');
+    expect(wf.on.pull_request_target!.branches).toEqual(['test']);
+    expect(wf.jobs.review!.name).toBe('mergeCraft review');
+    expect(existsSync('.github/scripts/sdk_review.py')).toBe(true);
+  });
+});
