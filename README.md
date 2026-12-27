@@ -206,9 +206,9 @@ For a **fully offline** run without an API key, change `--tiers 1,3` to `--tiers
 
 ## Reviewer quick start
 
-Use Node.js 22.x (22.13 or newer in that series) and npm. The current review branch is `test`.
+Use Node.js 22.x (22.13 or newer in that series) and npm. Review the `main` branch, which is the default.
 
-1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
+1. Clone with `git clone https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
 2. Install the locked dependencies with `npm ci`.
 3. Run `cp -n .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. An API key alone leaves the classifier off. The example uses the bundled KB. Set `KB_URL` to use an endpoint instead.
 4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. A failed row makes `resolve` exit 1 after writing both files. Deferrals and empty batches count as successful processing.
