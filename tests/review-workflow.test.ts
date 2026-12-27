@@ -104,3 +104,17 @@ it('requires complete coverage on precisely the reviewed head', () => {
     expect(run('coverage', { ...valid, COMPLETE }).status).not.toBe(0);
   expect(step('coverage').env.COMPLETE).toContain("evidence_packet || '{}'");
 });
+
+it('rejects a stale head, changed destination or unavailable PR before accepting the review', () => {
+  const target = { BASE: 'main', HEAD_SHA: head };
+  expect(run('current', target).status).toBe(0);
+  for (const change of [
+    { head: { sha: 'b'.repeat(40), repo } },
+    { base: { ref: 'test', repo } },
+    { state: 'closed' },
+    { draft: true },
+  ]) {
+    expect(run('current', { ...target, FIXTURE: JSON.stringify({ ...pull, ...change }) }).status).not.toBe(0);
+  }
+  expect(run('current', { ...target, FIXTURE: '' }).status).not.toBe(0);
+});
