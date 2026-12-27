@@ -325,7 +325,7 @@ Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts
 ## Reading guide
 
 - [Assignment](assignment/senior-ai-engineer-assignment.md) and [worked examples](docs/PROJECT_OVERVIEW.md)
-- The submitted [design document](assignment/design.docx) (Word) and its [recommended-path diagram](docs/workflow-recommended.svg)
+- [Recommended-path diagram](docs/workflow-recommended.svg): the default configuration, as used in the submitted design document
 - [Architecture](docs/ARCHITECTURE.md), [workflow diagram](docs/workflow.svg) and [decisions](docs/DECISIONS.md)
 - [Evaluation protocol and dataset roles](docs/specs/08-evaluation.md)
 

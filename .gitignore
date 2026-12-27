@@ -18,3 +18,6 @@ coverage/
 
 # Node.js downloaded by make setup-resolve.
 /.tools/
+
+# The design document for submission is kept out of the repository.
+/assignment/design.docx
