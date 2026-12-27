@@ -126,6 +126,8 @@ The baseline was refreshed at `9ef4256`, the merge of [PR #66](https://github.co
 - [x] **W2.2** Operator runs the four steps on a clean machine with one key and reports the output.
 - [x] **W2.3** Fix anything the fresh run exposed. Commit `docs: final README`.
 
+[PR #68](https://github.com/alexhawat/aybitr2612/pull/68) adds [Make shortcuts](../README.md#quick-start-with-make) alongside the verified npm commands. In a separate Node 22 container, repeated setup preserved an existing environment file. The new-ticket example matched KB-025 via R10, both offline evaluations passed, the KB server returned 27 articles and `make ci` passed. The input remains a single JSON array.
+
 ### One-key verification at 9ef4256
 
 The operator requested a fresh-clone check. A disposable Linux container (`node:22-bookworm`, Node 22.24.0, npm 10.9.9) started with no host mounts, checkout, project dependencies or credentials. The public clone and `npm ci` succeeded. The only credential added to a copy of `.env.example` was the OpenAI API key. Both live commands used the bundled KB.
