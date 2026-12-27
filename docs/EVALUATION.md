@@ -224,6 +224,37 @@ Raw counts the first matcher choice under the scoring protocol. Replay off remov
 
 All three matchers correctly abstained on INC-84115, an offline integration runtime. In each run the ChatGPT judge accepted KB-015, a database network article. That changed a correct abstention into a false match each time. The replays showed no corrections. This is one repeated development case, not three distinct mistakes. All Claude matcher IDs were confirmed. There were no unavailable judges or processing failures.
 
+### ChatGPT matching and Claude judging
+
+| Matcher | Judge | Raw | Replay off | Exact | False matches | Failed | Matcher calls | Tickets judged | Judge calls | Batch s | Mean / p50 / p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ChatGPT | Haiku | 34 | 33 | 33 | 1 | 0 | 38 | 5 | 11 | 620.1 | 18237 / 16892 / 31353 |
+| ChatGPT | Sonnet | 34 | 32 | 32 | 1 | 0 | 37 | 6 | 15 | 616.02 | 18117 / 16347 / 31336 |
+| ChatGPT | Opus | 34 | 34 | 34 | 0 | 0 | 38 | 4 | 7 | 642.74 | 18903 / 16656 / 44719 |
+
+ChatGPT proposed the correct first choice on every ticket in all three batches. Verification sometimes rejected the evidence for that choice and retained only alternatives. Each Claude judge saw only the verified candidates. On the same proposals, replaying with judging off produced exactly the same number of correct outcomes in each batch. No Claude judge corrected a wrong outcome or overturned a correct one.
+
+| Run | Ticket | Correct proposal removed | What the judge did |
+|---|---|---|---|
+| Haiku judging | INC-57931 | KB-006 | Accepted KB-005 |
+| Sonnet judging | INC-57931 | KB-006 | Rejected KB-005 and KB-009, producing no match |
+| Sonnet judging | INC-86748 | KB-003 | Accepted KB-004 |
+
+With Opus judging, both tickets retained their correct articles and bypassed the judge. Opus checked four other tickets. Only one ticket had identical routed candidate lists in the Haiku and Sonnet runs, and both got it right. Neither comparison with Opus had any such shared inputs. The 34/34 result therefore provides little evidence for choosing a judge. Keep the existing defaults.
+
+### Cross-provider checks
+
+Across the six runs, all 204 evaluations of the 34 tickets completed and neither CLI reported rate limiting. All Claude judge IDs were confirmed. There was one matcher retry on INC-86414 in the ChatGPT and Opus run, and no judge retries or unavailable judges. Cumulative role seconds exclude deliberate pacing. The first three rows used ChatGPT as judge and the last three used it as matcher.
+
+| Matcher | Judge | Matcher s | Judge s | Exact change vs first row in direction | Batch change s |
+|---|---|---:|---:|---:|---:|
+| Haiku | ChatGPT | 240.75 | 72.25 | 0 pp | 0.00 |
+| Sonnet | ChatGPT | 163.74 | 46.43 | 0 pp | −103.11 |
+| Opus | ChatGPT | 204.46 | 53.97 | 0 pp | −46.61 |
+| ChatGPT | Haiku | 307.35 | 47.36 | 0 pp | 0.00 |
+| ChatGPT | Sonnet | 319.81 | 53.36 | −2.94 pp | −4.07 |
+| ChatGPT | Opus | 352.80 | 29.27 | +2.94 pp | +22.64 |
+
 ## Development baseline with rules only
 
 Run `npm run eval -- --tiers 1` from the repository root. This uses the pinned 27-article snapshot, excludes the classifier and chat stages, and makes zero provider calls. The report in `out/eval/` records the source revision, file hashes, settings, per-ticket predictions and timings.

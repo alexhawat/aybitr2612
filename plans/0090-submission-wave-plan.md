@@ -192,4 +192,4 @@ Kept the optional transport isolated for development and removed subscription ex
 
 Under [wave 0080 D8](0080-data-and-freeze-wave-plan.md#decisions), labelled Claude Code subscription results qualify for evaluation. Identify the transport with each result. Keep the reviewer walkthrough on the default API path. Independent results still require human review and a frozen run.
 
-The design records the Haiku-specific matcher and the [evaluation appendix](../docs/EVALUATION.md#subscription-reruns) distinguishes unconfirmed ChatGPT diagnostics from qualified model results.
+The design records the Haiku-specific matcher and the [evaluation appendix](../docs/EVALUATION.md#subscription-reruns) distinguishes unconfirmed ChatGPT diagnostics from qualified model results. The [six mixed subscription runs](../docs/EVALUATION.md#cross-provider-subscription-results) are development checks only. The perfect ChatGPT and Opus run matched its judge-off replay.
