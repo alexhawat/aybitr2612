@@ -93,10 +93,13 @@ export function tier3Deps(
   let judge: ReturnType<typeof createJudgeAgent> | undefined;
   return {
     signal: deps.signal,
-    match: deps.match ?? ((input) => requestMatch((matcher ??= createMatcherAgent(matcherModel!)), input)),
+    match:
+      deps.match ??
+      ((input, signal) => requestMatch((matcher ??= createMatcherAgent(matcherModel!)), input, signal)),
     judge:
       deps.judge ??
-      ((input) => requestJudgment((judge ??= createJudgeAgent(judgeModel!)), input.ticket, input)),
+      ((input, signal) =>
+        requestJudgment((judge ??= createJudgeAgent(judgeModel!)), input.ticket, input, signal)),
     onCall(call) {
       const model = call.stage === 'matcher' ? matcherModel : judgeModel;
       measurement.calls.push(chatCall(model!, call, purpose, deps.pricing));
