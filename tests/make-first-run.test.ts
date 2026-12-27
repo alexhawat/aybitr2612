@@ -55,6 +55,18 @@ it('passes a file, a quoted FILE or the word paste to the resolver', () => {
   expect(dryRun('resolve').stdout).toContain('npm run resolve -- "out/tickets.json"');
 });
 
+it('ignores a FILE variable inherited from the shell', () => {
+  const run = (...goals: string[]) =>
+    spawnSync('make', ['-n', ...goals], {
+      encoding: 'utf8',
+      env: { ...clean, OPENAI_API_KEY: 'placeholder', FILE: 'from-the-shell.json' },
+    }).stdout;
+  expect(run('resolve', 'data/tickets.json')).toContain('npm run resolve -- "data/tickets.json"');
+  expect(run('resolve')).toContain('npm run resolve -- "out/tickets.json"');
+  expect(run('resolve', 'FILE=typed.json')).toContain('npm run resolve -- "typed.json"');
+  expect(run('offline')).toContain('npm run resolve -- "out/tickets.json" --tiers 1');
+});
+
 it('rejects two arguments and unknown targets', () => {
   const two = dryRun('resolve', 'a.json', 'b.json');
   expect(two.status).not.toBe(0);
@@ -105,6 +117,34 @@ it('goes to download for an older, newer-major or missing-minor Node.js and inst
     expect(result.stderr).toContain('Could not download Node.js from nodejs.org');
     expect(() => statSync(join(dir, '.tools/node/bin/node'))).toThrow();
   }
+});
+
+it('installs nothing when the download does not match the published checksum', () => {
+  const os = process.platform === 'darwin' ? 'darwin' : 'linux';
+  const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+  const dir = sandbox();
+  const bin = mkdtempSync(join(tmpdir(), 'fake-bin-'));
+  writeFileSync(join(bin, 'node'), '#!/bin/sh\necho v20.0.0\n', { mode: 0o755 });
+  // Serves a checksum list whose entry cannot match the file it then serves.
+  const curl = `#!/bin/sh
+while [ $# -gt 1 ]; do
+  [ "$1" = -o ] && out=$2
+  shift
+done
+case "$1" in
+  *SHASUMS256.txt) echo "${'0'.repeat(64)}  node-v22.99.0-${os}-${arch}.tar.gz" >"$out" ;;
+  *) echo not-a-real-archive >"$out" ;;
+esac
+`;
+  writeFileSync(join(bin, 'curl'), curl, { mode: 0o755 });
+  const result = spawnSync('sh', ['scripts/make/setup-node.sh'], {
+    cwd: dir,
+    env: { PATH: bin + ':/usr/bin:/bin' },
+    encoding: 'utf8',
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('Checksum mismatch for node-v22.99.0-');
+  expect(() => statSync(join(dir, '.tools/node/bin/node'))).toThrow();
 });
 
 const save = (dir: string, input: string) =>
