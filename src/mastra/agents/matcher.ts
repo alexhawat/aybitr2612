@@ -1,3 +1,4 @@
+import type { MatcherAdvice } from '../../lib/verify.js';
 import { type Article, makeMatcherOutputSchema, makeMatcherRequestSchema } from '../../lib/schemas.js';
 import { generateStructured, createChatAgent, type ChatAgent } from './structured.js';
 
@@ -22,7 +23,7 @@ export function requestMatch(
   input: {
     articles: readonly Pick<Article, 'id' | 'title' | 'category' | 'symptoms' | 'root_cause'>[];
     ticket: unknown;
-    advice?: unknown;
+    advice?: MatcherAdvice;
   },
 ) {
   const articles = input.articles.map(({ id, title, category, symptoms, root_cause }) => ({
