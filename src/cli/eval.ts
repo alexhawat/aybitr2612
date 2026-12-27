@@ -75,6 +75,7 @@ async function provenance(dataset: Dataset, config: Config) {
     effort: CHAT_EFFORT,
     hashes: { ...dataset.hashes, thresholds: await hash(DEFAULTS.thresholdsFile) },
     prompts: {
+      classifier: await hash(new URL('../mastra/classifiers/article-classifier.ts', import.meta.url)),
       matcher: await hash(new URL('../mastra/agents/matcher.ts', import.meta.url)),
       judge: await hash(new URL('../mastra/agents/judge.ts', import.meta.url)),
     },

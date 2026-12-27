@@ -193,3 +193,11 @@ it('preserves intervening changes while the recheck runs', async () => {
   expect(await fs.readFile(path, 'utf8')).toBe(changed);
   expect(await fs.readdir(directory)).toEqual(['test.json']);
 });
+
+it('cannot promote a scoreless classifier trial in a variable grid', async () => {
+  const run = async (_config: RunConfig, s?: Settings) =>
+    arm(s?.matcherThreshold === 0.65 ? replay(1) : replay(0, null));
+  const result = await tune(active, run, labels, path);
+  expect(result.winner?.matcher.minConfidence).toBe(0.65);
+  expect(result.trials.slice(1).every((t) => !t.eligible)).toBe(true);
+});

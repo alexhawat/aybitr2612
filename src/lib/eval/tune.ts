@@ -152,7 +152,12 @@ export async function tune(
   const first = await trial(run, config, labels, baseline);
   const variable = !!ids.classifier && first.scoredClassifier;
   const trials = [first];
-  for (const point of grid(baseline, variable)) trials.push(await trial(run, config, labels, point));
+  for (const point of grid(baseline, variable)) {
+    const candidate = await trial(run, config, labels, point);
+    // Without probabilities the classifier thresholds were never exercised.
+    if (variable && !candidate.scoredClassifier) candidate.eligible = false;
+    trials.push(candidate);
+  }
   const winner = trials.filter((t) => t.eligible).sort(compare)[0]?.thresholds;
   if (!winner)
     return { winner: null, reason: 'No configuration passed the tuning gates', trials, recheck: null };

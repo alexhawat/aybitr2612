@@ -42,6 +42,7 @@ it('scores the dev batch without keys and saves reproducible inputs and usage', 
   const report = JSON.parse(json);
   expect(report.output.summary.byStatus.deferred).toBe(5);
   expect(report.metrics.rows).toHaveLength(34);
+  expect(report.prompts.classifier).toMatch(/^[a-f0-9]{64}$/);
   expect(report.scores.falseMatchRate.numerator).toBe(0);
   for (const key of ['tickets', 'labels', 'thresholds', 'kb'])
     expect(report.hashes[key]).toMatch(/^[a-f0-9]{64}$/);
