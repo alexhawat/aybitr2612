@@ -275,6 +275,6 @@ Upstream report for F11: `alexhawat/mergeCraft` issue 2050.
 | Different CI for `test` and `main` | W3 (D10, D11) |
 | mergeCraft as reviewer | W4 (D13, D14) |
 
-## Offline release checks in CI_PR
+## Offline release checks in [PR #59](https://github.com/alexhawat/aybitr2612/pull/59)
 
 The fresh-clone job runs the rules-only offline resolver after the locked install and tests. The `src/lib` ratchet remains the gate. The optional `coverage:all` command reports coverage for all of `src` separately. The development dependency override is scoped to the glob implementation used by Archiver. Check both the runtime and full audits when refreshing the lockfile.
