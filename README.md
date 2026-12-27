@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The [Anthropic checks](docs/EVALUATION.md#qualification-and-setup) confirmed Sonnet 5.6 as the default matcher and judge with an Anthropic key alone. OpenAI and decision providers await qualification.
+**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The [Anthropic checks](docs/EVALUATION.md#qualification-and-setup) confirmed Sonnet 5.6 as the default matcher and judge with an Anthropic key alone. [API comparisons](docs/EVALUATION.md#distinct-model-api-comparison) cover both chat providers and a separate OpenAI Decisions trial. TypeSafe Jev remains untested live.
 
 ## Reviewer quick start
 
@@ -108,7 +108,7 @@ npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need access to both chat providers. For a single-provider comparison, specify two or more IDs from that provider. The [live results](docs/EVALUATION.md#qualification-and-setup) cover Anthropic at low effort. The [offline router test](tests/model-routing.test.ts) checks that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema. The interrupted model comparison does not support a ranking.
+These examples need access to both chat providers. For a single-provider comparison, specify two or more IDs from that provider. The [live results](docs/EVALUATION.md#qualification-and-setup) include the earlier Anthropic baseline. The [distinct-model tests](docs/EVALUATION.md#distinct-model-api-comparison) also cover OpenAI at low effort. The [offline router test](tests/model-routing.test.ts) checks that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema. The interrupted model comparison does not support a ranking.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |

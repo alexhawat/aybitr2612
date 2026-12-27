@@ -1,6 +1,6 @@
 # Evaluation results
 
-**Current configuration.** Sonnet 5.6 remains the default at 0.80. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. Only Sonnet completed the API benchmark. The three-model API comparison stopped for insufficient credits.
+**Current configuration.** Sonnet 5.6 remains the default at 0.80. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. The initial three-model API comparison stopped for insufficient credits. The [new API runs](#distinct-model-api-comparison) used explicit model pairs and separate credentials for each provider.
 
 **Independent score pending.** Development tickets informed the rules. Set 2 also influenced rule design. Neither estimates performance on unseen tickets. The [evaluation protocol](specs/08-evaluation.md) defines the metrics and the order of experiments.
 
@@ -173,7 +173,7 @@ The automatic comparison’s off run missed INC-21265 and INC-61993. On the enab
 
 Rules alone scored 29/34 with five deferrals. With tiers 1 and 3, both Haiku and Sonnet matching scored 34/34 with Sonnet judging. Each needed five matcher calls and eleven candidate checks across five tickets. Passing rules as hints to Haiku scored 34/34 with 34 matcher calls and thirteen checks across seven tickets. A separate Sonnet audit agreed with all 29 rule decisions, with both sides correct and zero audit errors. The primary audit run scored 34/34.
 
-Live tier 2 remains pending by operator choice. The complete nine-arm tier comparison, classifier threshold sweep and provider comparison need decision API credentials. Offline tests cover both provider adapters, score handling and fallback behavior. No live classifier accuracy can be inferred.
+Tier 2 was disabled for these subscription runs. See the [subsequent API tests](#distinct-model-api-comparison) for OpenAI Decisions. The provider comparison still needs a TypeSafe key.
 
 ### Haiku confidence tuning
 
@@ -351,3 +351,17 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 4. Commit the completed manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same flags and authentication modes for one held-out evaluation. A mismatched freeze stops evaluation before model calls. A change informed by its result retires the set to regression use.
 
 Human reviews, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.
+
+## Distinct-model API comparison
+
+At `08d4ed4`, all ten smoke probes passed at low effort. Each of GPT-6 Luna, GPT-6.3 Astra, Claude Haiku 5.5, Claude Sonnet 5.6 and Claude Opus 5.6 returned the expected synthetic answer and confirmed its requested ID in both roles. The full ticket comparison uses Luna, Haiku and Sonnet. Astra and Opus were smoke-tested only in this round.
+
+Use the 27-article snapshot, shared matcher prompt, 0.80 threshold, concurrency four and API authentication for both providers. Each pair runs independently with `--tiers 3` and `--tiers 1,3`. Tier 2 is disabled in this matrix. Select `--judge off` without a judge model for the baseline, or use `--judge auto` with a different model. For example, run Luna with Haiku as follows.
+
+```sh
+export OPENAI_AUTH=api ANTHROPIC_AUTH=api
+npm run eval -- --tiers 3 --matcher-model openai/gpt-6-luna --judge auto --judge-model anthropic/claude-haiku-5-5
+npm run resolve -- data/tickets-set2.json --offline-kb --out out/set2-luna-haiku.json --tiers 3 --matcher-model openai/gpt-6-luna --judge auto --judge-model anthropic/claude-haiku-5-5
+```
+
+The evaluator scores the 34 reviewed development tickets. The resolver saves Set 2 predictions without reading proposed answers. Human labels are required to score those predictions. All comparisons exclude the independent holdout.
