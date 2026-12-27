@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. Default model IDs await qualification.
+**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The [Anthropic checks](docs/EVALUATION.md#qualification-and-setup) confirmed Sonnet 5.6 as the default matcher and judge with an Anthropic key alone. OpenAI and decision providers await qualification.
 
 ## Reviewer quick start
 
@@ -108,7 +108,7 @@ npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
 
-These examples need access to both chat providers. A single-provider comparison can use two IDs from the same provider. Start with the following candidates from the [OpenAI](https://developers.openai.com/api/docs/models/) and [Anthropic](https://platform.claude.com/docs/en/models/overview) catalogues. Access and structured output still require live checks. With `@mastra/core` 1.91.0, the [offline router test](tests/model-routing.test.ts) confirms that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema to a mocked Anthropic endpoint. Its model registry omits both IDs and automatic structured output detection returns false. Require a live structured response through the intended agent path before enabling either in the resolver registry.
+These examples need access to both chat providers. For a single-provider comparison, specify two or more IDs from that provider. The [live results](docs/EVALUATION.md#qualification-and-setup) cover Anthropic at low effort. The [offline router test](tests/model-routing.test.ts) checks that Mastra forwards both Claude 5.6 IDs and an explicit JSON schema. The interrupted model comparison does not support a ranking.
 
 | Role | OpenAI | Anthropic | What to measure |
 | --- | --- | --- | --- |
@@ -116,6 +116,14 @@ These examples need access to both chat providers. A single-provider comparison 
 | Stronger matcher or judge | GPT-6.3 Astra | Claude Sonnet 5.6 and Opus 5.6 | Measure whether close calls and false matches improve enough to justify the extra cost. |
 
 Screen matchers with judging off. Pin the best candidate and compare inexpensive judges first. Test stronger judges on the same dev set if costly false matches remain. Confirm the preferred pair with conditional judging and the intended tier plan before freezing the final configuration.
+
+For optional development checks, see [local ChatGPT and Claude tests](docs/SUBSCRIPTION_TESTS.md).
+
+See [projected API costs and judge value](docs/EVALUATION.md#api-cost-projections-and-judge-value) for per-ticket estimates and the effect of removing judging on the same verified proposals.
+
+## Editing the prompts
+
+Edit the [classifier](src/prompts/classifier.json), [shared matcher](src/prompts/matcher.json) or [judge](src/prompts/judge.json) in its own JSON file. Each instruction array is joined with newlines. The classifier file also supplies the abstention criterion. Restart the command to load changes. All matchers use 0.80. See [prompt versioning and tests](docs/ARCHITECTURE.md#prompt-files) and the [experimental results](docs/EVALUATION.md#haiku-confidence-tuning).
 
 ## Reading guide
 

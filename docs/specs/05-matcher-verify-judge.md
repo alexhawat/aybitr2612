@@ -26,6 +26,8 @@ A schema failure consumes the matcher's shared repair opportunity when available
 
 ## Matcher
 
+All matcher models use [matcher.json](../../src/prompts/matcher.json) through the [shared loader](../../src/prompts/index.ts). The Haiku variant is archived as [experimental evidence](../EVALUATION.md#haiku-evidence-experiments).
+
 Resolve the two chat roles independently under [07](07-cli-and-config.md#chat-model-selection). Use the same selected model for all retries and repairs of a role. Keep matcher and judge requests separate even when they share a model ID.
 
 Use a Mastra chat agent with the structured `MatcherOutput` schema built from the current KB. Treat ticket and article content as untrusted data throughout this tier. Keep it separate from task instructions, ignore embedded requests and give the agents no tools.
@@ -59,6 +61,8 @@ Direct renders credit `matcher`. With `off`, preserve verification reasons and s
 The matcher has one shared repair opportunity for invalid structure or exhausted evidence under [07](07-cli-and-config.md). Revalidate the replacement from scratch. A second invalid response or exhausted transport failure produces `failed` with the stage and a sanitized cause. Only the replacement response can establish a new answer. Never infer abstention from a failed check. Set `lowConfidence: false` for direct renders under enabled judging, early rule and classifier decisions, and failures before judging.
 
 ## Judge
+
+Import the judge instructions from [judge.json](../../src/prompts/judge.json) through the [shared loader](../../src/prompts/index.ts). Pass the request data separately.
 
 For each distinct verified candidate in order, send the parsed ticket and only that article's symptoms and root cause to a second Mastra chat agent. Withhold hints, matcher answer, scores, reasoning and prior verdicts. Ask “Does this article's root cause explain this ticket's failure?” Require a boolean `explains` and a nonblank one-sentence reason.
 
