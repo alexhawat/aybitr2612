@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { parseEvalArgs, ConfigError } from '../src/lib/config.js';
+import { assertFrozenConfig } from '../src/lib/eval/freeze.js';
 import { freezeData, freezeConfig, verifyFreeze } from '../scripts/freeze.js';
 const manifest = 'eval/FREEZE.json';
 const tickets = 'data/tickets-heldout.json';
@@ -68,6 +70,13 @@ describe('synthetic freeze', () => {
       hashes,
       tiers: [1, 3],
       models: { classifier: null, matcher: 'openai/gpt-6-luna', judge: 'openai/gpt-6-luna' },
+      concurrency: 4,
+      localSubscription: false,
+      auth: {
+        classifier: null,
+        matcher: { provider: 'openai', mode: 'api' },
+        judge: { provider: 'openai', mode: 'api' },
+      },
       judgePolicy: 'auto',
       thresholds,
     });
@@ -88,6 +97,92 @@ describe('synthetic freeze', () => {
     frozen.models.matcher = null;
     await put(manifest, frozen);
     await expect(verifyFreeze(root)).rejects.toThrow();
+  });
+  it('requires explicit subscription opt-in and freezes only active chat modes', async () => {
+    await freezeData(root);
+    const env = {
+      ANTHROPIC_AUTH: 'subscription',
+      CLAUDE_CODE_OAUTH_TOKEN: 'synthetic-secret',
+      ANTHROPIC_API_KEY: 'synthetic-secret',
+    };
+    await expect(freezeConfig(root, [], env)).rejects.toThrow(/local-subscription/);
+    await freezeConfig(root, ['--local-subscription', '--judge', 'off', '--concurrency', '2'], env);
+    const text = await read();
+    expect(text).not.toContain('synthetic-secret');
+    expect(JSON.parse(text)).toMatchObject({
+      tiers: [1, 3],
+      localSubscription: true,
+      concurrency: 2,
+      auth: { classifier: null, matcher: { provider: 'anthropic', mode: 'subscription' }, judge: null },
+    });
+    await verifyFreeze(root);
+  });
+  it('distinguishes API decisions from subscription chat on the same provider', async () => {
+    await freezeData(root);
+    await freezeConfig(
+      root,
+      ['--local-subscription', '--tier2', 'openai', '--matcher-model', 'openai/gpt-6-luna'],
+      {
+        OPENAI_AUTH: 'subscription',
+        OPENAI_API_KEY: 'synthetic-secret',
+        ANTHROPIC_API_KEY: 'synthetic-secret',
+      },
+    );
+    const text = await read();
+    expect(text).not.toContain('synthetic-secret');
+    expect(JSON.parse(text).auth).toEqual({
+      classifier: { provider: 'openai', mode: 'api' },
+      matcher: { provider: 'openai', mode: 'subscription' },
+      judge: { provider: 'anthropic', mode: 'api' },
+    });
+    await verifyFreeze(root);
+  });
+  it('rejects inconsistent frozen role modes, providers and concurrency', async () => {
+    await freezeData(root);
+    await freezeConfig(root, ['--local-subscription'], { OPENAI_AUTH: 'subscription' });
+    const saved = JSON.parse(await read());
+    for (const bad of [
+      { localSubscription: false },
+      { concurrency: 0 },
+      { auth: { ...saved.auth, judge: null } },
+      { auth: { ...saved.auth, judge: { provider: 'openai', mode: 'api' } } },
+      { auth: { ...saved.auth, matcher: { provider: 'anthropic', mode: 'subscription' } } },
+      { auth: { ...saved.auth, classifier: { provider: 'openai', mode: 'api' } } },
+    ]) {
+      await put(manifest, { ...saved, ...bad });
+      await expect(verifyFreeze(root)).rejects.toThrow();
+    }
+  });
+  it('requires a complete freeze with matching data, settings, modes and thresholds before scoring', async () => {
+    const env = { ANTHROPIC_AUTH: 'subscription' };
+    const args = ['--local-subscription', '--tiers', '1,3'];
+    const config = parseEvalArgs(['--set', 'heldout', ...args], env);
+    const missing = { tickets: '', labels: '', kb: '' };
+    await expect(assertFrozenConfig(root, config, env, missing)).rejects.toThrow(ConfigError);
+    await freezeData(root);
+    const { hashes } = JSON.parse(await read());
+    await expect(assertFrozenConfig(root, config, env, hashes)).rejects.toThrow(ConfigError);
+    await freezeConfig(root, args, env);
+    await assertFrozenConfig(root, config, env, hashes);
+    for (const field of ['tickets', 'labels', 'kb']) {
+      await expect(
+        assertFrozenConfig(root, config, env, { ...hashes, [field]: '0'.repeat(64) }),
+      ).rejects.toThrow(ConfigError);
+    }
+    await expect(assertFrozenConfig(root, { ...config, concurrency: 1 }, env, hashes)).rejects.toThrow(
+      ConfigError,
+    );
+    await expect(assertFrozenConfig(root, { ...config, judgePolicy: 'always' }, env, hashes)).rejects.toThrow(
+      ConfigError,
+    );
+    await expect(assertFrozenConfig(root, config, { ANTHROPIC_AUTH: 'api' }, hashes)).rejects.toThrow(
+      ConfigError,
+    );
+    await put('eval/thresholds.json', {
+      ...thresholds,
+      default: { ...thresholds.default, matcher: { minConfidence: 0.6 } },
+    });
+    await expect(assertFrozenConfig(root, config, env, hashes)).rejects.toThrow(ConfigError);
   });
   for (const path of [tickets, labels, snapshot]) {
     it('detects changed bytes in ' + path, async () => {

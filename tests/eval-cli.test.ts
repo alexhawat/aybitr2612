@@ -54,3 +54,12 @@ it('preflights all requested sets before running any batch', () => {
   expect(stderr).toMatch(/challenge/);
   expect(stdout).toBe('');
 }, 25000);
+
+it('refuses to score reviewed heldout fixtures without a matching freeze', () => {
+  copyFileSync(join(cwd, 'data/tickets.json'), join(cwd, 'data/tickets-heldout.json'));
+  copyFileSync(join(cwd, 'eval/golden.json'), join(cwd, 'eval/golden-heldout.json'));
+  const { stdout, stderr, status } = invoke('--set', 'heldout');
+  expect(status).toBe(2);
+  expect(stderr).toMatch(/freez|frozen/i);
+  expect(stdout).toBe('');
+}, 25000);

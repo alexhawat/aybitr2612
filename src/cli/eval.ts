@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { createScorer, runEvals } from '@mastra/core/evals';
 import { ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
 import { loadDataset, type Dataset } from '../lib/eval/datasets.js';
+import { assertFrozenConfig } from '../lib/eval/freeze.js';
 import { metricTable, type RunArm } from '../lib/eval/report.js';
 import { compare, comparisonArms } from '../lib/eval/compare.js';
 import { tune } from '../lib/eval/tune.js';
@@ -110,10 +111,13 @@ async function evaluate(dataset: Dataset, config: Config) {
 }
 
 async function main(argv: string[]) {
-  const config = parseEvalArgs(argv, loadEnvironment());
+  const env = loadEnvironment();
+  const config = parseEvalArgs(argv, env);
   const names = config.set === 'all' ? (['dev', 'challenge', 'heldout'] as const) : [config.set];
   const datasets: Dataset[] = [];
   for (const name of names) datasets.push(await loadDataset(name));
+  const heldout = datasets.find((dataset) => dataset.name === 'heldout');
+  if (heldout) await assertFrozenConfig('.', config, env, heldout.hashes);
   await preflightSubscriptions(config);
   await mkdir('out/eval', { recursive: true });
   const dir = await mkdtemp('out/eval/run-');

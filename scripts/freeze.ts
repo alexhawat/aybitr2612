@@ -3,45 +3,16 @@ import { createHash, randomUUID } from 'node:crypto';
 import { link, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { parseEvalArgs } from '../src/lib/config.js';
-import { ArticlesSchema, RawTicketSchema, ThresholdsFileSchema } from '../src/lib/schemas.js';
+import { ArticlesSchema, RawTicketSchema } from '../src/lib/schemas.js';
 import { joinLabels } from '../src/lib/scoring.js';
 import { resolveTicketId } from '../src/lib/tickets.js';
 
-const manifest = 'eval/FREEZE.json';
+import { record, thresholds, manifest, frozenSettings } from '../src/lib/eval/freeze.js';
 const ticketsPath = 'data/tickets-heldout.json';
 const labelPath = 'eval/golden-heldout.json';
 const kbPath = 'data/kb-articles.json';
-const thresholdPath = 'eval/thresholds.json';
-const digest = z.string().regex(/^[a-f0-9]{64}$/);
-const dataOnly = z.strictObject({ hashes: z.strictObject({ tickets: digest, labels: digest, kb: digest }) });
-const model = z
-  .string()
-  .regex(/^[a-z]+\/[a-zA-Z0-9._-]+$/)
-  .nullable();
-const complete = dataOnly.extend({
-  tiers: z
-    .array(z.union([z.literal(1), z.literal(2), z.literal(3)]))
-    .min(1)
-    .refine((tiers) => tiers.every((v, i) => !i || tiers[i - 1]! < v)),
-  models: z.strictObject({ classifier: model, matcher: model, judge: model }),
-  judgePolicy: z.enum(['off', 'auto', 'always']),
-  rulesMode: z.enum(['decide', 'hint', 'off']),
-  thresholds: ThresholdsFileSchema,
-});
-function consistent(entry: z.infer<typeof complete>) {
-  const { tiers, models, judgePolicy, rulesMode } = entry;
-  return (
-    tiers.includes(1) === (rulesMode !== 'off') &&
-    tiers.includes(2) === !!models.classifier &&
-    tiers.includes(3) === !!models.matcher &&
-    !!models.judge === (judgePolicy !== 'off') &&
-    (!models.judge || !!models.matcher)
-  );
-}
-const record = z.union([dataOnly, complete.refine(consistent)]);
-
 async function readInputs(root: string) {
   const [tickets, labels, kb] = (await Promise.all(
     [ticketsPath, labelPath, kbPath].map((p) => readFile(join(root, p))),
@@ -118,10 +89,6 @@ export async function freezeData(root: string) {
   return { tickets: fresh.length, idOverlap, textOverlap };
 }
 
-async function thresholds(root: string) {
-  return ThresholdsFileSchema.parse(JSON.parse(await readFile(join(root, thresholdPath), 'utf8')));
-}
-
 /** Hash the original file bytes only. Do not parse held-out rows during ordinary checks. */
 export async function verifyFreeze(root: string) {
   const entry = record.parse(JSON.parse(await readFile(join(root, manifest), 'utf8')));
@@ -136,26 +103,7 @@ export async function freezeConfig(root: string, argv: string[], env: NodeJS.Pro
   const entry = await verifyFreeze(root);
   if ('models' in entry) throw new Error('Already frozen');
   const config = parseEvalArgs(['--set', 'heldout', ...argv], env);
-  const { tier2, matcherModel, judgeModel, judgePolicy, rulesMode, tiers } = config;
-  if (config.localSubscription || (tiers.includes(3) && !matcherModel))
-    throw new Error('Expected available API models');
-  const models = {
-    classifier: tier2 ? tier2.provider + '/' + tier2.modelId : null,
-    matcher: matcherModel,
-    judge: judgeModel,
-  };
-  await publish(
-    root,
-    {
-      ...entry,
-      tiers: tiers.filter((tier) => tier !== 2 || tier2 !== null),
-      models,
-      judgePolicy,
-      rulesMode,
-      thresholds: await thresholds(root),
-    },
-    false,
-  );
+  await publish(root, await frozenSettings(root, config, env, entry.hashes), false);
 }
 
 async function main([command, ...args]: string[]) {
