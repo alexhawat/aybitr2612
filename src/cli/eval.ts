@@ -1,6 +1,115 @@
-/**
- * npm run eval
- * Specification: docs/specs/08-evaluation.md
- */
-console.error('eval is not implemented yet. See docs/BUILD_PLAN.md, stage 5.');
-process.exitCode = 1;
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { createScorer, runEvals } from '@mastra/core/evals';
+import { ConfigError, DEFAULTS, parseEvalArgs } from '../lib/config.js';
+import { loadDataset, type Dataset } from '../lib/eval/datasets.js';
+import { metricTable, type RunArm } from '../lib/eval/report.js';
+import { score } from '../lib/scoring.js';
+import { formatSummaryTable } from '../lib/results.js';
+import { InputError } from '../lib/tickets.js';
+import { createResolver } from '../mastra/workflows/resolve-tickets.js';
+import { CHAT_EFFORT } from '../mastra/agents/chat-config.js';
+import { loadEnvironment, preflightSubscriptions } from './preflight.js';
+
+type Config = ReturnType<typeof parseEvalArgs>;
+
+function runner({ rows, kb, ticketsFile, labels }: Dataset): RunArm {
+  return async (config, settings) => {
+    const target = createResolver({
+      ...settings,
+      loadTickets: async () => rows,
+      loadArticles: async () => kb,
+    }).getWorkflow('resolve-tickets');
+    let result: Awaited<ReturnType<RunArm>> | undefined;
+    await runEvals({
+      target,
+      data: [{ input: { ticketsFile, config } }],
+      scorers: [
+        createScorer({ id: 'exact', description: 'Exact status and approved article' }).generateScore(
+          ({ run }) => {
+            const batch = run.output as Awaited<ReturnType<RunArm>>;
+            const scores = score(batch.output.results, labels, kb.articles);
+            result = batch;
+            return scores.exact.value ?? 0;
+          },
+        ),
+      ],
+    });
+    if (!result) throw new Error('Evaluation workflow failed');
+    return result;
+  };
+}
+
+async function hash(path: string | URL) {
+  return createHash('sha256')
+    .update(await readFile(path))
+    .digest('hex');
+}
+function revision() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+async function provenance(dataset: Dataset, config: Config) {
+  const providers = new Set([...config.matcherModels, ...config.judgeModels].map((id) => id.split('/')[0]!));
+  const auth = Object.fromEntries(
+    [...providers].map((p) => [
+      p,
+      process.env[p.toUpperCase() + '_AUTH']?.trim() === 'subscription' ? 'subscription' : 'api',
+    ]),
+  );
+  return {
+    revision: revision(),
+    config,
+    auth,
+    effort: CHAT_EFFORT,
+    hashes: { ...dataset.hashes, thresholds: await hash(DEFAULTS.thresholdsFile) },
+    prompts: {
+      matcher: await hash(new URL('../mastra/agents/matcher.ts', import.meta.url)),
+      judge: await hash(new URL('../mastra/agents/judge.ts', import.meta.url)),
+    },
+  };
+}
+async function evaluate(dataset: Dataset, config: Config) {
+  const run = runner(dataset);
+  const result = await run(config);
+  const scores = score(result.output.results, dataset.labels, dataset.kb.articles);
+  console.log(formatSummaryTable(result.output, result.metrics));
+  console.log(metricTable(scores));
+  return { failed: scores.failureRate.value === 1, report: { ...result, scores } };
+}
+
+async function main(argv: string[]) {
+  const config = parseEvalArgs(argv, loadEnvironment());
+  const names = config.set === 'all' ? (['dev', 'challenge', 'heldout'] as const) : [config.set];
+  const datasets: Dataset[] = [];
+  for (const name of names) datasets.push(await loadDataset(name));
+  await preflightSubscriptions(config);
+  await mkdir('out/eval', { recursive: true });
+  const dir = await mkdtemp('out/eval/run-');
+  let code = 0;
+  for (const dataset of datasets) {
+    console.log('Evaluation set', dataset.name);
+    const record = await provenance(dataset, { ...config, set: dataset.name });
+    const { failed, report } = await evaluate(dataset, record.config);
+    const file = dir + '/' + dataset.name + '.json';
+    await writeFile(file, JSON.stringify({ ...record, ...report }, null, 2) + '\n', { mode: 0o600 });
+    console.log('Report', file);
+    if (failed) code = 1;
+  }
+  return code;
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  const invalid = error instanceof ConfigError || error instanceof InputError;
+  console.error(invalid ? error.message : 'Unexpected error evaluating tickets');
+  process.exitCode = invalid ? 2 : 1;
+}
