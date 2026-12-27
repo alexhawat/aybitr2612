@@ -1,0 +1,125 @@
+/** Convert one complete HITL export. No response is inferred from the proposed answers. */
+import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { z } from 'zod';
+import { ArticlesSchema, ExpectedLabelsSchema, type ExpectedLabel } from '../src/lib/schemas.js';
+
+class ReviewError extends Error {}
+
+const nonblank = z.string().regex(/\S/);
+const responseSchema = z.object({
+  source_id: z.enum(['aybi-ground-truth-review', 'aybi-set2-review']),
+  workflow_id: z.literal('aybi-ticket-label'),
+  workflow_version: z.literal(1),
+  item_revision: z.literal(1),
+  external_id: nonblank,
+  user_id: nonblank,
+  status: z.literal('answered'),
+  flagged: z.literal(false),
+  submitted_at: z.iso.datetime({ offset: true }),
+  answers: z.object({
+    expected_status: z.enum(['matched', 'needs_child_error', 'no_match']),
+    // The original HITL exporter omits an empty multiselect for no_match.
+    expected_article_ids: z.array(nonblank).default([]),
+    notes: z.string().optional(),
+  }),
+});
+type Response = z.output<typeof responseSchema>;
+
+function parseLine(text: string, line: number): Response {
+  try {
+    return responseSchema.parse(JSON.parse(text));
+  } catch {
+    throw new ReviewError(`Invalid or incomplete review at line ${line}`);
+  }
+}
+
+function readResponses(jsonl: string) {
+  const responses = new Map<string, Response>();
+  let source: Response['source_id'] | undefined;
+  for (const [i, line] of jsonl.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const record = parseLine(line, i + 1);
+    source ??= record.source_id;
+    if (record.source_id !== source) throw new ReviewError('Review file contains multiple sources');
+    if (responses.has(record.external_id)) throw new ReviewError('Duplicate review ID');
+    responses.set(record.external_id, record);
+  }
+  return responses;
+}
+
+function checkArticles(status: string, ids: string[], known: Set<string>) {
+  if ((status === 'no_match') !== (ids.length === 0))
+    throw new ReviewError('Status conflicts with article selection');
+  if (new Set(ids).size !== ids.length || ids.some((id) => !known.has(id)))
+    throw new ReviewError('Unknown or duplicate article ID');
+}
+
+function reviewedLabel(proposal: ExpectedLabel, review: Response, known: Set<string>) {
+  const { expected_status, expected_article_ids, notes } = review.answers;
+  checkArticles(expected_status, expected_article_ids, known);
+  checkArticles(proposal.expected_status, proposal.expected_article_ids, known);
+  const changed =
+    expected_status !== proposal.expected_status ||
+    expected_article_ids.length !== proposal.expected_article_ids.length ||
+    expected_article_ids.some((id) => !proposal.expected_article_ids.includes(id));
+  return {
+    ticket_id: proposal.ticket_id,
+    expected_status,
+    expected_article_ids,
+    evidence: proposal.evidence,
+    notes: notes ?? '',
+    reviewed_by: review.user_id,
+    reviewed_at: review.submitted_at,
+    changed_in_review: changed,
+    ...(changed
+      ? { proposed_status: proposal.expected_status, proposed_article_ids: proposal.expected_article_ids }
+      : {}),
+  };
+}
+
+export function reviewToLabels(proposals: unknown, jsonl: string, articles: unknown) {
+  const items = ExpectedLabelsSchema.safeParse(proposals);
+  if (!items.success || !items.data.length) throw new ReviewError('Missing or invalid proposals');
+  const kb = ArticlesSchema.safeParse(articles);
+  if (!kb.success) throw new ReviewError('Invalid KB snapshot');
+  const known = new Set(kb.data.map((a) => a.id));
+  const reviews = readResponses(jsonl);
+  if (new Set(items.data.map((p) => p.ticket_id)).size !== items.data.length)
+    throw new ReviewError('Duplicate proposal ID');
+  const labels = items.data.map((proposal) => {
+    const review = reviews.get(proposal.ticket_id);
+    if (!review) throw new ReviewError('Missing review for a proposed ticket');
+    return reviewedLabel(proposal, review, known);
+  });
+  if (labels.length !== reviews.size) throw new ReviewError('Review contains extra tickets');
+  return labels;
+}
+
+async function convert(argv: string[]) {
+  const [proposalPath, rawPath, outputPath] = argv;
+  if (argv.length !== 3 || !proposalPath || !rawPath || !outputPath)
+    throw new ReviewError(
+      'Usage: tsx scripts/review-to-labels.ts <proposals.json> <review.raw.jsonl> <new-golden.json>',
+    );
+  const [proposals, raw, articles] = await Promise.all([
+    readFile(proposalPath, 'utf8'),
+    readFile(rawPath, 'utf8'),
+    readFile('data/kb-articles.json', 'utf8'),
+  ]);
+  const labels = reviewToLabels(JSON.parse(proposals), raw, JSON.parse(articles));
+  // Existing golden files and source inputs must never be replaced.
+  await writeFile(outputPath, JSON.stringify(labels, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  const changed = labels.filter((l) => l.changed_in_review);
+  console.log(`Reviewed ${labels.length} labels, changed ${changed.length}`);
+  for (const label of changed) console.log(JSON.stringify(label.ticket_id));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  convert(process.argv.slice(2)).catch((error: unknown) => {
+    console.error(
+      error instanceof ReviewError ? error.message : 'Cannot read review inputs or create a new output file',
+    );
+    process.exitCode = 2;
+  });
+}
