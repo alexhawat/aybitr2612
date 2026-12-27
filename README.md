@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [foundation](plans/0001-foundation-wave-plan.md) provides validated data contracts, run configuration, threshold lookup and request retries. The KB loader, local article server and classifier question builder are available. Default model IDs await live qualification. The resolver and evaluator entry points are stubs that exit with code 1. The [build plan](docs/BUILD_PLAN.md) tracks the work required to run the [target specifications](docs/specs/README.md).
+**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The evaluation command is planned for [0070](plans/0070-evaluation-wave-plan.md). Default model IDs await qualification.
 
 ## Check the current checkout
 
@@ -27,7 +27,7 @@ curl -fsS "$KB_URL"
 
 The first GET returns 27 articles. POST returns 201 and the next GET includes [KB-028](examples/kb-028.json). A repeat POST returns 409. Restart the server to discard changes. The server never writes to the snapshot or MockAPI.
 
-Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Once inference is wired, use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
+Run `npm test -- tests/kb.test.ts` for an isolated check. It checks the reviewed rule targets and verifies that the classifier and matcher can offer the new ID. Use the exported `KB_URL` with `--tiers 1,2,3` or `--tiers 1,3`. Tier 1 still runs. A ticket with only the new offline heartbeat symptom has no rule hit and continues to the next enabled tier. [Evaluation](docs/specs/08-evaluation.md) stays on the pinned snapshot.
 
 ## Live model smoke tests
 
@@ -51,22 +51,29 @@ export ANTHROPIC_AUTH=subscription
 npm run smoke:models
 ```
 
-You can mix modes across providers. Access depends on the plan, CLI version and model. A CLI that omits the served model ID cannot pass [live qualification](docs/specs/07-cli-and-config.md#live-model-checks). Sign-in and plan limits stay with each CLI. Tier 2 uses [OpenAI Decisions or TypeSafe Jev](docs/specs/04-classifier.md#request) with a separate API key. The agent calls and smoke scripts work independently of the unfinished resolver and evaluation commands.
+You can mix modes across providers. Access depends on the plan, CLI version and model. A CLI that omits the served model ID cannot pass [live qualification](docs/specs/07-cli-and-config.md#live-model-checks). Sign-in and plan limits stay with each CLI. Tier 2 uses [OpenAI Decisions or TypeSafe Jev](docs/specs/04-classifier.md#request) with a separate API key. The smoke scripts run independently of ticket resolution.
 
 ## Reviewer quick start
 
-These steps apply once the end-to-end resolver lands. Default chat model IDs are pending live smoke tests. Start in a fresh clone.
+Start with a local run. These commands use the pinned KB and rules only, so they require no credentials.
 
-1. Run `npm ci`.
-2. Copy `.env.example` to `.env` and configure at least one chat provider using the [authentication options above](#live-model-smoke-tests).
+```sh
+npm ci
+npm run resolve -- data/tickets.json --tiers 1 --offline-kb
+```
+
+Expect 29 selections and five deferrals. To try the model path, follow these steps.
+
+1. Confirm the local run succeeded.
+2. Set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in the ignored `.env` file. Leave `KB_URL` unset for the snapshot. OpenAI API access also enables automatic tier 2 requests unless you set `--tier2 off`.
 3. Run `npm run resolve -- data/tickets.json`. Substitute your own JSON file of [ticket objects](docs/specs/02-load-and-parse.md) to test new inputs.
-4. Inspect the terminal summary and `out/results.json`. Check individual failures even when the command succeeds.
+4. Inspect the terminal summary and `out/results.json`. Timings, calls and audit data go to `out/results.json.metrics.json`. Check individual failures even when the command succeeds.
 
 **Data handling.** Model calls send ticket content and article information to configured providers. Use inputs approved for that purpose. `--offline-kb` selects the local article snapshot and still permits remote model calls. See [configuration](docs/specs/07-cli-and-config.md) and [data flow](docs/ARCHITECTURE.md).
 
-## Planned tier controls
+## Tier controls
 
-Both commands accept [the same tier list](docs/specs/07-cli-and-config.md#tier-selection). The first decision stops processing. If the chosen tiers run out without deciding, a successful partial search returns `deferred`. Only tier 3 can conclude `no_match`.
+The resolver accepts [the same tier list](docs/specs/07-cli-and-config.md#tier-selection). The first decision stops processing. If the chosen tiers run out without deciding, a successful partial search returns `deferred`. Only tier 3 can conclude `no_match`.
 
 ```sh
 # Choose one decision API for a classifier-only run
