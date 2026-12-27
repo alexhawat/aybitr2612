@@ -94,3 +94,35 @@ it('rejects unanswered, flagged or unattributed entries and invalid KB choices',
     expect(() => reviewToLabels([proposed], lines({ ...response, ...patch }), articles)).toThrow();
   }
 });
+
+it('accepts native and offline Set 2 exports separately with identical answers', () => {
+  const fixtures = Array.from({ length: 50 }, (_, i) => ({ ...proposed, ticket_id: 'CASE-' + i }));
+  const offline = fixtures.map(({ ticket_id }) => ({ ...response, external_id: ticket_id }));
+  const native = offline.map((row) => ({ ...row, workflow_id: 'aybi-set2-ticket-label' }));
+  const labels = reviewToLabels(fixtures, lines(...native), articles);
+  expect(labels).toHaveLength(50);
+  expect(labels).toEqual(reviewToLabels(fixtures, lines(...offline), articles));
+  for (const invalid of [
+    native.slice(1),
+    [...native, native[0]],
+    [offline[0], ...native.slice(1)],
+    [{ ...native[0], flagged: true }, ...native.slice(1)],
+    [{ ...native[0], workflow_version: 2 }, ...native.slice(1)],
+    [{ ...offline[0], source_id: 'aybi-ground-truth-review' }, ...offline.slice(1)],
+  ]) {
+    expect(() => reviewToLabels(fixtures, lines(...invalid), articles)).toThrow();
+  }
+});
+
+it('rejects a Set 2 workflow for the original source and swapped source IDs', () => {
+  const original = 'aybi-ground-truth-review';
+  for (const [ticket_id, source_id, workflow_id] of [
+    ['INC-52445', original, 'aybi-set2-ticket-label'],
+    ['INC-52445', 'aybi-set2-review', 'aybi-ticket-label'],
+    ['INC-52445', 'aybi-set2-review', 'aybi-set2-ticket-label'],
+    ['INC-44368', original, 'aybi-ticket-label'],
+  ]) {
+    const row = { ...response, external_id: ticket_id, source_id, workflow_id };
+    expect(() => reviewToLabels([{ ...proposed, ticket_id }], lines(row), articles)).toThrow();
+  }
+});
