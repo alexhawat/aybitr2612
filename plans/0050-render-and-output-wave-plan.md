@@ -8,7 +8,7 @@ parallel_with: [0010, 0020, 0030, 0040]
 
 # Render and output: statuses, results file, measurements — wave plan
 
-**Status:** Implementation verified. PR into `test` pending.
+**Status:** DONE · [PR #35](https://github.com/alexhawat/aybi-ticket-resolver/pull/35) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `de0d0c8e81fd288672c95fac6021522d065be291` · **Branch:** `wave/0050-render-and-output` · one worktree, one PR into `test`
@@ -97,7 +97,7 @@ Deciding which article wins (0020 to 0040). Calling render from a workflow (0060
 | W2 | `wave-plan-executor` · `test-creator` (W2.R) | Statuses and provenance | spec 06 §Status and next action, §Field provenance | [x] |
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | File, summary, usage | spec 06 §Results file, §Measurements and audit | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -186,7 +186,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Render and output` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Render and output` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
@@ -195,7 +195,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 - [x] Five statuses render as specified
 - [x] Results are written atomically in input order
 - [x] Measurements are recorded without guessing costs
-- [ ] WV `pass`; PR open
+- [x] WV `pass`; PR open
 
 ## Traceability
 
