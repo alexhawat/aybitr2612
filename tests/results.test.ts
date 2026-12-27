@@ -68,6 +68,14 @@ it('restores input order and reconciles duplicate positions, deferrals and failu
   });
   const table = formatSummaryTable(output, metrics);
   expect(table).toContain('Missing ticket_info');
+  expect(table).toContain('Usage       No model calls');
+  expect(table.match(/snapshot/g)).toHaveLength(1);
+  expect(table).not.toContain('Audit');
+  const lines = table.split('\n');
+  const header = lines.find((line) => line.includes('Decided by'))!;
+  for (const row of lines.filter((line) => /^\d/.test(line))) {
+    expect(row.indexOf('—')).toBe(header.indexOf('Article'));
+  }
   expect(table).toContain('2,4,5');
   expect(() => buildRunOutput(run, [positions[0]!, positions[0]!], metrics)).toThrow();
   expect(() =>
@@ -78,6 +86,7 @@ it('handles empty batches and the complete invalid input example', async () => {
   const empty = await make([]);
   expect(empty.output.summary).toMatchObject({ total: 0, duplicateIds: [], modelCalls: 0 });
   expect(empty.metrics.totals.primary.costUsd).toBe(0);
+  expect(formatSummaryTable(empty.output, empty.metrics)).toContain('No tickets in this file.');
   const { output } = await make(positions.slice(0, 1));
   expect(output).toMatchObject({
     run,

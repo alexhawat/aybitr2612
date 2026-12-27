@@ -45,14 +45,16 @@ it('refuses a key whose auth mode is not api', () => {
 it('passes a file, a quoted FILE or the word paste to the resolver', () => {
   const flags = '--tiers 1,3 --judge off --offline-kb';
   expect(dryRun('resolve', 'data/tickets.json').stdout).toContain(
-    `npm run resolve -- "data/tickets.json" ${flags} --out out/new-results.json`,
+    `npm --silent run resolve -- "data/tickets.json" ${flags} --out out/new-results.json`,
   );
   expect(dryRun('resolve', 'FILE=out/my tickets.json').stdout).toContain(
-    `npm run resolve -- "out/my tickets.json" ${flags}`,
+    `npm --silent run resolve -- "out/my tickets.json" ${flags}`,
   );
   for (const goals of [['resolve', 'paste'], ['paste']])
-    expect(dryRun(...goals).stdout).toContain(`npm run resolve -- - ${flags} --out out/pasted-result.json`);
-  expect(dryRun('resolve').stdout).toContain('npm run resolve -- "out/tickets.json"');
+    expect(dryRun(...goals).stdout).toContain(
+      `npm --silent run resolve -- - ${flags} --out out/pasted-result.json`,
+    );
+  expect(dryRun('resolve').stdout).toContain('npm --silent run resolve -- "out/tickets.json"');
 });
 
 it('ignores a FILE variable inherited from the shell', () => {
@@ -61,10 +63,10 @@ it('ignores a FILE variable inherited from the shell', () => {
       encoding: 'utf8',
       env: { ...clean, OPENAI_API_KEY: 'placeholder', FILE: 'from-the-shell.json' },
     }).stdout;
-  expect(run('resolve', 'data/tickets.json')).toContain('npm run resolve -- "data/tickets.json"');
-  expect(run('resolve')).toContain('npm run resolve -- "out/tickets.json"');
-  expect(run('resolve', 'FILE=typed.json')).toContain('npm run resolve -- "typed.json"');
-  expect(run('offline')).toContain('npm run resolve -- "out/tickets.json" --tiers 1');
+  expect(run('resolve', 'data/tickets.json')).toContain('npm --silent run resolve -- "data/tickets.json"');
+  expect(run('resolve')).toContain('npm --silent run resolve -- "out/tickets.json"');
+  expect(run('resolve', 'FILE=typed.json')).toContain('npm --silent run resolve -- "typed.json"');
+  expect(run('offline')).toContain('npm --silent run resolve -- "out/tickets.json" --tiers 1');
 });
 
 it('rejects two arguments and unknown targets', () => {
@@ -207,4 +209,23 @@ it('saves nothing for empty input', () => {
     expect(result.stderr).toContain('No key entered');
     expect(readFileSync(join(dir, '.env'), 'utf8')).toBe(readFileSync('.env.example', 'utf8'));
   }
+});
+
+it('keeps the normal reviewer command quiet while preserving the report', () => {
+  const dir = sandbox();
+  mkdirSync(join(dir, 'node_modules'));
+  for (const name of ['package-lock.json', 'package.json', 'node_modules/.package-lock.json', 'tickets.json'])
+    writeFileSync(join(dir, name), '{}');
+  writeFileSync(join(dir, '.env'), 'OPENAI_API_KEY=placeholder\n');
+  writeFileSync(join(dir, 'node'), '#!/bin/sh\necho v22.24.0\n', { mode: 0o755 });
+  writeFileSync(join(dir, 'npm'), '#!/bin/sh\n[ "$1" = --silent ] || exit 1\necho report\n', {
+    mode: 0o755,
+  });
+  const result = spawnSync('make', ['resolve', 'tickets.json'], {
+    cwd: dir,
+    env: { PATH: dir + ':' + clean.PATH },
+    encoding: 'utf8',
+  });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout.trim()).toBe('report');
 });

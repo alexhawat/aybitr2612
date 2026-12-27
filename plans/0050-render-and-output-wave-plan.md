@@ -216,3 +216,7 @@ Results carry the rule explanation or the verified selected candidate rationale.
 ## Paste hints in [PR #71](https://github.com/alexhawat/aybitr2612/pull/71)
 
 Both stdin shortcuts now explain rule hints and compare each suggestion with the final selection. The same formatter handles the optional Tier 2 vote when enabled through the CLI. [Spec 06](../docs/specs/06-render-and-output.md) covers agreement, no match and unresolved outcomes. Batch display, saved results and inference settings are unchanged.
+
+## Reviewer terminal report in [PR #77](https://github.com/alexhawat/aybitr2612/pull/77)
+
+The [Make shortcuts](../docs/specs/07-cli-and-config.md#setup-and-shortcuts) suppress routine readiness and command echoes. The [terminal report](../docs/specs/06-render-and-output.md) aligns outcomes and articles, groups run totals, explains child errors and points to both saved files. Paste mode leads with the individual outcome and any next action, then wraps the explanation and steps. JSON contracts and inference settings are unchanged.

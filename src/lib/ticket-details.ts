@@ -69,10 +69,11 @@ export function formatTicketDetails(row: TicketResult) {
       lines.push(
         'Rejected ' + terminalText(row.nearest.articleId) + ' — ' + terminalText(row.nearest.rejectedBecause),
       );
-    return [...lines, ...hints(row), 'Next action', '  ' + terminalText(row.action)].join('\n');
+    return [...lines, '', 'Next action', '  ' + terminalText(row.action), ...hints(row)].join('\n');
   }
   const lines = [
     terminalText(row.articleId) + ' — ' + terminalText(row.articleTitle),
+    ...(row.action ? ['', 'Next action', '  ' + terminalText(row.action)] : []),
     '',
     'Evidence',
     ...evidence(row),
@@ -85,7 +86,6 @@ export function formatTicketDetails(row: TicketResult) {
   );
   if (verdict) lines.push('  Judge — ' + terminalText(verdict.reason));
   lines.push(...hints(row));
-  if (row.action) lines.push('', 'Next action', '  ' + terminalText(row.action));
   lines.push(
     '',
     'Resolution',
