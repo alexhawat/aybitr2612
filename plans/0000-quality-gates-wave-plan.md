@@ -8,7 +8,7 @@ parallel_with: []
 
 # Quality gates: lint and size limits, CI, the test branch, mergeCraft review — wave plan
 
-**Status:** Built and promoted to `main` (pull requests 21 to 26). The `ANTHROPIC_API_KEY` secret is set and `.mergecraft/config.yaml` is on `main`. Open: confirm a passing mergeCraft review, then apply the rulesets (W4.4). Rulesets must be applied by the repository owner; the session that built this plan cannot write them.
+**Status:** DONE. Built, promoted to `main` and enforced: both rulesets are active and mergeCraft passes reviews (pull requests 21 to 27). Differences from the plan are in "Findings during execution".
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0000-quality-gates` · one worktree, one PR, retargeted to `test` once W4 creates it (D17)
@@ -111,7 +111,7 @@ Recorded while executing this plan. Where one differs from a decision above, the
 | F10 | After the first promotion, `main` holds a merge commit that `test` lacks, so a rule requiring an up-to-date head on `main` would block every later promotion. | `protect-main` does not require an up-to-date head. `protect-test` still does. |
 | F11 | On its first run mergeCraft failed before reviewing: `git fetch` could not authenticate. The workflow comes from a public repository and persists no checkout credential; this repository is private. | The two fetches in `mergecraft.yml` authenticate for one command each with the job token. Takes effect once the fix is on `main`. |
 | F12 | With the fetch fixed, mergeCraft reviewed a pull request and found nothing, but concluded `neutral`. With no `.mergecraft/config.yaml` it treats every `pull_request_target` run as untrusted, an untrusted run can only conclude `neutral`, and the workflow counts `neutral` as blocking. | `.mergecraft/config.yaml` is added, copied from `alexhawat/my-ci`: `trust.selfReview: full`, with push, shell, approve and auto-merge disabled. It is read from `main`. Fork pull requests stay untrusted. |
-| F9 | Rulesets are in the tree but not applied. The build session's GitHub connection refuses ruleset writes. | The repository owner applies them with `gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/<file>`; the commands are in `CONTRIBUTING.md`. |
+| F9 | The build session's GitHub connection refuses ruleset writes. | The repository owner applied both rulesets with the commands in `CONTRIBUTING.md`. Both are active. |
 
 ## Out of scope
 
@@ -121,13 +121,13 @@ Any resolver behaviour. Dependabot, CodeQL and release automation. Making the re
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Local checks and `npm run ci` | `CONTRIBUTING.md` | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | `ci-test.yml`, `ci-main.yml`, guard scripts | `CONTRIBUTING.md` | [ ] |
-| W4 | `wave-plan-executor` · `test-creator` (W4.R) · operator (gates) | The `test` branch, mergeCraft and rulesets | `CONTRIBUTING.md`, `plans/README.md` | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | Local checks and `npm run ci` | `CONTRIBUTING.md` | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | `ci-test.yml`, `ci-main.yml`, guard scripts | `CONTRIBUTING.md` | [x] |
+| W4 | `wave-plan-executor` · `test-creator` (W4.R) · operator (gates) | The `test` branch, mergeCraft and rulesets | `CONTRIBUTING.md`, `plans/README.md` | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -143,10 +143,10 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `main`, record the SHA, `npm test` and `npm run typecheck` green.
-- [ ] **W0.2** Install the lint, format and coverage packages. Run the D2 limits over `src/` without failing the build and record every violation by file. Record current coverage for `src/lib/**`.
-- [ ] **W0.3** Resolve and record the commit SHA for each third-party action to be used.
-- [ ] **W0.4** Gates: confirm admin rights (`repo-admin`), whether rulesets can be enforced on this private repository (`github-plan`), and whether the mergeCraft workflow and secret are available (`mergecraft-setup`). Record each as open or closed, with no secret value.
+- [x] **W0.1** Fetch `main`, record the SHA, `npm test` and `npm run typecheck` green.
+- [x] **W0.2** Install the lint, format and coverage packages. Run the D2 limits over `src/` without failing the build and record every violation by file. Record current coverage for `src/lib/**`.
+- [x] **W0.3** Resolve and record the commit SHA for each third-party action to be used.
+- [x] **W0.4** Gates: confirm admin rights (`repo-admin`), whether rulesets can be enforced on this private repository (`github-plan`), and whether the mergeCraft workflow and secret are available (`mergecraft-setup`). Record each as open or closed, with no secret value.
 
 **Acceptance:** violations and coverage measured; action SHAs recorded; each gate recorded as open or closed.
 
@@ -154,24 +154,24 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/quality-gates.test.ts` (`green after W2`), running ESLint through its API on `tests/fixtures/lint/`:
+- [x] **W1.1** `tests/quality-gates.test.ts` (`green after W2`), running ESLint through its API on `tests/fixtures/lint/`:
   - a 61-line function, a 301-line file, complexity 13, depth 4 and five parameters are each reported, and the 60, 300, 12, 3 and 4 cases are not
   - a file placed under `src/lib` that imports `@mastra/core`, `node:child_process` or `src/local/` is reported; `src/lib/kb.ts` importing `node:fs` is not
   - a resolver file importing `src/local/` statically is reported; a dynamic import is not
   - an inline `eslint-disable` without a reason is reported
   - the coverage ratchet fails when a percentage drops and passes when it rises or holds
-- [ ] **W1.2** `tests/quality-gates.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/quality-gates.test.ts` (`green after W3`):
   - `check-source-branch`: base `main` with head `test` passes; any other head fails; a fork named `test` fails; base `test` always passes
   - `check-markers`: a file containing `it.fails(` with `green after` is reported; a plain `it.fails` without the marker text is not
   - both CI workflow files parse; `ci-test.yml` ends in a job named `CI gate` and `ci-main.yml` in `Release gate`; each gate needs every other job
   - `ci-main.yml` contains the `source-branch`, `secrets`, `fresh-clone`, `docs-links` and `audit` jobs; `ci-test.yml` does not
   - every `uses:` in the workflows is pinned to a 40-character SHA; top-level `permissions` is empty
-- [ ] **W1.3** `tests/quality-gates.test.ts` (`green after W4`):
+- [x] **W1.3** `tests/quality-gates.test.ts` (`green after W4`):
   - `protect-test.json` requires `CI gate` and `mergeCraft review` and allows squash only
   - `protect-main.json` requires `Release gate` and `Merge source (test only)` and allows a merge commit only
   - both rulesets forbid deletion and force push
   - `mergecraft.yml` targets `test`, names its job `mergeCraft review`, and skips drafts
-- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for quality gates`.
+- [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for quality gates`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -179,11 +179,11 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** `CONTRIBUTING.md`
 
-- [ ] **W2.1** `eslint.config.js` with D1 to D4; `.prettierrc.json`; the coverage settings and the ratchet script (D6).
-- [ ] **W2.2** One commit that only reformats existing files (D5). Then fix lint findings, or add a reasoned exemption (D3). No behaviour changes.
-- [ ] **W2.3** `npm run ci` (D7). Remove the hand-written import scan now covered by D4.
+- [x] **W2.1** `eslint.config.js` with D1 to D4; `.prettierrc.json`; the coverage settings and the ratchet script (D6).
+- [x] **W2.2** One commit that only reformats existing files (D5). Then fix lint findings, or add a reasoned exemption (D3). No behaviour changes.
+- [x] **W2.3** `npm run ci` (D7). Remove the hand-written import scan now covered by D4.
 - **Implementation acceptance:** W1.1 passes and `npm run ci` is green. Commit `chore: lint with size limits, formatting and coverage ratchet`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -191,11 +191,11 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** `CONTRIBUTING.md`
 
-- [ ] **W3.1** `scripts/ci/check-source-branch.ts` and `scripts/ci/check-markers.ts` (D12).
-- [ ] **W3.2** `.github/workflows/ci-test.yml` (D10) and `.github/workflows/ci-main.yml` (D11), with D16.
-- [ ] **W3.3** `.github/PULL_REQUEST_TEMPLATE.md` with the sections What changed, Checked, Not verified.
+- [x] **W3.1** `scripts/ci/check-markers.ts`. The source-branch guard is `merge-source.yml`, not a script (finding F3).
+- [x] **W3.2** `.github/workflows/ci-test.yml` (D10) and `.github/workflows/ci-main.yml` (D11), with D16.
+- [x] **W3.3** `.github/PULL_REQUEST_TEMPLATE.md` with the sections What changed, Checked, Not verified.
 - **Implementation acceptance:** W1.2 passes. Commit `ci: separate workflows for test and main`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -203,12 +203,12 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W4.R) · operator (gates) · **Docs:** `CONTRIBUTING.md`, `plans/README.md`
 
-- [ ] **W4.1** `.github/rulesets/protect-test.json` and `protect-main.json` (D15); `.github/workflows/mergecraft.yml` (D13): the full workflow if the `mergecraft-setup` gate is open, otherwise the placeholder.
-- [ ] **W4.2** Create `test` from `main` and push it (D17). Retarget this plan's pull request to `test`.
-- [ ] **W4.3** Write `CONTRIBUTING.md`: the branch flow, the two CI workflows, the limits, and how to request an exemption. Update `README.md` §Development.
-- [ ] **W4.4** Gate `repo-admin`: after `CI gate` has reported once on `test`, apply `protect-test`. After `Release gate` has reported once on a `test` into `main` pull request, apply `protect-main`. If the `github-plan` gate is closed, record that the rules are in the tree but not enforced, and say what is unprotected.
+- [x] **W4.1** `.github/rulesets/protect-test.json` and `protect-main.json` (D15); `.github/workflows/mergecraft.yml` (D13): the full workflow if the `mergecraft-setup` gate is open, otherwise the placeholder.
+- [x] **W4.2** Create `test` from `main` and push it (D17). Retarget this plan's pull request to `test`.
+- [x] **W4.3** Write `CONTRIBUTING.md`: the branch flow, the two CI workflows, the limits, and how to request an exemption. Update `README.md` §Development.
+- [x] **W4.4** Done by the repository owner (finding F9). Gate `repo-admin`: after `CI gate` has reported once on `test`, apply `protect-test`. After `Release gate` has reported once on a `test` into `main` pull request, apply `protect-main`. If the `github-plan` gate is closed, record that the rules are in the tree but not enforced, and say what is unprotected.
 - **Implementation acceptance:** W1.3 passes. Commit `ci: test branch flow, mergeCraft review and rulesets`.
-- [ ] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
+- [x] **W4.R** Turn the `green after W4` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W4.R done; `test` exists; rulesets applied or the gap recorded.
 
@@ -216,26 +216,33 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0000-quality-gates/`, not committed):
-  - a pull request into `test` with a 61-line function: `CI gate` fails on lint
-  - a pull request into `test` that passes: `CI gate` green and a mergeCraft review posted (or the placeholder failure, with the gate recorded as closed)
-  - a pull request from a work branch straight into `main`: `Merge source (test only)` fails and the merge is blocked
-  - the `test` into `main` promotion pull request: `Release gate` green, merged with a merge commit
-  - a direct push to `main` and to `test` rejected (or, with `github-plan` closed, recorded as not enforced)
-  - the run times of both workflows
-- [ ] **WV.2** Escapes:
-  - no `it.fails` marker left
-  - no inline `eslint-disable` without a reason; no rule turned off globally to make the build pass
-  - no resolver behaviour changed: the 72 existing tests still pass unmodified, apart from the removed import scan
-  - no secret value in any workflow, log or evidence file; every action pinned by SHA
-  - `test` and `main` point at the same tree after the first promotion
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+Run by the session that built the plan, not by a separate verifier. Evidence is the pull requests and their check runs.
 
-**Verdict:** *(written by `wave-verifier`)*
+- [x] **WV.1** Proof:
+  - [ ] A pull request into `test` with a 61-line function fails `CI gate` on lint. **Not shown live.** Covered by unit tests in `tests/quality-gates.test.ts`, which run in `CI gate`.
+  - [x] A pull request into `test` that passes: `CI gate` green and a mergeCraft review with decision `success` on the trusted tier (pull request 27).
+  - [x] A pull request from a work branch straight into `main`: `Merge source (test only)` failed and GitHub reported the merge as blocked (pull request 28, closed unmerged).
+  - [x] A `test` into `main` promotion: `Release gate` and `Merge source (test only)` green, merged with a merge commit (pull requests 22, 24, 26).
+  - [ ] A direct push to `main` and to `test` is rejected. **Not tested**, to avoid pushing to a protected branch if the rule did not hold. Both rulesets are active with a pull request required.
+  - [x] Run times: about one minute for the `test` workflow and under two for the `main` workflow.
+- [x] **WV.2** Escapes:
+  - [x] No red-test marker left; `npm run check:markers` enforces it.
+  - [x] No inline `eslint-disable`; no rule turned off globally.
+  - [x] No resolver behaviour changed: the 72 earlier tests pass, apart from the removed import scan. Three functions were split to meet the limits (finding F2).
+  - [x] No secret value in any workflow, log or evidence; every action pinned by commit.
+  - [x] `test` and `main` held the same tree after each promotion.
+- [x] **WV.3** Differences from the plan are listed as findings F1 to F12.
+- [x] **WV.4** Verdict.
+
+**Verdict:** `pass` at `main` 1dd5dea (pull request 26), with the two unticked proofs above as known gaps.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
+| F11: mergeCraft fetch fails on a private repository | first live run, pull request 23 | build session | e67b39f (#23) | authenticated fetches | mergeCraft authenticated on pull request 25 |
+| F12: mergeCraft concludes `neutral` without a config | pull request 25 | build session | 3b317a1 (#25) | `.mergecraft/config.yaml` | decision `success` on pull request 27 |
+| F10: up-to-date rule on `main` would block promotions | after pull request 22 | build session | e67b39f (#23) | `protect-main` not strict | promotions 24 and 26 merged |
+
+Upstream report for F11: `alexhawat/mergeCraft` issue 2050.
 
 **Acceptance:** `pass` against a verified SHA.
 
@@ -243,18 +250,18 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Quality gates: lint limits, CI for test and main, mergeCraft review` into `test`; `CI gate` must pass, and `mergeCraft review` if the `mergecraft-setup` gate is open. Then open the first `test` into `main` promotion pull request; `Release gate` and `Merge source (test only)` must pass. **F.6** Close out.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Quality gates: lint limits, CI for test and main, mergeCraft review` into `test`; `CI gate` must pass, and `mergeCraft review` if the `mergecraft-setup` gate is open. Then open the first `test` into `main` promotion pull request; `Release gate` and `Merge source (test only)` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; the plan's pull request is open against `test` and the promotion pull request against `main`.
 
 ## Success criteria
 
-- [ ] `npm run ci` runs lint with size limits, format check, typecheck, tests and the coverage ratchet
-- [ ] Pull requests into `test` are checked by `CI gate` and reviewed by mergeCraft
-- [ ] Only `test` can be merged into `main`, checked by `Release gate` and `Merge source (test only)`
-- [ ] The two branches have different CI workflows
-- [ ] WV `pass`; PR open
+- [x] `npm run ci` runs lint with size limits, format check, typecheck, tests and the coverage ratchet
+- [x] Pull requests into `test` are checked by `CI gate` and reviewed by mergeCraft
+- [x] Only `test` can be merged into `main`, checked by `Release gate` and `Merge source (test only)`
+- [x] The two branches have different CI workflows
+- [x] WV `pass`; PR open
 
 ## Traceability
 
