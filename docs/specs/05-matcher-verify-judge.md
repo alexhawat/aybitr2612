@@ -26,7 +26,7 @@ A schema failure consumes the matcher's shared repair opportunity when available
 
 ## Matcher
 
-Import the matcher instructions from [matcher.json](../../src/prompts/matcher.json) through the [shared loader](../../src/prompts/index.ts). Pass the request data separately.
+Select the prompt through the [shared loader](../../src/prompts/index.ts) on every matcher creation. Only `anthropic/claude-haiku-5-5` uses [matcher-haiku.json](../../src/prompts/matcher-haiku.json). Require a cause explaining the failing component and operation. Prefer a single literal span of 12–60 characters from one line and keep reasoning outside the quote. All other matchers use [matcher.json](../../src/prompts/matcher.json). The preferred length is guidance. The verifier, repair budget and judge prompt stay identical across models. Pass the request data separately.
 
 Resolve the two chat roles independently under [07](07-cli-and-config.md#chat-model-selection). Use the same selected model for all retries and repairs of a role. Keep matcher and judge requests separate even when they share a model ID.
 

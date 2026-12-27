@@ -1,7 +1,21 @@
 {
   "default": {
-    "classifier": { "minProbability": 0.9, "minGap": 0.5 },
-    "matcher": { "minConfidence": 0.8 }
+    "classifier": {
+      "minProbability": 0.9,
+      "minGap": 0.5
+    },
+    "matcher": {
+      "minConfidence": 0.8
+    }
   },
-  "overrides": []
+  "overrides": [
+    {
+      "provider": "anthropic",
+      "modelId": "claude-haiku-5-5",
+      "stage": "matcher",
+      "values": {
+        "minConfidence": 0.7
+      }
+    }
+  ]
 }

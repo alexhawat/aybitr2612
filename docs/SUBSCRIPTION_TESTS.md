@@ -1,0 +1,46 @@
+# Local subscription tests
+
+Use these commands from the repository root with dependencies installed. The development set contains 34 reviewed tickets and the snapshot has 27 articles. The commands send ticket and article content to the selected provider. They use subscription quota. They never send review labels. Keep the detailed reports in the ignored `out/` directory.
+
+## ChatGPT through Codex
+
+1. Run `codex --version` and `codex login status`. If needed, run `codex login` and choose ChatGPT. See [Codex authentication](https://developers.openai.com/codex/auth/) and [noninteractive execution](https://developers.openai.com/codex/noninteractive/).
+2. Run `npm run smoke:chatgpt` for one synthetic matcher case and one synthetic judge case. If the CLI refuses the requested model or authentication fails, stop and check access.
+3. For a single pass, run `npm run batch:chatgpt -- --judge always`. This asks the judge about every eligible ticket. Omit the judge flag for automatic checks.
+4. Run `npm run eval:chatgpt` for two independent passes over development tickets. The first runs the matcher alone. The second uses automatic judging. Both skip rules and the classifier.
+5. To compare checking every eligible answer against an independent baseline, run `npm run eval:chatgpt -- --judge always`. This includes a fresh matcher-only baseline. Tickets without verified candidates can still bypass the judge.
+
+Run only one batch at a time. The launcher uses one worker and spaces successive chat calls by at least 16 seconds after rate limits interrupted faster runs. Budget roughly 20 minutes for a single pass with 34 matcher calls and 40 candidate checks. This local pacing is an estimate, not a service guarantee. Batch time includes waits. On HTTP 429, allow the subscription to recover before another run. Check failed counts and judge availability before interpreting scores.
+
+The [launcher](../scripts/chatgpt.ts) sets subscription mode for this process only, disables API keys and pins both roles to `openai/gpt-5.6-luna`. No ChatGPT token belongs in `.env`. The two OpenAI API candidates were unavailable on the tested ChatGPT account. The resolver never substitutes another model on failure.
+
+A valid reply with no served model ID verifies the output format and task behavior only. The probe prints a warning and the comparison records `rankEligible: false`. Leave these results out of model rankings, tuning and frozen selection. A conflicting ID is an error. The strict qualification checks still require a served ID.
+
+## Claude Code
+
+Use a signed-in Claude Code CLI, or the optional setup token supported by [PR #46](https://github.com/alexhawat/aybitr2612/pull/46). Keep `ANTHROPIC_AUTH=subscription` and any `CLAUDE_CODE_OAUTH_TOKEN` in the ignored, owner-only `.env`. The following shell commands use the development set and explicitly select each chat role.
+
+```sh
+export ANTHROPIC_AUTH=subscription
+H=anthropic/claude-haiku-5-5
+S=anthropic/claude-sonnet-5-6
+O=anthropic/claude-opus-5-6
+node --env-file=.env --import tsx scripts/smoke-models.ts anthropic
+npm run eval -- --local-subscription --compare models --judge off --matcher-models "$H,$S,$O"
+npm run eval -- --local-subscription --compare models --judge auto --matcher-models "$H,$S,$O" --judge-models "$H,$S,$O"
+npm run eval -- --local-subscription --compare judge --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --compare judge --judge always --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --tiers 1,3 --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --tiers 1,3 --rules hint --matcher-model "$H" --judge-model "$S"
+npm run eval -- --local-subscription --compare audit --tier2 off --matcher-model "$S" --judge-model "$S"
+```
+
+The full matrix runs nine independent batches. Haiku 5.5 alone uses the [component and quote instructions](../src/prompts/matcher-haiku.json) for matching. All judges use the [same instructions](../src/prompts/judge.json). See [development results](EVALUATION.md#subscription-reruns) for the controls and limitations. Run tuning in an isolated copy because a successful sweep writes thresholds.
+
+## Reading the results
+
+Open the `Report` path printed by the command. In comparison reports, inspect each arm’s `score.exact`, `failures`, `roles.judge.reached` (tickets), `roles.judge.calls` (candidate checks), `prompts` and `replay`. Independent runs can yield different matcher outputs. The replay isolates the judge’s effect on the same verified proposals.
+
+## Tier 2 remains separate
+
+A live classifier needs native decision scores from OpenAI Decisions or TypeSafe Jev. Neither CLI supplies them. The [tier and provider comparisons](specs/08-evaluation.md#tier-comparison-report) require separate API credentials and can incur charges. Keep them out of subscription-only runs.

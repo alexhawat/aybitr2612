@@ -92,7 +92,103 @@ Two exploratory Claude Code runs used separate copies of the original matcher on
 | Prefer one continuous 12–60 character span from one line, verify it occurs literally and put the explanation in reasoning | 33/34 | 1/34 | 0/34 | 34 | 60.31 |
 | Also require a cause that explains the specific component and operation, abstaining on superficial similarity | 33/34 | 0/34 | 0/34 | 34 | 59.48 |
 
-The shorter-quote run chose KB-015 for INC-84115, confusing an offline integration runtime with a database network error. The second version avoided that error but abstained on INC-61993, a yard-discrepancy report covered by KB-026. Neither variant is deployed. Before replacing the shared matcher instructions, repeat the comparison across models and check reviewed regression cases. A change to the verifier would require its own evaluation.
+The shorter-quote run chose KB-015 for INC-84115, confusing an offline integration runtime with a database network error. The second version avoided that error but abstained on INC-61993, a yard-discrepancy report covered by KB-026. After explicit approval the second variant became the Haiku 5.5 matcher prompt. All other models retain the shared matcher prompt. A change to the verifier would require its own evaluation.
+
+## Subscription reruns
+
+These are development results. [Reproduction commands](SUBSCRIPTION_TESTS.md) use the same 34 reviewed tickets and 27 articles. No challenge or holdout labels were used. All Claude requests used low effort, four workers and the Claude Code subscription. Every reported Claude model ID was confirmed. API-equivalent spend, subscription cost per input, token counts and cache savings are unknown. CLI times include process startup. Batches overlapped, so these timings cannot establish a stable speed ranking.
+
+The isolated Claude source matches `9b95d2a` with the local token adapter from `399a61c`. The first reports inherited parent Git revision `4e6856f` while the code was being committed. We verified the source files against those two revisions and checked the input and prompt hashes. The original common matcher threshold was 0.80. All model comparisons continue to use 0.80 even after tuning. The judge-policy comparisons below also preceded the Haiku override.
+
+### Matcher only
+
+Every ticket reached tier 3 without rules, classifier or judge. Raw is the pre-verification choice count. Exact includes verification and rendering. Both counts are out of 34. Haiku 5.5 uses [its own instructions](../src/prompts/matcher-haiku.json). Sonnet 5.6 and Opus 5.6 use the original prompt. This compares deployed combinations of model and prompt. The earlier shared-prompt trial remains above.
+
+| Matcher | Judge | Exact | Raw | False matches | Failed | Matcher calls | Tickets judged | Judge calls | Batch s | Mean / p50 / p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Haiku | Off | 33 | 33 | 0 | 0 | 34 | 0 | 0 | 59.45 | 6595 / 6086 / 8837 |
+| Sonnet | Off | 34 | 34 | 0 | 0 | 34 | 0 | 0 | 36.85 | 4239 / 4068 / 6013 |
+| Opus | Off | 34 | 34 | 0 | 0 | 34 | 0 | 0 | 48.07 | 5541 / 5619 / 6804 |
+
+The new Haiku run replicated the second experiment. It abstained on INC-61993 (KB-026), with no invalid evidence failures. That improves on 26/34 with the original prompt. The development cases influenced the change, so the improvement needs independent testing.
+
+### Automatic judging across the nine Claude pairs
+
+Each row is a new tier 3 run. Read across rows with the same matcher to compare judges. All judges received the same static prompt. Each judge call checks a single candidate.
+
+| Matcher | Judge | Exact | Raw | False matches | Failed | Matcher calls | Tickets judged | Judge calls | Batch s | Mean / p50 / p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Haiku | Haiku | 33 | 33 | 0 | 0 | 34 | 10 | 17 | 76.34 | 8516 / 6555 / 16840 |
+| Haiku | Sonnet | 34 | 33 | 0 | 0 | 34 | 8 | 13 | 68.10 | 7827 / 6509 / 15315 |
+| Haiku | Opus | 33 | 33 | 0 | 0 | 34 | 8 | 15 | 74.35 | 8407 / 6653 / 17741 |
+| Sonnet | Haiku | 34 | 34 | 0 | 0 | 34 | 4 | 10 | 47.90 | 5248 / 4025 / 14001 |
+| Sonnet | Sonnet | 34 | 34 | 0 | 0 | 34 | 5 | 10 | 47.13 | 5135 / 4120 / 11206 |
+| Sonnet | Opus | 34 | 34 | 0 | 0 | 34 | 5 | 10 | 48.01 | 5161 / 3756 / 15959 |
+| Opus | Haiku | 34 | 34 | 0 | 0 | 34 | 4 | 12 | 61.32 | 6837 / 5573 / 17311 |
+| Opus | Sonnet | 33 | 34 | 0 | 0 | 34 | 5 | 13 | 59.68 | 6524 / 5560 / 14670 |
+| Opus | Opus | 34 | 34 | 0 | 0 | 34 | 4 | 12 | 59.60 | 6639 / 5406 / 16706 |
+
+Cumulative role time can exceed batch time under concurrency. The paired replay removes judging from each run’s own verified proposals. Rows below follow the matrix order.
+
+| Row | Matcher s | Judge s | Matcher retries | Judge retries | Corrections | Regressions | Changed wrong answers |
+|---:|---:|---:|---:|---:|---|---|---|
+| 1 | 224.79 | 64.68 | 0 | 0 | INC-61993 | INC-21265 | — |
+| 2 | 228.25 | 37.81 | 0 | 0 | INC-61993 | — | — |
+| 3 | 231.97 | 53.81 | 0 | 0 | INC-61993 | INC-52445 | — |
+| 4 | 143.49 | 34.89 | 0 | 0 | — | — | — |
+| 5 | 144.51 | 30.03 | 0 | 0 | — | — | — |
+| 6 | 140.13 | 35.31 | 0 | 0 | — | — | — |
+| 7 | 190.16 | 42.23 | 0 | 0 | — | — | — |
+| 8 | 183.61 | 38.14 | 0 | 0 | — | — | INC-21265 |
+| 9 | 183.67 | 42.02 | 0 | 0 | — | — | — |
+
+All three Haiku arms recovered KB-026 on INC-61993. The Haiku judge also rejected KB-004 on INC-21265 and the Opus judge rejected KB-024 on INC-52445. With Opus matching and Sonnet judging, INC-21265 was already wrong under the off-policy replay. Sonnet as matcher scored 34/34 with all three judges and without one. Keep Sonnet as the default. The limited paired samples cannot identify a universally better judge.
+
+For each fixed matcher, the counts of identical routed candidate lists were as follows. In every nonempty subset both judges were correct on every shared input. Different candidate lists and routing confound the full-batch comparisons.
+
+| Matcher | Haiku vs Sonnet | Haiku vs Opus | Sonnet vs Opus |
+|---|---:|---:|---:|
+| Haiku | 0 | 1 | 1 |
+| Sonnet | 2 | 2 | 3 |
+| Opus | 1 | 4 | 1 |
+
+### Haiku matcher with Sonnet judge
+
+Each experiment started with an independent off run. The changes compare enabled minus off. All four runs had zero false matches and processing failures. Costs and cost differences are unknown.
+
+| Experiment | Policy | Exact / 34 | Matcher calls | Tickets judged | Judge calls | Judge retries | Judge s | Batch s | Mean ms | p50 ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| auto | off | 32 | 34 | 0 | 0 | 0 | 0.0 | 58.42 | 6551 | 6382 | 8835 |
+| auto | auto | 33 | 34 | 7 | 12 | 0 | 35.94 | 68.97 | 7728 | 6658 | 15065 |
+| | Change | +2.94 pp | | | | | | +10.55 | +1177 | +276 | +6230 |
+| always | off | 33 | 34 | 0 | 0 | 0 | 0.0 | 60.37 | 6750 | 6338 | 9614 |
+| always | always | 32 | 34 | 34 | 42 | 0 | 125.12 | 92.63 | 10322 | 9641 | 15418 |
+| | Change | -2.94 pp | | | | | | +32.26 | +3572 | +3304 | +5803 |
+
+The automatic comparison’s off run missed INC-21265 and INC-61993. On the enabled run’s identical proposals, removing judging scored 34/34. Judging rejected KB-009 on INC-76510, a regression. The separate always-on baseline missed INC-61993. Replaying the always-on arm scored 32/34 both ways. Judging corrected INC-52445 and INC-61993 but lost INC-76510 and INC-26226 (KB-010). Neither replay changed one wrong answer into another.
+
+### Rules, hints and audit
+
+Rules alone scored 29/34 with five deferrals. With tiers 1 and 3, both Haiku and Sonnet matching scored 34/34 with Sonnet judging. Each needed five matcher calls and eleven candidate checks across five tickets. Passing rules as hints to Haiku scored 34/34 with 34 matcher calls and thirteen checks across seven tickets. A separate Sonnet audit agreed with all 29 rule decisions, with both sides correct and zero audit errors. The primary audit run scored 34/34.
+
+Live tier 2 remains pending by operator choice. The complete nine-arm tier comparison, classifier threshold sweep and provider comparison need decision API credentials. Offline tests cover both provider adapters, score handling and fallback behavior. No live classifier accuracy can be inferred.
+
+### Haiku confidence tuning
+
+With Sonnet judging automatically, the classifier disabled and rules off, all three trials passed the development gates with zero false matches and zero failures. The rules-enabled recheck passed. Only the Haiku matcher override changed in [thresholds.json](../eval/thresholds.json). The winning confidence of 0.70 is specific to this sweep. Each setting made fresh calls, so small differences may reflect sampling.
+
+| Confidence | Exact | Matcher calls | Judge calls | Batch s |
+|---|---:|---:|---:|---:|
+| 0.80 | 33/34 | 34 | 12 | 68.15 |
+| 0.70 | 34/34 | 34 | 13 | 68.03 |
+| 0.90 | 32/34 | 34 | 28 | 77.39 |
+| 0.70 with rules | 34/34 | 5 | 10 | 23.78 |
+
+### ChatGPT subscription diagnostics
+
+Codex CLI 0.146.0 rejected both configured API candidates on the tested ChatGPT account. The account listed `gpt-5.6-luna`. We requested it explicitly for both roles. Synthetic matcher and judge outputs passed their task checks, but Codex omitted the served ID. Exclude these diagnostics from model rankings and frozen selection.
+
+HTTP 429 interrupted the initial parallel runs. In the automatic comparison 31 and 32 tickets failed in the off and enabled arms. In the always-on comparison 31 and 34 failed. Neither enabled arm reached the judge. Serial calls without pacing still failed on 29 tickets and reached judging on seven. Those batches measure availability under load and cannot establish model quality.
 
 ## Development baseline with rules only
 

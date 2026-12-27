@@ -135,6 +135,10 @@ Run the [provider-specific or combined commands](../../README.md#live-model-smok
 
 Require normal completion, confirmation of the requested model ID and successful role-specific Zod validation. The matcher must select TEST-1 with a literal ticket quote of at least 12 characters. Independently require the judge to accept the matching root cause. Run each case once without application retries or repair. Continue after individual failures and exit nonzero on any failure. A missing served ID leaves a CLI result unverified and fails qualification. Record version, model, authentication mode, effort, role and live result before enabling that combination for model comparisons. Repeat after model, adapter or schema changes. Mock results cannot qualify a model.
 
+### ChatGPT subscription diagnostic
+
+Allow `openai/gpt-5.6-luna` explicitly with `OPENAI_AUTH=subscription` and `--local-subscription` only. Keep the API registry and defaults unchanged. The [local test commands](../SUBSCRIPTION_TESTS.md) pin both roles, disable API credentials and compare tier 3 with judging off and enabled. For serial evaluations with this model pinned to both roles, wait at least 16 seconds between logical chat starts, including repairs and both comparison arms. This locally chosen interval precedes the attempt timeout. Record it in the report. Batch and ticket times include pacing. A valid output with no reported model ID is diagnostic only. It cannot satisfy strict qualification or participate in rankings.
+
 ## Required tests
 
 - Inspect the low effort field and native schema for all ten API requests and the corresponding local CLI arguments. Test mixed credentials, login failures, unexpected model IDs and absence of billing fallback.

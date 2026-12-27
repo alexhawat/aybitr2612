@@ -117,9 +117,11 @@ These examples need access to both chat providers. For a single-provider compari
 
 Screen matchers with judging off. Pin the best candidate and compare inexpensive judges first. Test stronger judges on the same dev set if costly false matches remain. Confirm the preferred pair with conditional judging and the intended tier plan before freezing the final configuration.
 
+For optional development checks, see [local ChatGPT and Claude tests](docs/SUBSCRIPTION_TESTS.md).
+
 ## Editing the prompts
 
-Edit the [classifier](src/prompts/classifier.json), [matcher](src/prompts/matcher.json) or [judge](src/prompts/judge.json) in its own JSON file. Each instruction array is joined with newlines. The classifier file also supplies the abstention criterion. Restart the command to load changes. See [prompt versioning and tests](docs/ARCHITECTURE.md#prompt-files) and the [labelled subscription comparison](docs/EVALUATION.md#claude-code-subscription-results).
+Edit the [classifier](src/prompts/classifier.json), [default matcher](src/prompts/matcher.json), [Haiku 5.5 matcher](src/prompts/matcher-haiku.json) or [judge](src/prompts/judge.json) in its own JSON file. Each instruction array is joined with newlines. The classifier file also supplies the abstention criterion. Restart the command to load changes. [Development tuning](docs/EVALUATION.md#haiku-confidence-tuning) selected 0.70 for Haiku matching. Sonnet and Opus keep the 0.80 default. See [prompt versioning and tests](docs/ARCHITECTURE.md#prompt-files) and the [labelled subscription comparison](docs/EVALUATION.md#claude-code-subscription-results).
 
 ## Reading guide
 

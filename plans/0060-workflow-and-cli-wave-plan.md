@@ -239,3 +239,7 @@ Serial within. Nothing runs in parallel: this plan reads every earlier module.
 | 07 §Exit codes | W4 |
 | 06 §Measurements and audit (audit) | W4 |
 | ARCHITECTURE §Data handling | W4 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+[Local subscription diagnostics](../docs/SUBSCRIPTION_TESTS.md) pin both ChatGPT roles and disable API credentials for the command. Serial ChatGPT evaluations pace both roles before the attempt timer starts. The reviewer defaults are unchanged.
