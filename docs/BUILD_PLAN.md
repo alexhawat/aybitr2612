@@ -9,6 +9,7 @@ The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](
 - **Stage 2, KB loading.** The loader and [local server](../README.md#test-a-new-kb-article-locally) work. The classifier question and matcher schema accept newly loaded IDs. The [ticket loader and parser](../plans/0010-load-and-parse-wave-plan.md) retain positions, duplicate IDs and original text. CLI integration and routing remain open.
 - **Stages 4 and 6, agent calls.** Explicit native structured output, Zod validation and [five-model smoke tests](../README.md#live-model-smoke-tests) with the API path are available. A local-only subscription path sits in `src/local/`, outside the resolver; the `--local-subscription` flag for `resolve` and `eval` is not built yet. Live qualification, verification policy and workflow integration remain open.
 - **Stage 3, original labels.** [Original review](../eval/golden.md) complete. The [Set 2 proposals](../eval/golden-set2-proposed.md) still require independent human review.
+- **Stage 8, classifier.** The [tier 2 classifier](../plans/0030-classifier-wave-plan.md) uses native OpenAI Decisions or TypeSafe Jev. Offline tests cover request fields, probability validation, thresholds and rule vetoes. Workflow integration and live provider qualification remain open.
 
 The resolver and evaluator currently exit with code 1. The checks below describe future milestones.
 
