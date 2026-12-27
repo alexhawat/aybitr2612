@@ -4,6 +4,8 @@ The resolver runs locally as a Mastra batch workflow. It accepts a ticket file, 
 
 ![Primary resolution path for a valid ticket](workflow.svg)
 
+The diagram above shows every stage. The [recommended path](workflow-recommended.svg) shows the default configuration, with the classifier and judge drawn as optional stages that are off.
+
 ## Workflow boundaries
 
 Register both workflows on the same Mastra instance in `src/mastra/index.ts`.
