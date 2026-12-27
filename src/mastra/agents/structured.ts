@@ -4,10 +4,20 @@ import { CHAT_EFFORT, authMode, getLocalTransport, type LocalAgent } from './cha
 
 export type ChatAgent = Agent | LocalAgent;
 
-export function createChatAgent(options: { id: string, name: string, model: string, instructions: string }): ChatAgent {
+export function createChatAgent(options: {
+  id: string;
+  name: string;
+  model: string;
+  instructions: string;
+}): ChatAgent {
   const [provider, id] = options.model.split('/');
-  if ((provider !== 'openai' && provider !== 'anthropic') || !id || !/^[a-z0-9.-]+$/.test(id)
-    || options.model !== provider + '/' + id) throw new Error('Invalid chat model');
+  if (
+    (provider !== 'openai' && provider !== 'anthropic') ||
+    !id ||
+    !/^[a-z0-9.-]+$/.test(id) ||
+    options.model !== provider + '/' + id
+  )
+    throw new Error('Invalid chat model');
   if (authMode(provider) === 'subscription') {
     getLocalTransport(); // Throws unless a local entry point registered the transport.
     return { provider, id, instructions: options.instructions };
@@ -17,7 +27,10 @@ export function createChatAgent(options: { id: string, name: string, model: stri
 
 /** One attempt. The caller owns transport retries and matcher repair. */
 export async function generateStructured<T extends object>(
-  agent: ChatAgent, input: unknown, schema: z.ZodObject, validator: z.ZodType<T>,
+  agent: ChatAgent,
+  input: unknown,
+  schema: z.ZodObject,
+  validator: z.ZodType<T>,
 ) {
   if (!(agent instanceof Agent)) {
     const result = await getLocalTransport().respond(agent, input, schema);

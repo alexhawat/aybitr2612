@@ -49,7 +49,7 @@ work branch (wave/NNNN-name)  --pull request, squash-->  test  --pull request, m
 | Pull request into | CI workflow | Required checks | Reviewer |
 |------|------|------|------|
 | `test` | `ci-test.yml` (fast) | `CI gate`, `mergeCraft review` | mergeCraft |
-| `main` (from `test` only) | `ci-main.yml` (stricter) | `Release gate`, `source-branch` | none; already reviewed on `test` |
+| `main` (from `test` only) | `ci-main.yml` (stricter) | `Release gate`, `Merge source (test only)` | none; already reviewed on `test` |
 
 Plan 0000 sets this up. Until it has run, there is no `test` branch and pull requests still go to `main`.
 

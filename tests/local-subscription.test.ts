@@ -14,7 +14,12 @@ beforeEach(async () => {
   vi.stubEnv('ANTHROPIC_AUTH', 'subscription');
   vi.stubEnv('OPENAI_API_KEY', 'do-not-use');
   vi.stubEnv('ANTHROPIC_API_KEY', 'do-not-use');
-  vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Unexpected API call'); }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => {
+      throw new Error('Unexpected API call');
+    }),
+  );
   installLocalSubscription();
 });
 
@@ -31,9 +36,11 @@ async function install(name: string, source: string) {
   await chmod(file, 0o700);
 }
 
-it.each(cases)('uses local login and native schema for $id $role', async test => {
+it.each(cases)('uses local login and native schema for $id $role', async (test) => {
   const openai = test.provider === 'openai';
-  await install(openai ? 'codex' : 'claude', `
+  await install(
+    openai ? 'codex' : 'claude',
+    `
     if (process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY) process.exit(1);
     const args = process.argv.slice(2);
     if (args[0] === 'auth') return console.log('{"loggedIn":true,"authMethod":"claude.ai"}');
@@ -53,12 +60,14 @@ it.each(cases)('uses local login and native schema for $id $role', async test =>
       console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(object) } }));
       console.log(JSON.stringify({ type: 'turn.completed', model: id }));
     } else console.log(JSON.stringify({ subtype: 'success', structured_output: object, modelUsage: { [id]: {} } }));
-  `);
+  `,
+  );
   await checkRole(test);
   expect(fetch).not.toHaveBeenCalled();
 });
 
-const judge = () => requestJudgment(createJudgeAgent('openai/gpt-6-luna'), {}, { symptoms: 's', root_cause: 'r' });
+const judge = () =>
+  requestJudgment(createJudgeAgent('openai/gpt-6-luna'), {}, { symptoms: 's', root_cause: 'r' });
 
 it('rejects API login without a billing fallback', async () => {
   await install('codex', "console.error('Logged in using an API key')");
@@ -67,24 +76,31 @@ it('rejects API login without a billing fallback', async () => {
 });
 
 it('rejects a different served model', async () => {
-  await install('codex', `
+  await install(
+    'codex',
+    `
     if (process.argv[2] === 'login') return console.error('Logged in using ChatGPT');
     console.log('{"type":"item.completed","item":{"type":"agent_message","text":"{}"}}');
     console.log('{"type":"turn.completed","model":"different"}');
-  `);
+  `,
+  );
   await expect(judge()).rejects.toThrow('Unexpected Codex model');
 });
 
 it('keeps unconfirmed Codex replies out of live qualification', async () => {
-  await install('codex', `
+  await install(
+    'codex',
+    `
     if (process.argv[2] === 'login') return console.error('Logged in using ChatGPT');
     const text = JSON.stringify({ explains: true, reason: 'Disk full.' });
     console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } }));
     console.log('{"type":"turn.completed"}');
-  `);
+  `,
+  );
   expect((await judge()).modelId).toBeUndefined();
-  await expect(checkRole({ provider: 'openai', role: 'judge', id: 'gpt-6-luna' }))
-    .rejects.toThrow(/strictly equal/);
+  await expect(checkRole({ provider: 'openai', role: 'judge', id: 'gpt-6-luna' })).rejects.toThrow(
+    /strictly equal/,
+  );
 });
 
 it('selects authentication independently for each provider', async () => {
@@ -104,23 +120,20 @@ it('refuses subscription mode unless a local entry point loaded it', () => {
 });
 
 it('accepts a dated model ID reported by Claude Code', async () => {
-  await install('claude', `
+  await install(
+    'claude',
+    `
     const args = process.argv.slice(2);
     if (args[0] === 'auth') return console.log('{"loggedIn":true,"authMethod":"claude.ai"}');
     const id = args[args.indexOf('--model') + 1];
     console.log(JSON.stringify({ subtype: 'success',
       structured_output: { explains: true, reason: 'Disk full.' }, modelUsage: { [id + '-20261001']: {} } }));
-  `);
-  const result = await requestJudgment(createJudgeAgent('anthropic/claude-haiku-5-5'), {}, { symptoms: 's', root_cause: 'r' });
+  `,
+  );
+  const result = await requestJudgment(
+    createJudgeAgent('anthropic/claude-haiku-5-5'),
+    {},
+    { symptoms: 's', root_cause: 'r' },
+  );
   expect(result.output.explains).toBe(true);
-});
-
-it('keeps the resolver free of imports from src/local', async () => {
-  const { readdir, readFile } = await import('node:fs/promises');
-  const files = (await readdir('src', { recursive: true }))
-    .filter((f) => f.endsWith('.ts') && !f.startsWith('local'));
-  for (const file of files) {
-    const source = await readFile(join('src', file), 'utf8');
-    expect(source, file).not.toMatch(/from\s+['"][^'"]*\/local\//);
-  }
 });

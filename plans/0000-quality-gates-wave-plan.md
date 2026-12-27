@@ -90,9 +90,25 @@ No resolver behaviour changes.
 | D12 | Source-branch guard | `scripts/ci/check-source-branch.ts` reads the pull request head and base from the event. For base `main` it accepts head `test` from this repository only, never a fork. It is a required check, because GitHub has no built-in rule for the source branch. |
 | D13 | mergeCraft | `.github/workflows/mergecraft.yml`, on pull requests into `test` (opened, synchronize, reopened, ready for review; drafts and Dependabot skipped). The job is named **`mergeCraft review`** and is a required check on `test`. It needs the `ANTHROPIC_API_KEY` repository secret. The workflow body is the hardened one from `alexhawat/my-ci`; until the operator supplies it, the starter placeholder from the reference templates fails with a clear message. |
 | D14 | mergeCraft on `main` | Not run on `test` into `main`. Every commit reaching `main` has already passed it on `test`, and the source-branch guard guarantees that. This avoids paying for a second review of the same changes. Revisit if `test` is ever pushed to directly. |
-| D15 | Rulesets | Kept in the tree and applied through the API. `protect-test`: pull request required, squash only, threads resolved, required checks `CI gate` and `mergeCraft review`, no deletion, no force push. `protect-main`: pull request required, merge commit only, required checks `Release gate` and `source-branch`, no deletion, no force push. Bypass: repository admin, through a pull request only. Apply each ruleset after its checks have reported once, as in the reference. |
+| D15 | Rulesets | Kept in the tree and applied through the API. `protect-test`: pull request required, squash only, threads resolved, required checks `CI gate` and `mergeCraft review`, no deletion, no force push. `protect-main`: pull request required, merge commit only, required checks `Release gate` and `Merge source (test only)`, no deletion, no force push. Bypass: repository admin, through a pull request only. Apply each ruleset after its checks have reported once, as in the reference. |
 | D16 | Secrets in CI | CI never receives a model provider key except `ANTHROPIC_API_KEY` in the mergeCraft job. The resolver tests stay offline. Workflows use `permissions: {}` at the top and grant per job; third-party actions are pinned by commit SHA. |
 | D17 | Bootstrap | This plan branches from `main`. W4 creates `test` from `main`, this plan's pull request targets `test`, and the first promotion pull request (`test` into `main`) is the proof that the flow works. From then on every plan bases on `test`. |
+
+## Findings during execution
+
+Recorded while executing this plan. Where one differs from a decision above, the finding is what was built.
+
+| # | Finding | Effect |
+|---|---------|--------|
+| F1 | `typescript-eslint` supports TypeScript below 6.1 only; the repository was on 7.1. | TypeScript is pinned to 6.0. The typecheck and all tests pass unchanged. |
+| F2 | The existing code broke the limits in three places: `src/lib/kb-server.ts` (complexity 13), `src/lib/kb.ts` (depth 4), `src/local/subscription.ts` (complexity 13). | Each was split into smaller functions with no behaviour change. No exemption was needed beyond the two in D3. |
+| F3 | `alexhawat/my-ci` already has a `merge-source.yml` workflow with the check `Merge source (test only)`. | D12 is implemented by that workflow, copied verbatim, in place of a script. The required check on `main` is named `Merge source (test only)`, not `source-branch`. |
+| F4 | The real mergeCraft workflow waits for check-runs whose names start with `CI (`. | Every CI job is named `CI (...)`. The gate jobs keep the names `CI gate` and `Release gate`. |
+| F5 | The mergeCraft workflow uses `pull_request_target`, so GitHub reads it from the default branch. | It starts reviewing only after it reaches `main`. Without `ANTHROPIC_API_KEY` it fails on purpose, so `mergeCraft review` must not be made a required check before the secret exists. |
+| F6 | The mergeCraft workflow, its fallback script and its hash-locked requirements were copied from `alexhawat/my-ci` with one change: the reviewed base branch is `test`. | Not run here. It depends on the `alexhawat/mergeCraft` action being usable from this private repository. |
+| F7 | Stub modules are not excluded from coverage (D6). | The ratchet starts from the measured baseline, 79.82% lines and 86.84% branches of `src/lib`, so excluding them was unnecessary. |
+| F8 | A regular expression in a code span looked like a link to the link checker. | The checker ignores code spans and fenced blocks. |
+| F9 | Rulesets are in the tree but not applied. | Applying them is step W4.4, after the checks have reported once and the operator confirms the secret. |
 
 ## Out of scope
 
@@ -149,7 +165,7 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
   - every `uses:` in the workflows is pinned to a 40-character SHA; top-level `permissions` is empty
 - [ ] **W1.3** `tests/quality-gates.test.ts` (`green after W4`):
   - `protect-test.json` requires `CI gate` and `mergeCraft review` and allows squash only
-  - `protect-main.json` requires `Release gate` and `source-branch` and allows a merge commit only
+  - `protect-main.json` requires `Release gate` and `Merge source (test only)` and allows a merge commit only
   - both rulesets forbid deletion and force push
   - `mergecraft.yml` targets `test`, names its job `mergeCraft review`, and skips drafts
 - [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for quality gates`.
@@ -200,7 +216,7 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 - [ ] **WV.1** Proof (`out/evidence/0000-quality-gates/`, not committed):
   - a pull request into `test` with a 61-line function: `CI gate` fails on lint
   - a pull request into `test` that passes: `CI gate` green and a mergeCraft review posted (or the placeholder failure, with the gate recorded as closed)
-  - a pull request from a work branch straight into `main`: `source-branch` fails and the merge is blocked
+  - a pull request from a work branch straight into `main`: `Merge source (test only)` fails and the merge is blocked
   - the `test` into `main` promotion pull request: `Release gate` green, merged with a merge commit
   - a direct push to `main` and to `test` rejected (or, with `github-plan` closed, recorded as not enforced)
   - the run times of both workflows
@@ -225,7 +241,7 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Quality gates: lint limits, CI for test and main, mergeCraft review` into `test`; `CI gate` must pass, and `mergeCraft review` if the `mergecraft-setup` gate is open. Then open the first `test` into `main` promotion pull request; `Release gate` and `source-branch` must pass. **F.6** Close out.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Quality gates: lint limits, CI for test and main, mergeCraft review` into `test`; `CI gate` must pass, and `mergeCraft review` if the `mergecraft-setup` gate is open. Then open the first `test` into `main` promotion pull request; `Release gate` and `Merge source (test only)` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; the plan's pull request is open against `test` and the promotion pull request against `main`.
 
@@ -233,7 +249,7 @@ Serial within. Nothing runs in parallel: every other plan depends on this one.
 
 - [ ] `npm run ci` runs lint with size limits, format check, typecheck, tests and the coverage ratchet
 - [ ] Pull requests into `test` are checked by `CI gate` and reviewed by mergeCraft
-- [ ] Only `test` can be merged into `main`, checked by `Release gate` and `source-branch`
+- [ ] Only `test` can be merged into `main`, checked by `Release gate` and `Merge source (test only)`
 - [ ] The two branches have different CI workflows
 - [ ] WV `pass`; PR open
 
