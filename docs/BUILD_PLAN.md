@@ -26,7 +26,7 @@ The [resolve command](../plans/0060-workflow-and-cli-wave-plan.md) runs end to e
 | 8. Classifier | Run the [mock classifier tests](specs/04-classifier.md), provider selection matrix and one live smoke test per available provider. Check every tier plan in inference and evaluation, including classifier-only deferrals and unsupported models. |
 | 9. Data preparation | [Review conversion and overlap checks](EVALUATION.md#review-and-freeze-procedure) pass offline. Review Set 2 and preserve the original proposals. Prepare a separate reviewed holdout with restricted access during development. Verify ID joins and record dataset versions. |
 | 10. Comparison and freeze | [Rules-only development results](EVALUATION.md) are available. The freeze tooling is tested on synthetic inputs. Compare [matcher and judge models](specs/08-evaluation.md#model-comparison) and tier configurations on dev before tuning the selected models. Run regression checks, freeze the selected configuration and only then score the holdout. Keep detailed tables and failure analyses in an evaluation appendix. |
-| 11. Submission | Verify the README from a fresh clone. Write a short `DESIGN.md` covering the end-to-end solution, measured trade-offs, alternatives and limitations as requested in the [brief](../assignment/senior-ai-engineer-assignment.md). |
+| 11. Submission | The [design](../DESIGN.md) covers the workflow, alternatives and development results. The [quick start](../README.md#reviewer-quick-start) passed in a clean local clone with rules only. Add independent results and verify with one key on a fresh machine before release. |
 
 ## Stage 4 baseline
 
