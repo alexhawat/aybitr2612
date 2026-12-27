@@ -15,12 +15,15 @@ import { InputError } from '../lib/tickets.js';
 import { createResolver } from '../mastra/workflows/resolve-tickets.js';
 import { CHAT_EFFORT } from '../mastra/agents/chat-config.js';
 import { loadEnvironment, preflightSubscriptions } from './preflight.js';
-import { serialPacer, CODEX_INTERVAL_MS } from './pacing.js';
+import { paceRole, serialPacer, CODEX_INTERVAL_MS } from './pacing.js';
 
 type Config = ReturnType<typeof parseEvalArgs>;
 
 function paceCodex(config: Config) {
-  return config.concurrency === 1 && config.matcherModel === CODEX_MODEL && config.judgeModel === CODEX_MODEL;
+  return (
+    config.concurrency === 1 &&
+    (config.matcherModels.includes(CODEX_MODEL) || config.judgeModels.includes(CODEX_MODEL))
+  );
 }
 
 function runner({ rows, kb, ticketsFile, labels }: Dataset, base: Config): RunArm {
@@ -30,7 +33,7 @@ function runner({ rows, kb, ticketsFile, labels }: Dataset, base: Config): RunAr
     const target = createResolver({
       onFirstAnswer: (id, answer) => answers.set(id, answer),
       ...settings,
-      beforeChatCall: pace,
+      beforeChatCall: (stage) => paceRole(stage, config, pace),
       loadTickets: async () => rows,
       loadArticles: async () => kb,
     }).getWorkflow('resolve-tickets');

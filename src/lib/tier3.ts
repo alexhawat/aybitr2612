@@ -44,7 +44,7 @@ interface Attempt {
 type Stage = 'matcher' | 'judge';
 type Caller<T> = (input: T, signal: AbortSignal) => Promise<Attempt & { output: unknown }>;
 export interface Tier3Deps {
-  beforeChatCall?: () => Promise<void>;
+  beforeChatCall?: (stage: Stage) => Promise<void>;
   match: Caller<MatchRequest>;
   judge?: Caller<JudgeRequest>;
   onCall?: (info: { stage: Stage; attempts: Attempt[]; elapsedMs: number }) => void;
@@ -73,7 +73,7 @@ function matchRequest(ticket: ParsedTicket, articles: readonly Article[], advice
 
 /** Failed attempts also count. No provider error or response text enters the trace. */
 async function call<T>(stage: Stage, request: Caller<T>, input: T, deps: Tier3Deps) {
-  await deps.beforeChatCall?.();
+  await deps.beforeChatCall?.(stage);
   const attempts: Attempt[] = [];
   const start = performance.now();
   const result = await withRetries(

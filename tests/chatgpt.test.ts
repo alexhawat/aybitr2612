@@ -135,3 +135,21 @@ it('paces consecutive Codex starts while counting time already spent on the earl
     vi.useRealTimers();
   }
 });
+
+it('paces only the Codex role of each mixed arm, including after roles switch', async () => {
+  const { paceRole } = await import('../src/cli/pacing.js');
+  const gpt = 'openai/gpt-5.6-luna';
+  const claude = 'anthropic/claude-sonnet-5-6';
+  const pace = vi.fn().mockResolvedValue(undefined);
+  for (const [matcherModel, judgeModel] of [
+    [claude, gpt],
+    [gpt, claude],
+  ] as const) {
+    pace.mockClear();
+    const arm = { matcherModel, judgeModel };
+    await paceRole('matcher', arm, pace);
+    expect(pace).toHaveBeenCalledTimes(matcherModel === gpt ? 1 : 0);
+    await paceRole('judge', arm, pace);
+    expect(pace).toHaveBeenCalledTimes(1);
+  }
+});
