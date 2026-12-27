@@ -24,6 +24,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "coverage": "vitest run --coverage",
+    "coverage:all": "vitest run --coverage --coverage.include='src/**/*.ts' --coverage.reportsDirectory=coverage/all",
     "check:markers": "tsx scripts/ci/check-markers.ts",
     "check:coverage": "tsx scripts/ci/check-coverage-ratchet.ts",
     "check:links": "tsx scripts/ci/check-links.ts",
@@ -48,5 +49,10 @@
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "readdir-glob@3.0.1": {
+      "minimatch": "11.0.23"
+    }
   }
 }
