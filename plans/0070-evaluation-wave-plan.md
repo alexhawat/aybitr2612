@@ -190,12 +190,13 @@ Baseline CI passed. Offline evaluation proceeded after #40 merged, with the sepa
 - [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
 - [x] **WV.4** Verdict.
 
-**Verdict:** Pass on `a16423bed022162bba1023a3d1a035b084fabab6`. Full offline CI passed 380 tests. Rules selected 29 of 34 development tickets, deferred five and made zero calls. Replay scores were 34/34, 4/34 and 0/34. The challenge set stopped with exit 2 naming the missing reviewed labels. All five comparisons used stubs, with no change to thresholds. Evidence under `out/evidence/0070-evaluation/` includes the CLI logs, replay scores and stub comparison tables.
+**Verdict:** Pass on `d80f5dd237d9fffa9178b72cd8ac6947ba2f2aba`. Full offline CI passed 381 tests. Rules selected 29 of 34 development tickets, deferred five and made zero calls. Replay scores were 34/34, 4/34 and 0/34. The challenge set stopped with exit 2 naming the missing reviewed labels. All five comparisons used stubs, with no change to thresholds. Evidence under `out/evidence/0070-evaluation/` includes the CLI logs, replay scores and stub comparison tables.
 
 Temporary expected failures were verified with focused test runs. The repository marker check intentionally rejects intermediate red suites, so full CI ran after activation. No live model or holdout evaluation was performed.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
+| Classifier provenance and scoreless tuning points | Prompt digest and variable grid tests | Independent review | d80f5dd | Evaluation | Local CI |
 
 **Acceptance:** `pass` against a verified SHA.
 
