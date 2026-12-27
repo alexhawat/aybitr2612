@@ -139,7 +139,7 @@ it('counts transient attempts in one logical call with unknown aggregate usage',
   }
 });
 
-it.fails('uses actual provider scores, applies votes and records usage [green after W3]', async () => {
+it('uses actual provider scores, applies votes and records usage', async () => {
   const onCall = vi.fn();
   const kb = articles.slice(0, 2);
   const choice = kb[0]!.id;
@@ -162,4 +162,20 @@ it.fails('uses actual provider scores, applies votes and records usage [green af
   expect(
     await classifyTicket(sample, kb, jev, { thresholds: { minProbability: 0.95, minGap: 0.5 } }),
   ).toMatchObject({ kind: 'hint', ...jev });
+});
+
+it('accepts a choice-only reply from either provider but rejects a different served model', async () => {
+  for (const tier2 of [openai, jev]) {
+    const choice = articles[0]!.id;
+    const reply = response({ type: 'choice', choice });
+    mock.doDecide
+      .mockResolvedValueOnce(reply)
+      .mockResolvedValueOnce({ ...reply, response: { modelId: 'unexpected' } });
+    expect(await classifyTicket(sample, articles, tier2)).toMatchObject({
+      kind: 'hint',
+      ...tier2,
+      top: [{ articleId: choice, probability: null }],
+    });
+    expect(await classifyTicket(sample, articles, tier2)).toMatchObject({ kind: 'error' });
+  }
 });
