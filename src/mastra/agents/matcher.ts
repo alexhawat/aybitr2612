@@ -1,6 +1,6 @@
 import type { MatcherAdvice } from '../../lib/verify.js';
 import { type Article, makeMatcherOutputSchema, makeMatcherRequestSchema } from '../../lib/schemas.js';
-import { matcherInstructions } from '../../prompts/index.js';
+import { matcherInstructionsFor } from '../../prompts/index.js';
 import { generateStructured, createChatAgent, type ChatAgent } from './structured.js';
 
 export const MATCHER_AGENT_ID = 'matcher';
@@ -10,7 +10,7 @@ export function createMatcherAgent(model: string): ChatAgent {
     id: MATCHER_AGENT_ID,
     name: 'Matcher',
     model,
-    instructions: matcherInstructions,
+    instructions: matcherInstructionsFor(model),
   });
 }
 

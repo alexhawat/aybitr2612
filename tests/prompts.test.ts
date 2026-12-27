@@ -41,3 +41,25 @@ it('uses each JSON file in its own role and joins lines without trailing newline
     vi.resetModules();
   }
 });
+
+it('routes only the qualified Haiku matcher to the cause-check experiment and fingerprints its exact text', async () => {
+  const { createMatcherAgent } = await import('../src/mastra/agents/matcher.js');
+  const { createJudgeAgent } = await import('../src/mastra/agents/judge.js');
+  const { promptVersions } = await import('../src/prompts/versions.js');
+  const { matcherInstructions, judgeInstructions } = await import('../src/prompts/index.js');
+  const haiku = 'anthropic/claude-haiku-5-5';
+  const expected = '6f5eb06765d93a535dfe1d22af4b747d2bf46a445f5d006aad3187230a95b0f8';
+  const actual = createMatcherAgent(haiku) as unknown as { instructions: string };
+  expect(createHash('sha256').update(actual.instructions).digest('hex')).toBe(expected);
+  expect(promptVersions(haiku)).toEqual({ ...promptVersions(null), matcher: expected });
+  expect(createJudgeAgent(haiku)).toMatchObject({ instructions: judgeInstructions });
+  for (const model of [
+    'anthropic/claude-sonnet-5-6',
+    'anthropic/claude-opus-5-6',
+    'openai/gpt-6-luna',
+    'openai/gpt-6.3-astra',
+  ]) {
+    expect(createMatcherAgent(model)).toMatchObject({ instructions: matcherInstructions });
+    expect(promptVersions(model)).toEqual(promptVersions(null));
+  }
+});

@@ -137,6 +137,15 @@ describe('synthetic freeze', () => {
     });
     await verifyFreeze(root);
   });
+  it('checks the prompt hash of the frozen matcher rather than the default', async () => {
+    await freezeData(root);
+    const args = ['--local-subscription', '--matcher-model', 'anthropic/claude-haiku-5-5'];
+    await freezeConfig(root, args, { ANTHROPIC_AUTH: 'subscription' });
+    await verifyFreeze(root);
+    const saved = JSON.parse(await read());
+    await put(manifest, { ...saved, models: { ...saved.models, matcher: 'anthropic/claude-opus-5-6' } });
+    await expect(verifyFreeze(root)).rejects.toThrow(/prompt/i);
+  });
   it('rejects inconsistent frozen role modes, providers and concurrency', async () => {
     await freezeData(root);
     await freezeConfig(root, ['--local-subscription'], { OPENAI_AUTH: 'subscription' });

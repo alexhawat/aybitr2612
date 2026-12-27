@@ -76,7 +76,7 @@ async function provenance(dataset: Dataset, config: Config) {
     auth,
     effort: CHAT_EFFORT,
     hashes: { ...dataset.hashes, thresholds: await hash(DEFAULTS.thresholdsFile) },
-    prompts: promptVersions,
+    prompts: promptVersions(config.matcherModel),
   };
 }
 function previewModels(config: Config, count: number) {

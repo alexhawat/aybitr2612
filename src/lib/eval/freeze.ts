@@ -94,7 +94,7 @@ export async function frozenSettings(
   };
   return verified.parse({
     hashes,
-    prompts: promptVersions,
+    prompts: promptVersions(config.matcherModel),
     tiers: tiers.filter((tier) => tier !== 2 || tier2 !== null),
     models,
     concurrency: config.concurrency,
