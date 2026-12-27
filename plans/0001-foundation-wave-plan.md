@@ -2,16 +2,16 @@
 id: 0001
 prd: assignment/senior-ai-engineer-assignment.md
 spec: docs/specs/01-data-contracts.md
-depends_on: []
+depends_on: [0000]
 parallel_with: []
 ---
 
 # Foundation: contracts, configuration, shared utilities — wave plan
 
-**Status:** Draft. Ready to start.
+**Status:** Draft. Awaiting 0000 on `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0001-foundation` · one worktree, one PR
+**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0001-foundation` · one worktree, one PR into `test`
 **Source:** spec 01 (all), spec 07 §Commands and flags, §Tier selection, §Judge selection, §Chat model selection, §Environment and provider selection, §Request limits; spec 08 §Thresholds; ARCHITECTURE §Data handling
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W4.R`) · `wave-verifier` (WV)
 **Live gates:** none
@@ -57,9 +57,9 @@ No ticket is resolved by this plan.
 
 ## Global conventions
 
-1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+1. **Project commands.** `npm run ci` (lint, format check, typecheck, tests with coverage; offline, no credentials), as set up by plan 0000. Green is "ci" in this plan.
 2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
-3. **Commit per wave, push in Final.**
+3. **Commit per wave, push in Final.** The pull request targets `test`. Only `test` is promoted to `main` (plan 0000).
 4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
 5. **No behaviour-changing deletion without a replacement test.**
 6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
@@ -115,7 +115,7 @@ Serial within. Nothing runs in parallel with this plan; every other plan depends
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** List every `NotImplementedError` and which plan owns it. **W0.3** Check whether a file-backed Mastra store can be installed and record D9.
+- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** List every `NotImplementedError` and which plan owns it. **W0.3** Check whether a file-backed Mastra store can be installed and record D9.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -208,9 +208,9 @@ Serial within. Nothing runs in parallel with this plan; every other plan depends
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Foundation: contracts, configuration and shared utilities`. **F.6** Close out.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Foundation: contracts, configuration and shared utilities` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
-**Acceptance:** ci green; PR open.
+**Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 

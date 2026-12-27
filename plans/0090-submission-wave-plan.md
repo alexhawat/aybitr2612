@@ -8,10 +8,10 @@ parallel_with: []
 
 # Submission: design document, README, repository hygiene — wave plan
 
-**Status:** Draft. Awaiting 0080 on `main`.
+**Status:** Draft. Awaiting 0080 on `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `main` @ `<sha recorded by W0.1>` · **Branch:** `wave/0090-submission` · one worktree, one PR
+**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0090-submission` · one worktree, one PR into `test`
 **Source:** the brief (`assignment/senior-ai-engineer-assignment.md`) §Requirements, §The design document, §What to submit; BUILD_PLAN stage 11
 **Owner agents:** `wave-plan-executor` · `wave-verifier` (WV)
 **Live gates:** `fresh-clone` (owner: operator, required: run the README on a machine that has never seen the repo) · `submit` (owner: operator, required: the decision to send it)
@@ -46,9 +46,9 @@ Hand in something the reviewers can run and read.
 
 ## Global conventions
 
-1. **Project commands.** `npm test` (offline, no credentials) and `npm run typecheck`. Both green is "ci" in this plan.
+1. **Project commands.** `npm run ci` (lint, format check, typecheck, tests with coverage; offline, no credentials), as set up by plan 0000. Green is "ci" in this plan.
 2. **Tests first.** W1 writes the failing tests as vitest `it.fails('<name> [green after Wn]', ...)`, so ci stays green while they are red. `Wn.R` turns each into a plain `it` and closes the wave.
-3. **Commit per wave, push in Final.**
+3. **Commit per wave, push in Final.** The pull request targets `test`. Only `test` is promoted to `main` (plan 0000).
 4. **Honour the specs.** Where a spec and the code differ, the spec wins. Record the drift as a finding; do not edit a spec to fit the code.
 5. **No behaviour-changing deletion without a replacement test.**
 6. **Gates block.** A wave does not start until the previous wave's acceptance holds.
@@ -71,6 +71,7 @@ Hand in something the reviewers can run and read.
 | D5 | Subscription path | Decide once, in W3: keep `src/local/` clearly marked as local testing, or remove it from the submitted branch. Either way the README must not present it as a way to run the tool. |
 | D6 | Personal details | Remove the sender name, the email message ID and the local path from the header of `assignment/senior-ai-engineer-assignment.md`. Keep the brief text. |
 | D7 | Branches | List stale remote branches for the operator to delete. Deleting them is the operator's action. |
+| D8 | Final promotion | After this plan merges into `test`, open the `test` to `main` pull request. `Release gate` must pass. The operator merges it and submits `main`. |
 
 ## Out of scope
 
@@ -99,7 +100,7 @@ Serial.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `main`, record the SHA, ci green. **W0.2** Re-read the brief and list each requirement with where the repository meets it. **W0.3** Confirm `docs/EVALUATION.md` has the frozen results.
+- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Re-read the brief and list each requirement with where the repository meets it. **W0.3** Confirm `docs/EVALUATION.md` has the frozen results.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -162,9 +163,9 @@ Serial.
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
 - [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
-- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Submission: design document, README and hygiene`. **F.6** Close out.
+- [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Submission: design document, README and hygiene` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
-**Acceptance:** ci green; PR open.
+**Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
