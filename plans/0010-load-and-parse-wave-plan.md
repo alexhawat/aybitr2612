@@ -8,7 +8,7 @@ parallel_with: [0050]
 
 # Load and parse: ticket file, IDs, deterministic parser — wave plan
 
-**Status:** Verified locally.
+**Status:** DONE · [PR #33](https://github.com/alexhawat/aybi-ticket-resolver/pull/33) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `de0d0c8e81fd288672c95fac6021522d065be291` · **Branch:** `wave/0010-load-and-parse` · one worktree, one PR into `test`
@@ -99,7 +99,7 @@ Rules that read the parsed ticket (0020). Turning error rows into results (0050)
 | W3 | `wave-plan-executor` · `test-creator` (W3.R) | Structured fields | spec 02 §Blocks and headers, §Category | [x] |
 | W4 | `wave-plan-executor` · `test-creator` (W4.R) | Wrapper chain and flags | spec 02 §Innermost error | [x] |
 | WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
-| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
+| Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [x] |
 
 ## Execution order & parallelism
 
@@ -212,7 +212,7 @@ Serial within. Runs in parallel with 0050, which touches no file here.
 - [x] Every sample and challenge ticket parses with the right ID
 - [x] The innermost error and flags match the spec fixtures
 - [x] File-level errors and bad rows are told apart
-- [ ] WV `pass`; PR open
+- [x] WV `pass`; PR open
 
 ## Traceability
 
