@@ -8,10 +8,10 @@ parallel_with: [0020, 0040, 0050]
 
 # Tier 2: decision-model classifier — wave plan
 
-**Status:** Draft. Awaiting 0010 on `test`.
+**Status:** Implementation verified. PR pending.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
-**Base:** `test` @ `<sha recorded by W0.1>` · **Branch:** `wave/0030-classifier` · one worktree, one PR into `test`
+**Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0030-classifier` · one worktree, one PR into `test`
 **Source:** spec 04 (all), spec 01 §ClassifierOutcome, spec 07 §Tier 2 credentials, §Request limits, spec 08 §Thresholds
 **Owner agents:** `wave-plan-executor` · `test-creator` (W1, `W2.R`–`W3.R`) · `wave-verifier` (WV)
 **Live gates:** `decision-key` (owner: operator, optional: an OpenAI or TypeSafe key for one live call in WV)
@@ -85,11 +85,11 @@ Rule evaluation (0020). The matcher (0040). Deferral and failure routing (0060).
 
 | Wave | Owner | Scope | Docs | Status |
 |------|-------|-------|------|--------|
-| W0 | `wave-plan-executor` | Baseline and inventory | — | [ ] |
-| W1 | `test-creator` | RED suite | — | [ ] |
-| W2 | `wave-plan-executor` · `test-creator` (W2.R) | State, question, provider call | spec 04 §Request | [ ] |
-| W3 | `wave-plan-executor` · `test-creator` (W3.R) | The five cases | spec 04 §Validate and route | [ ] |
-| WV | `wave-verifier` | Runtime proof and escape checks | — | [ ] |
+| W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
+| W1 | `test-creator` | RED suite | — | [x] |
+| W2 | `wave-plan-executor` · `test-creator` (W2.R) | State, question, provider call | spec 04 §Request | [x] |
+| W3 | `wave-plan-executor` · `test-creator` (W3.R) | The five cases | spec 04 §Validate and route | [x] |
+| WV | `wave-verifier` | Runtime proof and escape checks | — | [x] |
 | Final | `wave-plan-executor` | ci, push, PR | `plans/README.md` | [ ] |
 
 ## Execution order & parallelism
@@ -105,7 +105,7 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 
 **Owner:** `wave-plan-executor`
 
-- [ ] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Check which decision-model provider packages are installed and whether the Mastra `Classifier` accepts per-call questions in the installed version. **W0.3** Confirm `buildArticleQuestion` against spec 04.
+- [x] **W0.1** Fetch `test`, record the SHA, ci green. **W0.2** Check which decision-model provider packages are installed and whether the Mastra `Classifier` accepts per-call questions in the installed version. **W0.3** Confirm `buildArticleQuestion` against spec 04.
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
@@ -113,22 +113,22 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 
 **Owner:** `test-creator`
 
-- [ ] **W1.1** `tests/classifier.test.ts` (`green after W2`), with mock decision models:
+- [x] **W1.1** `tests/classifier.test.ts` (`green after W2`), with mock decision models:
   - the request carries exactly the state fields; a default category is sent as null; an informative one is kept
   - the request holds every KB option plus `none` and no rule advice
   - a description-only ticket (INC-61993) keeps its description in the request
   - a ticket asking for a specific answer cannot change the question or the options
   - a thrown, refused or unsupported call returns `error`
-- [ ] **W1.2** `tests/classifier-policy.test.ts` (`green after W3`):
+- [x] **W1.2** `tests/classifier-policy.test.ts` (`green after W3`):
   - malformed scores, unknown choice, missing or extra options, a tie, and a winner that differs from the choice are errors
   - a choice without probabilities from each provider gives one hint with a null probability
   - `none` winning; `none` second; no votes; agreeing votes; conflicting votes; a missing article kept for diagnostics only
   - equality at both thresholds with scores 0.75 and 0.25 and thresholds 0.75 and 0.50 decides; raising either alone gives a hint
   - errors keep the rule votes
-- [ ] **W1.3** The yard-report matrix in spec 04 §Required tests (`green after W2`):
+- [x] **W1.3** The yard-report matrix in spec 04 §Required tests (`green after W2`):
   - INC-61993 and INC-16261: the description reaches the request
   - INC-44758 and the three synthetic variants: the changed direction or scope reaches the request
-- [ ] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for the classifier`.
+- [x] **W1.4** RED proof: run the suite with the `it.fails` wrappers removed locally and record that each new test fails for the expected reason. Commit `test: red suite for the classifier`.
 
 **Acceptance:** RED proven; committed; ci green.
 
@@ -136,10 +136,10 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W2.R) · **Docs:** spec 04 §Request
 
-- [ ] **W2.1** `buildClassifierState` (D2) and the provider factory (D1).
-- [ ] **W2.2** `classifyTicket` calling `classifier.decide` through `withRetries` (D3, D7).
+- [x] **W2.1** `buildClassifierState` (D2) and the provider factory (D1).
+- [x] **W2.2** `classifyTicket` calling `classifier.decide` through `withRetries` (D3, D7).
 - **Implementation acceptance:** W1.1 and W1.3 pass. Commit `feat: classifier request on OpenAI Decisions and Jev`.
-- [ ] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
+- [x] **W2.R** Turn the `green after W2` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W2.R done.
 
@@ -147,9 +147,9 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · `test-creator` (W3.R) · **Docs:** spec 04 §Validate and route
 
-- [ ] **W3.1** `decideFromClassifier(answer, ruleVotes, thresholds)` in `src/lib/policy/classifier.ts` (D4 to D6).
+- [x] **W3.1** `decideFromClassifier(answer, ruleVotes, thresholds)` in `src/lib/policy/classifier.ts` (D4 to D6).
 - **Implementation acceptance:** W1.2 passes. Commit `feat: classifier validation and decision policy`.
-- [ ] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
+- [x] **W3.R** Turn the `green after W3` tests into plain `it`. ci green. Commit.
 
 **Wave acceptance:** W3.R done.
 
@@ -157,23 +157,31 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 
 **Owner:** `wave-verifier`
 
-- [ ] **WV.1** Proof (`out/evidence/0030-classifier/`, not committed):
+- [x] **WV.1** Proof (`out/evidence/0030-classifier/`, not committed):
   - the exact request body for INC-16328 and INC-61993 from the mock
   - the outcome for each row of the validation table
   - if the `decision-key` gate is open: one live call on INC-16328 with the returned choice and probabilities; otherwise recorded as not run
-- [ ] **WV.2** Escapes:
+- [x] **WV.2** Escapes:
   - no `it.fails` marker left
   - no chat model is used as a classifier anywhere
   - rule advice never appears in a request
   - a `none` outcome is never mapped to `no_match` in this plan
   - no key appears in any log or evidence file
-- [ ] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
-- [ ] **WV.4** Verdict.
+- [x] **WV.3** Read the diff against the specs named in Source; list every difference as a finding.
+- [x] **WV.4** Verdict.
 
-**Verdict:** *(written by `wave-verifier`)*
+**Verdict:** Offline pass at `4b6316f42afe24d892cf911ae1615091ef9c70b4`.
+
+- W0 confirmed the existing question and escape wording match spec 04. Mastra supports per-call questions, signals and zero SDK retries. The two missing decision providers are now locked at OpenAI 4.0.145 and TypeSafe 3.0.59.
+- W1 reproduced 12 failures against the original stubs before marking them as expected. The marker gate rejects intermediate RED markers by design. Focused tests ran during the waves, followed by full CI with all markers removed.
+- WV passed all 238 offline tests including 14 classifier checks. Coverage reached 96.67% of lines and 98.32% of branches. The mock request bodies for INC-16328 and INC-61993, validation outcomes and CI output are local under `out/evidence/0030-classifier/`.
+- Reviewed the diff against specs 01, 04, 07 and 08. Native factories alone receive the fixed question. Rule votes stay in policy. A winning `none` is a hint. No secrets appeared in evidence.
+- The optional live call was skipped because the decision-key gate was closed. Model IDs remain provisional until 0080. Plan 0060 owns workflow routing and terminal deferrals.
 
 | Finding | Check | Raised by | Remediation commit | Fixed by | Verified |
 |---------|-------|-----------|--------------------|----------|----------|
+| Provider packages missing at baseline | W0.2 | Executor | `592e743` including the npm lockfile | Executor | Offline |
+| The final reply after a retry has known usage even when aggregate usage is unknown | WV.3 | Verifier | `4b6316f` | Executor | Retry test |
 
 **Acceptance:** `pass` against a verified SHA.
 
@@ -181,16 +189,16 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 
 **Owner:** `wave-plan-executor` · **Docs:** `plans/README.md`, `docs/BUILD_PLAN.md`
 
-- [ ] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
+- [x] **F.1** WV `pass`. **F.2** ci green. **F.3** Mark this plan DONE in `plans/README.md` and update the matching stage in `docs/BUILD_PLAN.md`. Commit.
 - [ ] **F.4** Scope check: the diff touches only "Files in scope" and "Docs touched". Push. **F.5** PR `Tier 2 classifier` into `test`; `CI gate` and `mergeCraft review` must pass. **F.6** Close out.
 
 **Acceptance:** ci green; PR open against `test`.
 
 ## Success criteria
 
-- [ ] The request matches spec 04 exactly
-- [ ] All five validation cases are implemented and tested
-- [ ] Thresholds are inclusive and rule votes can veto
+- [x] The request matches spec 04 exactly
+- [x] All five validation cases are implemented and tested
+- [x] Thresholds are inclusive and rule votes can veto
 - [ ] WV `pass`; PR open
 
 ## Traceability
