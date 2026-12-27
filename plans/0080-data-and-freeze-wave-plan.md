@@ -151,7 +151,7 @@ Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the in
 - [x] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
 - [x] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
 
-The [review](../eval/golden-set2.md) confirmed all 50 proposals. Before rule changes, 25 of 50 cases were decided correctly and 25 deferred.
+[PR #55](https://github.com/alexhawat/aybitr2612/pull/55) recorded the [review](../eval/golden-set2.md), which confirmed all 50 proposals. Before rule changes, 25 of 50 cases were decided correctly and 25 deferred.
 
 **Wave acceptance:** the challenge set loads and scores; every label has review fields.
 
