@@ -110,6 +110,7 @@ Recorded while executing this plan. Where one differs from a decision above, the
 | F8 | A regular expression in a code span looked like a link to the link checker. | The checker ignores code spans and fenced blocks. |
 | F10 | After the first promotion, `main` holds a merge commit that `test` lacks, so a rule requiring an up-to-date head on `main` would block every later promotion. | `protect-main` does not require an up-to-date head. `protect-test` still does. |
 | F11 | On its first run mergeCraft failed before reviewing: `git fetch` could not authenticate. The workflow comes from a public repository and persists no checkout credential; this repository is private. | The two fetches in `mergecraft.yml` authenticate for one command each with the job token. Takes effect once the fix is on `main`. |
+| F12 | With the fetch fixed, mergeCraft reviewed a pull request and found nothing, but concluded `neutral`. With no `.mergecraft/config.yaml` it treats every `pull_request_target` run as untrusted, an untrusted run can only conclude `neutral`, and the workflow counts `neutral` as blocking. | `.mergecraft/config.yaml` is added, copied from `alexhawat/my-ci`: `trust.selfReview: full`, with push, shell, approve and auto-merge disabled. It is read from `main`. Fork pull requests stay untrusted. |
 | F9 | Rulesets are in the tree but not applied. | Applying them is step W4.4, after the checks have reported once and the operator confirms the secret. |
 
 ## Out of scope
