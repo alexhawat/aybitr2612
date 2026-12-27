@@ -12,6 +12,7 @@ export const DEFAULTS = {
 
 // The first ID is the default. Wave 0080 confirmed all three Anthropic IDs in both roles.
 // OpenAI and the decision providers still await live qualification.
+export const CODEX_MODEL = 'openai/gpt-5.6-luna';
 const chatModels = {
   openai: ['openai/gpt-6-luna', 'openai/gpt-6.3-astra'],
   anthropic: ['anthropic/claude-sonnet-5-6', 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-6'],
@@ -102,6 +103,7 @@ function availableModels(env: Env, flags: Flags, provider: 'openai' | 'anthropic
   const prefix = provider === 'openai' ? 'OPENAI' : 'ANTHROPIC';
   if (auth(env, prefix) === 'subscription') {
     requireConfig(flags['local-subscription'], 'Subscription chat requires --local-subscription');
+    if (provider === 'openai') return [...chatModels.openai, CODEX_MODEL];
   } else if (!env[prefix + '_API_KEY']?.trim()) return [];
   return chatModels[provider];
 }

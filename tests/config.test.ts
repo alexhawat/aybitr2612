@@ -236,3 +236,17 @@ it('rejects invalid provider settings and missing explicit credentials', () => {
   ])
     expect(() => run('', { ...keys, ...env })).toThrow(invalid);
 });
+
+it('allows the ChatGPT CLI model only with explicit subscription access', () => {
+  const model = 'openai/gpt-5.6-luna';
+  const flags = `--compare judge --matcher-model ${model} --judge-model ${model}`;
+  expect(() => evaluate(flags, keys)).toThrow(invalid);
+  const env = { ...keys, OPENAI_AUTH: 'subscription' };
+  expect(() => evaluate(flags, env)).toThrow(invalid);
+  expect(evaluate(flags + ' --local-subscription', env)).toMatchObject({
+    matcherModel: model,
+    judgeModel: model,
+    tier2: null,
+    tiers: [3],
+  });
+});

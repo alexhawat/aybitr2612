@@ -14,6 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "kb:serve": "tsx src/cli/kb-server.ts",
+    "smoke:chatgpt": "tsx scripts/chatgpt.ts smoke",
+    "eval:chatgpt": "tsx scripts/chatgpt.ts judge",
     "smoke:claude": "tsx scripts/smoke-models.ts anthropic",
     "smoke:openai": "tsx scripts/smoke-models.ts openai",
     "smoke:models": "tsx scripts/smoke-models.ts all",
