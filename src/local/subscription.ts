@@ -32,7 +32,11 @@ export function uninstallLocalSubscription(): void {
   setLocalTransport(undefined);
 }
 
-// Only the official CLI accesses the user's login. Never pass API credentials to it.
+function claudeToken() {
+  return process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim() || undefined;
+}
+
+// Only the official Claude CLI receives its subscription token. Never pass API keys.
 function run(
   provider: Provider,
   args: string[],
@@ -46,6 +50,8 @@ function run(
       process.env[key],
     ]),
   );
+  const token = provider === 'anthropic' ? claudeToken() : undefined;
+  if (token) env.CLAUDE_CODE_OAUTH_TOKEN = token;
   const command = provider === 'openai' ? 'codex' : 'claude';
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -66,20 +72,28 @@ function run(
   });
 }
 
+function verifyClaudeLogin(raw: string) {
+  let status;
+  try {
+    status = JSON.parse(raw);
+  } catch {
+    throw new Error('Unable to verify Claude Code login');
+  }
+  const expected = claudeToken() ? 'oauth_token' : 'claude.ai';
+  if (
+    status?.loggedIn !== true ||
+    status.authMethod !== expected ||
+    (status.apiProvider !== undefined && status.apiProvider !== 'firstParty')
+  )
+    throw new Error('Check Claude Code subscription login or setup token');
+}
+
 export async function checkLogin(provider: Provider, signal?: AbortSignal) {
   if (provider === 'openai') {
     const status = await run(provider, ['login', 'status'], tmpdir(), { signal });
     if (!/logged in using chatgpt/i.test(status)) throw new Error('Run codex login with ChatGPT');
   } else {
-    const raw = await run(provider, ['auth', 'status'], tmpdir(), { signal });
-    let status;
-    try {
-      status = JSON.parse(raw);
-    } catch {
-      throw new Error('Unable to verify Claude Code login');
-    }
-    if (!status.loggedIn || status.authMethod !== 'claude.ai')
-      throw new Error('Run claude auth login with Claude.ai');
+    verifyClaudeLogin(await run(provider, ['auth', 'status', '--json'], tmpdir(), { signal }));
   }
 }
 
