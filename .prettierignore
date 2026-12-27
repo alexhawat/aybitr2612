@@ -14,3 +14,4 @@ plans/
 .github/workflows/mergecraft.yml
 .github/scripts/
 .github/requirements/
+.github/workflows/merge-source.yml

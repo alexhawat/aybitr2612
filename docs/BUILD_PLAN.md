@@ -1,6 +1,6 @@
 # Build plan
 
-The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](../plans/README.md) break the remaining work into ordered, test-first plans, one per pull request. Stage numbers also identify the work referenced in the current stubs.
+The [numbered specs](specs/README.md) are acceptance criteria. The [wave plans](../plans/README.md) break the remaining work into ordered, test-first plans, one per pull request. Checks, limits and the branch flow are in [CONTRIBUTING.md](../CONTRIBUTING.md). Stage numbers also identify the work referenced in the current stubs.
 
 ## Current checkout
 

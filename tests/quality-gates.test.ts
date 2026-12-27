@@ -124,11 +124,13 @@ describe('coverage ratchet [W2]', () => {
 
 describe('guard scripts [W3]', () => {
   it('finds a red-test marker and ignores a plain it.fails', () => {
-    const marked = "it.fails('parses headers [green after W3]', () => {});";
-    expect(findMarkers(marked)).toHaveLength(1);
-    expect(findMarkers("test.fails('x [green after W2]', () => {});")).toHaveLength(1);
-    expect(findMarkers("it.fails('known upstream bug', () => {});")).toHaveLength(0);
-    expect(findMarkers("it('mentions green after W2 in a name', () => {});")).toHaveLength(0);
+    // Built from parts so this file does not itself contain a marker.
+    const fails = (who: string, name: string) => `${who}.fails('${name}', () => {});`;
+    const tag = (wave: number) => `[green after W${wave}]`;
+    expect(findMarkers(fails('it', `parses headers ${tag(3)}`))).toHaveLength(1);
+    expect(findMarkers(fails('test', `x ${tag(2)}`))).toHaveLength(1);
+    expect(findMarkers(fails('it', 'known upstream bug'))).toHaveLength(0);
+    expect(findMarkers(`it('mentions ${tag(2)} in a name', () => {});`)).toHaveLength(0);
   });
 
   it('finds a relative link whose target is missing', () => {
@@ -214,24 +216,21 @@ const methods = (r: Ruleset) =>
   r.rules.find((x) => x.type === 'pull_request')!.parameters!.allowed_merge_methods;
 
 describe('branch rules and review [W4]', () => {
-  it.fails('protects test with CI gate and the mergeCraft review, squash only [green after W4]', () => {
+  it('protects test with CI gate and the mergeCraft review, squash only', () => {
     const r = ruleset('protect-test.json');
     expect(r.conditions.ref_name.include).toEqual(['refs/heads/test']);
     expect(checks(r)).toEqual(['CI gate', 'mergeCraft review']);
     expect(methods(r)).toEqual(['squash']);
   });
 
-  it.fails(
-    'protects main with Release gate and the merge-source check, merge commit only [green after W4]',
-    () => {
-      const r = ruleset('protect-main.json');
-      expect(r.conditions.ref_name.include).toEqual(['~DEFAULT_BRANCH']);
-      expect(checks(r)).toEqual(['Merge source (test only)', 'Release gate']);
-      expect(methods(r)).toEqual(['merge']);
-    },
-  );
+  it('protects main with Release gate and the merge-source check, merge commit only', () => {
+    const r = ruleset('protect-main.json');
+    expect(r.conditions.ref_name.include).toEqual(['~DEFAULT_BRANCH']);
+    expect(checks(r)).toEqual(['Merge source (test only)', 'Release gate']);
+    expect(methods(r)).toEqual(['merge']);
+  });
 
-  it.fails('forbids deletion and force push on both branches [green after W4]', () => {
+  it('forbids deletion and force push on both branches', () => {
     for (const name of ['protect-test.json', 'protect-main.json']) {
       const types = ruleset(name).rules.map((x) => x.type);
       expect(types).toContain('deletion');
@@ -239,7 +238,7 @@ describe('branch rules and review [W4]', () => {
     }
   });
 
-  it.fails('reviews pull requests into test with mergeCraft [green after W4]', () => {
+  it('reviews pull requests into test with mergeCraft', () => {
     const wf = workflow('mergecraft.yml');
     expect(wf.on.pull_request_target!.branches).toEqual(['test']);
     expect(wf.jobs.review!.name).toBe('mergeCraft review');

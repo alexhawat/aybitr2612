@@ -14,10 +14,9 @@ export function findMarkers(text: string): string[] {
 }
 
 function main(): void {
-  const self = 'quality-gates.test.ts'; // Its fixtures contain marker text on purpose.
   const files = readdirSync('tests', { recursive: true })
     .map(String)
-    .filter((file) => file.endsWith('.ts') && !file.endsWith(self));
+    .filter((file) => file.endsWith('.ts'));
   let found = 0;
   for (const file of files) {
     const markers = findMarkers(readFileSync(join('tests', file), 'utf8'));

@@ -1,0 +1,104 @@
+# Contributing
+
+How changes reach `main`, and the checks they pass on the way.
+
+## Branch flow
+
+```
+work branch  --pull request, squash-->  test  --pull request, merge commit-->  main
+```
+
+- **`main`** is what gets submitted. Nothing is pushed to it directly.
+- **`test`** is the integration branch. Every work pull request targets `test`.
+- **Only `test` may be merged into `main`.** A pull request into `main` from any other branch fails the `Merge source (test only)` check.
+- Into `test`, squash. From `test` into `main`, use a merge commit: a squash would make the two branches diverge after every promotion.
+
+## Checks
+
+Run everything locally with one command. It needs no network and no credentials.
+
+```bash
+npm run ci
+```
+
+It runs, in order: `lint`, `format:check`, `typecheck`, `coverage` (which runs the tests), `check:markers` and `check:coverage`.
+
+| Pull request into | Workflow | Jobs | Required checks |
+| --- | --- | --- | --- |
+| `test` | `.github/workflows/ci-test.yml` | checks, workflow lint | `CI gate`, `mergeCraft review` |
+| `main` | `.github/workflows/ci-main.yml` | the above plus secret scan, fresh clone, docs links, dependency audit | `Release gate`, `Merge source (test only)` |
+
+The required checks are enforced by the rulesets in `.github/rulesets/`, which an administrator applies through the GitHub API.
+
+## Review
+
+mergeCraft reviews every pull request into `test` (`.github/workflows/mergecraft.yml`). It waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
+
+- It needs the `ANTHROPIC_API_KEY` repository secret. `OPENAI_API_KEY` is an optional fallback reviewer.
+- Without a credential it fails on purpose, so a required check can never pass on a pull request nobody reviewed.
+- It runs under `pull_request_target`, so GitHub takes the workflow from `main`. A change to the workflow takes effect after it reaches `main`.
+- It does not run again on `test` into `main`: everything there has already been reviewed.
+
+## Size and complexity limits
+
+These are lint errors in `src/` and `scripts/`.
+
+| Rule | Limit |
+| --- | --- |
+| Lines per file | 300 |
+| Lines per function | 60 |
+| Cyclomatic complexity | 12 |
+| Nesting depth | 3 |
+| Parameters | 4 |
+| Nested callbacks | 3 |
+
+Blank lines and comments do not count. Test files are not limited.
+
+When a limit is hit, split the function or the file. A limit is a prompt to look, not a target to game.
+
+### Exemptions
+
+Exemptions live in `eslint.config.js`, each with its reason. There are two:
+
+| File | Exempt from | Reason |
+| --- | --- | --- |
+| `src/lib/schemas.ts` | lines per file | One file holds every data contract by design |
+| `src/lib/rules.ts` | lines per file | The rule table is data |
+
+To add one, add it to `eslint.config.js` with a reason and add a row here. Do not turn a rule off globally.
+
+A single line can be exempted with a reason in the same comment:
+
+```ts
+// eslint-disable-next-line complexity -- one branch per rule reason, clearer in one place
+```
+
+A disable comment without a reason is itself an error.
+
+## Import boundaries
+
+- Code in `src/lib` is pure. It may not import Mastra, a model SDK, the network, child processes, `src/mastra/` or `src/local/`. The two exceptions are `src/lib/kb.ts` and `src/lib/kb-server.ts`, which do I/O.
+- `src/local/` holds the local-testing-only subscription transport. The resolver (`src/mastra/`, `src/cli/`) may not import it statically.
+
+## Coverage
+
+Coverage of `src/lib` is a ratchet: it may rise, never fall. The baseline is in `coverage-baseline.json`.
+
+After adding tests, raise the baseline:
+
+```bash
+npm run coverage
+```
+
+```bash
+npx tsx scripts/ci/check-coverage-ratchet.ts --update
+```
+
+## Tests first
+
+Wave plans write the failing tests before the code, as `it.fails('name [green after Wn]')`. `npm run check:markers` fails if such a marker is left, so none can reach a pull request.
+
+## Tooling notes
+
+- TypeScript is pinned to 6.0, because `typescript-eslint` does not support TypeScript 7 yet.
+- Third-party actions in the workflows are pinned by commit SHA. `actionlint` and `zizmor` check the workflows in CI.
