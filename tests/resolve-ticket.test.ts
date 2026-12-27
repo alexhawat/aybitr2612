@@ -179,25 +179,21 @@ it('executes a single exclusive branch per Mastra run', async () => {
 });
 it('continues past classifier errors, applies matcher threshold overrides and separates judge usage', async () => {
   const classifier = vi.fn().mockRejectedValue(new Error('Bearer planted-key'));
-  const match = vi
-    .fn()
-    .mockResolvedValue({
-      output: {
-        answer: 'KB-001',
-        confidence: 0.91,
-        candidates: [
-          { articleId: 'KB-001', evidence: 'Missing resource detected', reasoning: 'Missing file.' },
-        ],
-        summary: 'Failed.',
-      },
-      usage: { inputTokens: 10, inputTokenDetails: { cacheReadTokens: 3 }, outputTokens: 5 },
-    });
-  const judge = vi
-    .fn()
-    .mockResolvedValue({
-      output: { explains: true, reason: 'Missing file.' },
-      usage: { inputTokens: 3, outputTokens: 1 },
-    });
+  const match = vi.fn().mockResolvedValue({
+    output: {
+      answer: 'KB-001',
+      confidence: 0.91,
+      candidates: [
+        { articleId: 'KB-001', evidence: 'Missing resource detected', reasoning: 'Missing file.' },
+      ],
+      summary: 'Failed.',
+    },
+    usage: { inputTokens: 10, inputTokenDetails: { cacheReadTokens: 3 }, outputTokens: 5 },
+  });
+  const judge = vi.fn().mockResolvedValue({
+    output: { explains: true, reason: 'Missing file.' },
+    usage: { inputTokens: 3, outputTokens: 1 },
+  });
   const response = await routeTicket(row, kb, config('2,3'), {
     classifier,
     match,
