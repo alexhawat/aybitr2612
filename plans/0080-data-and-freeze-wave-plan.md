@@ -8,7 +8,7 @@ parallel_with: []
 
 # Data, live qualification and freeze — wave plan
 
-**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Human reviews, freeze and independent scoring remain open. API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
+**Status:** In progress · [PR #42](https://github.com/alexhawat/aybitr2612/pull/42) into `test`. Review conversion, overlap checks and freeze tooling ready. Anthropic role qualification and development baseline passed. Development comparisons and tuning are complete for the available providers. Holdout review, freeze and independent scoring remain open. API follow-up in [PR #54](https://github.com/alexhawat/aybitr2612/pull/54). Earlier results in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `8c0d05fb18ec5171df98f1cbce2e330ace0f77f1` · **Branch:** `wave/0080-data-and-freeze` · one worktree, one PR into `test`
@@ -100,7 +100,7 @@ Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after 
 |------|-------|-------|------|--------|
 | W0 | `wave-plan-executor` | Baseline and inventory | — | [x] |
 | W1 | `test-creator` | RED suite | — | [x] |
-| W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [ ] |
+| W2 | `wave-plan-executor` · operator (gate `label-review`) | Set 2 review to labels | `eval/golden-set2.md` | [x] |
 | W3 | operator (gate `holdout-author`) · `wave-plan-executor` (freeze only) | Fresh holdout and freeze file | — | [ ] |
 | W4 | `wave-plan-executor` (gate `chat-key`) | Live qualification and dev baseline | `docs/EVALUATION.md` | [x] |
 | W5 | `wave-plan-executor` (gates `chat-key`, optional `decision-key`) | Comparisons and tuning | `docs/EVALUATION.md` | [x] |
@@ -110,7 +110,7 @@ Retain Sonnet 5.6 at 0.80. Reconsider the Haiku prompt and threshold only after 
 
 ## Execution order & parallelism
 
-W2 and W3 await human review. W4 and W5 used development data only and proceeded in order while review was pending. W6 requires all four preceding steps.
+W2 is complete. W3 awaits independent review. W4 and W5 used development data only and proceeded in order while review was pending. W6 requires all four preceding steps.
 
 | File | Waves / plans | Note |
 |------|---------------|------|
@@ -147,9 +147,11 @@ Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the in
 **Owner:** `wave-plan-executor` · operator (gate `label-review`) · **Docs:** `eval/golden-set2.md`
 
 - [x] **W2.1** `scripts/review-to-labels.ts` (D1). W1.1 passes; turn it green.
-- [ ] **W2.2** Operator reviews the 50 proposals with the [Set 2 HITL workflow](../hitl/README.md) from [PR #49](https://github.com/alexhawat/aybitr2612/pull/49) and commits the raw review file.
-- [ ] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
-- [ ] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
+- [x] **W2.2** Operator reviews the 50 proposals with the [Set 2 HITL workflow](../hitl/README.md) from [PR #49](https://github.com/alexhawat/aybitr2612/pull/49) and retains the export privately. Publish reviewer role and date only to protect session metadata.
+- [x] **W2.3** Generate `eval/golden-set2.json` and `eval/golden-set2.md`. Report how many labels changed and which.
+- [x] **W2.4** `npm run eval -- --set challenge --tiers 1` runs. Commit `eval: reviewed labels for the challenge set`.
+
+[PR #55](https://github.com/alexhawat/aybitr2612/pull/55) recorded the [review](../eval/golden-set2.md), which confirmed all 50 proposals. Before rule changes, 25 of 50 cases were decided correctly and 25 deferred.
 
 **Wave acceptance:** the challenge set loads and scores; every label has review fields.
 
@@ -193,7 +195,7 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 
 All five pinned chat models passed separate matcher and judge smoke checks. The [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison) uses seven configurations with and without Tier 1. Whenever judging is enabled, explicitly select a different model from the matcher. Apply this selection rule to the final configuration too. Single-provider CLI defaults can still select the same model, so pin the IDs in the command. No configuration is frozen.
 
-The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. Keep Set 2 predictions unscored until human review is complete. Do not rank incomplete model confirmations or use the holdout for tuning.
+The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. Do not rank incomplete model confirmations or use the holdout for tuning.
 
 ## Wave W6 — Freeze and holdout
 
@@ -241,7 +243,7 @@ The separate nine-way dev comparison used OpenAI Decisions, Luna matching and au
 
 ## Success criteria
 
-- [ ] The challenge set has reviewed labels
+- [x] The challenge set has reviewed labels
 - [ ] A fresh, hashed holdout exists
 - [x] Working model IDs are pinned from live checks
 - [x] Comparisons and tuning are recorded
