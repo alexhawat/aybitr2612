@@ -7,10 +7,10 @@ Score the registered Mastra workflow with `runEvals` and a deterministic code sc
 | Set | Ticket file | Scoring labels | Use |
 | --- | --- | --- | --- |
 | `dev` (default) | `data/tickets.json` | [eval/golden.json](../../eval/golden.json) | 34 reviewed examples for development, comparisons and tuning |
-| `challenge` | `data/tickets-set2.json` | `eval/golden-set2.json` after review | 50 regression cases. Some already influenced rules |
+| `challenge` | `data/tickets-set2.json` | [reviewed Set 2 labels](../../eval/golden-set2.json) | 50 regression cases. Some already influenced rules |
 | `heldout` | `data/tickets-heldout.json` | `eval/golden-heldout.json` | Fresh, independently reviewed final test, pending creation |
 
-The [original review](../../hitl/aybi-ground-truth-review.raw.jsonl) is the provenance for dev. [Set 2 proposals](../../eval/golden-set2-proposed.json) are for review only. Never substitute them for approved labels. Require `reviewed_by` and `reviewed_at` on each scored label. If either file or approval is missing, name the affected set and stop before scoring. `all` requires all three sets. Always report each separately.
+The [original review](../../hitl/aybi-ground-truth-review.raw.jsonl) is the provenance for dev. The Set 2 export stays private. Publish the confirmed labels with reviewer role and review date only. [Set 2 proposals](../../eval/golden-set2-proposed.json) are for review only. Never substitute them for approved labels. Require `reviewed_by` and `reviewed_at` on each scored label. If either file or approval is missing, name the affected set and stop before scoring. `all` requires all three sets. Always report each separately.
 
 For the fresh holdout, target two independently written cases per article plus about ten unknown causes, including near-misses. Vary wording, entities, steps and environments. Check for overlap with development and challenge cases, review the labels independently, then freeze the input, labels and KB snapshot by content hash before running the final design. Do not select rules, prompts, models or thresholds using holdout results. If those results inform a change, retire that set to regression use and obtain a new final test.
 

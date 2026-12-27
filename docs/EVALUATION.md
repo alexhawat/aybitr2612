@@ -345,12 +345,12 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 
 ## Review and freeze procedure
 
-1. Keep the 50 Set 2 proposals separate from the human review export. Convert a complete export with `node --import tsx scripts/review-to-labels.ts eval/golden-set2-proposed.json hitl/aybi-set2-review.raw.jsonl eval/golden-set2.json`. Check the reported changes and the review table before scoring. The converter refuses to replace an existing file.
+1. Keep the 50 Set 2 proposals separate from the human review export. Convert a complete export with `node --import tsx scripts/review-to-labels.ts eval/golden-set2-proposed.json hitl/aybi-set2-review.raw.jsonl out/set2-review/converted.json`. Verify the answers against the published labels locally. Keep raw exports and identifying metadata private. The public file uses reviewer role and date. The converter refuses to replace an existing file.
 2. After independent authorship and human review, place the fresh tickets and labels at the paths in the protocol. Run `node --import tsx scripts/freeze.ts data`. The check compares IDs and normalized text with development and Set 2. It reports counts and rejects overlap. The near-duplicate heuristic uses a Jaccard similarity of at least 0.8 on contiguous three-token sequences after removing header and URL lines. It can miss paraphrases.
 3. Commit the data hashes. Select the API configuration after review. For automatic judging, set `MATCHER_MODEL` and `JUDGE_MODEL` to different qualified model IDs. For example, with tiers 1 and 3 use `OPENAI_AUTH=api ANTHROPIC_AUTH=api node --env-file=.env --import tsx scripts/freeze.ts config --tiers 1,3 --judge auto --matcher-model "$MATCHER_MODEL" --judge-model "$JUDGE_MODEL"`. For matcher-only scoring use `--judge off` and omit the judge model. Use the same environment override and evaluation flags for each subsequent run. The manifest excludes credentials.
 4. Commit the completed manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same flags and authentication modes for one held-out evaluation. A mismatched freeze stops evaluation before model calls. A change informed by its result retires the set to regression use.
 
-Human reviews, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.
+Independent holdout review, the final freeze and the single held-out run are pending. The optional decision-provider comparison requires both decision APIs.
 
 ## Distinct-model API comparison
 
@@ -366,7 +366,7 @@ npm run resolve -- data/tickets-set2.json --offline-kb --out out/set2-luna-haiku
 
 The evaluator scores the 34 reviewed development tickets. The resolver saves Set 2 predictions without reading proposed answers. Human labels are required to score those predictions. All comparisons exclude the independent holdout.
 
-Each row below represents two batches, 34 reviewed tickets and 50 unscored tickets. Exact results, false matches and paired judge effects use only the 34 reviewed cases. Failures are processing outcomes, including exhausted evidence checks. They count against exact accuracy. Model calls and estimated costs cover all 84 inputs in the row. Tier 1 decided 29 development tickets and 25 Set 2 tickets. The remaining 30 reached the matcher when rules were enabled.
+Each row below represents two batches, 34 reviewed development tickets and 50 challenge tickets scored later. Exact results, false matches and paired judge effects use only the 34 reviewed cases. Failures are processing outcomes, including exhausted evidence checks. They count against exact accuracy. Model calls and estimated costs cover all 84 inputs in the row. Tier 1 decided 29 development tickets and 25 Set 2 tickets. The remaining 30 reached the matcher when rules were enabled.
 
 Costs use the input, cached input and output token counts reported by the APIs. The standard short-context rates per million tokens were $0.10 / $0.01 / $0.50 for [GPT-6 Luna](https://developers.openai.com/api/docs/pricing) and [Claude Haiku 5.5](https://platform.claude.com/docs/en/about-claude/pricing), and $2 / $0.20 / $10 for Sonnet 5.6 on 2026-12-27. The uncached estimate prices the same tokens without read discounts. Provider caching varied across runs, so a lower observed price with a judge does not imply a cheaper judge policy. No prompt caching was explicitly configured.
 
@@ -400,7 +400,7 @@ Costs use the input, cached input and output token counts reported by the APIs. 
 
 Across [28 batches](api-comparison.csv), 1,176 ticket evaluations used 811 matcher calls and 235 judge calls. Recorded usage was 4,232,951 input tokens, including 837,274 cached, and 395,240 output tokens. Estimated spend was $0.0837 for OpenAI and $2.6599 for Anthropic, totaling $2.7436. At uncached input rates the same usage would cost $2.8189. These figures exclude smoke probes, the separate tier experiments and the unmetered attempt. They are estimates from reported tokens, not invoices. Batches overlapped, so elapsed times in the CSV include contention.
 
-**Start with rules, Luna and judging off.** This combination cost about $0.013 across 84 inputs at uncached rates and produced no processing failures. All seven rules-first configurations reached 34/34 on development tickets. No judge improved a rules-first decision in paired replay. Cached reads made the Luna and Haiku pair cheaper in this run, even though its uncached cost was higher. Collect reviewed Set 2 scores before making a final selection. A completed prediction alone says nothing about correctness.
+**Start with rules, Luna and judging off.** This combination cost about $0.013 across 84 inputs at uncached rates and produced no processing failures. All seven rules-first configurations reached 34/34 on development tickets. No judge improved a rules-first development decision in paired replay. Cached reads made the Luna and Haiku pair cheaper in this run, even though its uncached cost was higher. See the [subsequent Set 2 replay](#reviewed-set-2-baseline) before choosing a configuration.
 
 ### What changed on development tickets
 
@@ -431,3 +431,21 @@ Run `npm run eval -- --compare tiers --tier2 openai --matcher-model openai/gpt-6
 In both the standalone check and the Tier 2 arm, the classifier decided 13 cases and got 12 right. INC-41544 went to KB-008 instead of KB-007. The same incorrect article appeared with tiers 2 and 3. That arm also exhausted evidence checks on INC-52445 and lost INC-76510 when the judge rejected a correct wrapper match. Replay showed the same judge regression on INC-76510 with all three tiers in hint mode.
 
 With rules deciding first, the classifier deferred all five remaining tickets. Adding it to tiers 1 and 3 cost five extra calls with no accuracy gain. Keep it off for the cost comparison. The TypeSafe provider comparison and a new classifier threshold sweep remain outside this run.
+
+## Reviewed Set 2 baseline
+
+The [50 human-reviewed labels](../eval/golden-set2.md) confirmed every proposed status and article selection. The original Tier 1 rules at `ba233d6` decided 25 cases correctly and deferred 17 known cases and all eight unknowns. Set 2 informed rule design and remains a regression set.
+
+We scored all 14 saved API batches from the [distinct-model comparison](#distinct-model-api-comparison) offline against the approved labels with the repository scorer. The [CSV](api-comparison.csv) now includes Set 2 scores. Judge corrections and regressions compare each judged batch against the same verified proposals with judging disabled. Independent runs can have different matcher responses.
+
+| Matcher | Judge | Exact without rules | Exact with rules | Fixes / regressions without rules | Fixes / regressions with rules |
+|---|---|---:|---:|---:|---:|
+| Luna | Off | 48/50 | 50/50 | — | — |
+| Luna | Haiku | 49/50 | 49/50 | 0 / 0 | 0 / 1 |
+| Luna | Sonnet | 48/50 | 50/50 | 0 / 0 | 1 / 0 |
+| Haiku | Off | 42/50 | 48/50 | — | — |
+| Haiku | Luna | 45/50 | 47/50 | 1 / 1 | 1 / 1 |
+| Haiku | Sonnet | 43/50 | 49/50 | 1 / 1 | 1 / 0 |
+| Sonnet | Off | 48/50 | 49/50 | — | — |
+
+With rules and Luna, the Haiku judge introduced an error on INC-44663. The Sonnet judge corrected INC-37544 in its own run. Luna alone and Luna with Sonnet both scored 50/50. At uncached rates across both datasets, those configurations cost about $0.013 and $0.057 respectively. Prefer Luna with judging off for now. Independent holdout evaluation remains pending.
