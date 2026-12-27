@@ -27,6 +27,8 @@
     "ci": "npm run lint && npm run format:check && npm run typecheck && npm run coverage && npm run check:markers && npm run check:coverage"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.145",
+    "@ai-sdk/typesafe-ai": "^3.0.59",
     "@mastra/core": "^1.91.0",
     "zod": "^4.6.7"
   },
