@@ -2,7 +2,7 @@
  * Tier 1 rule data. Adding a failure type is one entry plus one test case.
  * Specification: docs/specs/03-rules.md
  */
-import { Central, Full, Sink, Fetch, Source } from './rule-guards.js';
+import { Central, Full, Sink, Source, SourceLeaf } from './rule-guards.js';
 import type { ParsedTicket } from './schemas.js';
 
 export interface Rule {
@@ -181,7 +181,7 @@ export const RULES: readonly Rule[] = [
     articleId: 'KB-015',
     articleLastUpdated: '2026-12-05',
     all: [/(?:network-related(?: or instance-specific)?|instance-specific) error occurred/],
-    guard: (t) => !Sink(t) && (Source(t) || Fetch(t)),
+    guard: (t) => !Sink(t) && (Source(t) || SourceLeaf(t)),
     categoryAreas: ['Source system'],
   },
   {

@@ -63,6 +63,24 @@ it('preserves named failures, source exclusions and category vetoes', () => {
   });
   expect(run('Category: Other\n' + network)).toMatchObject({ kind: 'decided', ruleId: 'R18' });
 });
+it('R18 recognizes the three source network failures in Set 2', () => {
+  for (const id of ['INC-88374', 'INC-52132', 'INC-94959']) {
+    expect(run(ticket(id).ticket_info), id).toMatchObject({
+      kind: 'decided',
+      ruleId: 'R18',
+      articleId: 'KB-015',
+    });
+  }
+});
+it('R18 does not inherit source context from a Fetch ancestor during target logging', () => {
+  const text = [
+    'Operation on target Fetch source table failed:',
+    'Operation on target Log Pipeline Start failed:',
+    'Cannot connect to SQL Database.',
+    'A network-related or instance-specific error occurred ...',
+  ].join('\n');
+  expect(run(text)).toEqual({ kind: 'none' });
+});
 it('does not infer rules from a new local article', () => {
   const articles = [...kb, extra];
   expect(run(extra.symptoms, articles)).toEqual({ kind: 'none' });

@@ -50,7 +50,7 @@ it('runs both ChatGPT probes with no API fallback and labels missing served IDs'
   }
 });
 
-it('pins the development batch to one worker and the two ChatGPT roles', async () => {
+it('pins only the matcher and worker count and forwards a distinct judge', async () => {
   const original = process.argv;
   const env = process.env;
   vi.doMock('../src/cli/eval.js', () => ({}));
@@ -61,7 +61,7 @@ it('pins the development batch to one worker and the two ChatGPT roles', async (
     ] as const) {
       vi.resetModules();
       process.env = { ...env, OPENAI_AUTH: 'api', ANTHROPIC_API_KEY: 'unused', OPENAI_API_KEY: 'unused' };
-      process.argv = ['node', 'chatgpt.ts', mode, '--judge', 'always'];
+      process.argv = ['node', 'chatgpt.ts', mode, '--judge', 'always', '--judge-model', 'openai/gpt-6-luna'];
       await import('../scripts/chatgpt.js');
       expect(process.argv.slice(2)).toEqual([
         '--local-subscription',
@@ -70,10 +70,10 @@ it('pins the development batch to one worker and the two ChatGPT roles', async (
         '1',
         '--matcher-model',
         'openai/gpt-5.6-luna',
-        '--judge-model',
-        'openai/gpt-5.6-luna',
         '--judge',
         'always',
+        '--judge-model',
+        'openai/gpt-6-luna',
       ]);
       expect(process.env.OPENAI_AUTH).toBe('subscription');
       expect(process.env.OPENAI_API_KEY).toBe('');
@@ -131,10 +131,19 @@ it('limits the diagnostic model to explicit development subscription evaluations
   for (const set of ['challenge', 'heldout', 'all'])
     await expect(parseEvaluation([...local, '--set', set], env)).rejects.toThrow();
   await expect(
-    parseEvaluation(['--tune', '--local-subscription', '--matcher-model', CODEX_MODEL], env),
+    parseEvaluation(
+      ['--tune', '--judge', 'auto', '--local-subscription', '--matcher-model', CODEX_MODEL],
+      env,
+    ),
   ).rejects.toThrow();
-  const config = await parseEvaluation([...local, '--judge', 'always', '--judge-model', CODEX_MODEL], env);
-  expect(config).toMatchObject({ matcherModel: CODEX_MODEL, judgeModel: CODEX_MODEL, tiers: [3] });
+  await expect(
+    parseEvaluation([...local, '--judge', 'always', '--judge-model', CODEX_MODEL], env),
+  ).rejects.toThrow(/different models/);
+  const config = await parseEvaluation(
+    [...local, '--judge', 'always', '--judge-model', 'openai/gpt-6-luna'],
+    env,
+  );
+  expect(config).toMatchObject({ matcherModel: CODEX_MODEL, judgeModel: 'openai/gpt-6-luna', tiers: [3] });
   expect(diagnosticInterval(config)).toBe(16000);
   expect(diagnosticInterval({ ...config, concurrency: 2 })).toBe(0);
 });

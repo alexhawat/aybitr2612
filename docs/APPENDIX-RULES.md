@@ -25,7 +25,7 @@ The counts below refer to the 34 reviewed tickets in [eval/golden.json](../eval/
 | R15 | Data mart constraint, data mart table, a single hash as the duplicate | KB-005 is a duplicate hash key. A readable or multi-part key is a different case |
 | R16 | No error text, about seven days long, a full-load raw copy | See below |
 | R17 | "Cannot connect to SQL Database", with one of KB-014's two inner messages, on the target side | A bare "cannot connect" is not enough. The inner message identifies a short outage, and the step shows it is the target database, not a source |
-| R18 | A network-related or instance-specific error, on the source side of a fetch | KB-015 is the terminal's on-premises source being unreachable. The same driver message against the target database is a different case |
+| R18 | A network-related or instance-specific error with an explicit source marker or a source-specific failing step | KB-015 is the terminal's on-premises source being unreachable. The same driver message against the target database is a different case |
 | R19 | "A severe error occurred", SQL error number 0, and no other error number or inner code | KB-004 is the generic dropped connection with no inner code. A severe error next to a real error code belongs to that code |
 | R20 | Sink side, error 2627, a key that is not `dm` or `adm`, a readable duplicate value, in the lake-to-warehouse copy | Three primary-key cases look alike: KB-005 (hash key in `dm`), KB-006 (this one), and the `adm.Watermark` case with no article |
 | R21 | A timeout or "service is unavailable", in one of the two Central landing steps | "Activity timed out" alone could come from any activity; the two step names are the ones KB-017 lists |
@@ -52,7 +52,7 @@ Two rules cover failures whose signal is the absence of an error message.
 | `instance-specific error occurred` | Yes |
 | `A severe error occurred on the current command` | No |
 
-No sample ticket is labelled KB-015. R18's guard (source side or a fetch step, and never the sink side) is an assumption about how such a ticket looks and must be confirmed on a real one.
+Set 2 exercises three source failures. INC-88374 has an explicit source marker. INC-52132 fails at `Lookup last change on source` and INC-94959 at `Read source schema`. When the source marker is absent, only the [last operation](specs/03-rules.md#rule-table) can establish source context. For example, a fetch pipeline may fail while logging to the target database at `Log Pipeline Start`. A fetch ancestor alone would wrongly send that case to KB-015. A sink marker always blocks R18.
 
 If R17 and R18 both fire on one ticket, they name different articles, so neither decides and the ticket goes on with both as hints.
 
