@@ -4,13 +4,13 @@ The [KB snapshot](../data/kb-articles.json) contains 27 articles. The [34 review
 
 ## When should we add retrieval?
 
-Today the matcher sees each article’s ID, title, category, symptoms and root cause. Sending all 27 descriptions avoids losing the right article during retrieval. The matcher can still pick the wrong one. We configure no prompt cache, and the [API runs](EVALUATION.md) reported zero cached input tokens.
+Today the matcher sees each article’s ID, title, category, symptoms and root cause. Sending all 27 descriptions avoids losing the right article during retrieval. The matcher can still pick the wrong one. We configure no prompt cache. Initial Anthropic runs reported zero cached input tokens. Later [API comparisons](EVALUATION.md#distinct-model-api-comparison) recorded provider cache reads.
 
 The larger sizes below are planning scenarios. Test candidate recall, final accuracy, latency and cost on reviewed cases before changing the workflow.
 
 | KB size | Candidate selection | Trade-off to check |
 |---|---|---|
-| 27 articles today | Send all descriptions in an uncached prompt. | Measure input tokens and errors between similar articles. |
+| 27 articles today | Send all descriptions and budget for uncached input. | Measure input tokens and errors between similar articles. |
 | Around 150 articles | Compare the full prompt with a shortlist based on titles, categories and exact error strings. | Count correct articles excluded by the shortlist. |
 | 270 articles (10×) | Try BM25 keyword ranking with category hints and pass the top 10–20 descriptions to the matcher. | Check whether exact codes help when tickets use different wording. |
 | 2,700 articles (100×) | Combine keyword and vector retrieval, then rerank the candidates. | Test near misses such as expired credentials versus missing permissions. |

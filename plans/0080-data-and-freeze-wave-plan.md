@@ -47,7 +47,7 @@ This plan is mostly operation, not code.
 
 | Doc § | Documented behaviour | Live code anchor | Drift? |
 |-------|----------------------|------------------|--------|
-| 08 §Datasets | `challenge` needs `eval/golden-set2.json` with review fields | only `eval/golden-set2-proposed.json` exists | N/A — W2 (gate `label-review`) |
+| 08 §Datasets | `challenge` needs `eval/golden-set2.json` with review fields | reviewed labels published in PR #55 | N/A — W2 (gate `label-review`) |
 | 08 §Datasets | A fresh holdout, about two cases per article plus about ten unknown causes, frozen by hash | none | N/A — W3 (gate `holdout-author`) |
 | 04 §Request, 07 §Tier 3 defaults | Model IDs are candidates pending live verification | Anthropic confirmed in both roles, other providers pending | W4 |
 | 08 §Dev-only selection | Thresholds tuned on dev only | defaults 0.90, 0.50, 0.80 | N/A — W5 |
@@ -125,7 +125,7 @@ W2 is complete. W3 awaits independent review. W4 and W5 used development data on
 
 **Acceptance:** baseline recorded; open questions answered or raised as findings.
 
-Baseline CI passed. On 2026-12-27 the operator review gates for Set 2 and the independently drafted holdout remain open. Only Anthropic chat credentials were available. The operator authorized the live Anthropic development experiments while human review is pending. No decision key was available. Work on independent documentation may continue while these gates are open.
+At initial verification on 2026-12-27, baseline CI passed and both review gates were open. Only Anthropic chat credentials were available. The operator authorized the live Anthropic development experiments while human review was pending. No decision key was available then. W2 has since closed the Set 2 gate.
 
 ## Wave W1 — RED suite
 
@@ -195,7 +195,7 @@ The API baseline, available tier subset and judge comparison passed. Exclude the
 
 All five pinned chat models passed separate matcher and judge smoke checks. The [API comparison](../docs/EVALUATION.md#distinct-model-api-comparison) uses seven configurations with and without Tier 1. Whenever judging is enabled, explicitly select a different model from the matcher. Apply this selection rule to the final configuration too. [PR #57](https://github.com/alexhawat/aybitr2612/pull/57) enforces distinct IDs and disables judging by default. No configuration is frozen.
 
-The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. Do not rank incomplete model confirmations or use the holdout for tuning.
+The separate nine-way dev comparison used OpenAI Decisions, Luna matching and automatic Haiku judging. The [reviewed Set 2 baseline](../docs/EVALUATION.md#reviewed-set-2-baseline) uses the saved predictions. [PR #56](https://github.com/alexhawat/aybitr2612/pull/56) and VARIANT_PR subsequently raised [offline Tier 1 coverage](../docs/EVALUATION.md#tier-1-after-the-reviewed-rule-changes) to 63/84. Recheck the final configuration before freezing. Do not rank incomplete model confirmations or use the holdout for tuning.
 
 ## Wave W6 — Freeze and holdout
 
