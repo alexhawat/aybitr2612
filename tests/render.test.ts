@@ -245,3 +245,56 @@ it('escapes terminal controls without changing source text', () => {
   expect(formatTicketDetails(failed)).toContain(failed.action);
   expect(formatTicketDetails(failed)).not.toContain('Resolution');
 });
+
+it('compares each hint with the accepted article, ignoring classifier runners-up', () => {
+  const trail: Trail = {
+    ...judgement,
+    rules: {
+      kind: 'hint',
+      hits: [
+        { ruleId: 'R01', articleId: 'KB-011', reasons: ['article_changed', 'conflict', 'rules_disabled'] },
+        { ruleId: 'R02', articleId: 'KB-999', reasons: ['article_missing', 'conflict'] },
+      ],
+    },
+    classifier: {
+      kind: 'hint',
+      provider: 'openai',
+      modelId: 'm\n',
+      reason: 'Conflicting rule vote',
+      top: [
+        { articleId: 'KB-015', probability: 0.98 },
+        { articleId: 'KB-011', probability: 0.02 },
+      ],
+    },
+  };
+  const details = formatTicketDetails(renderResult({ ...base, trail }));
+  expect(details).toContain(
+    'Tier 1 · R01 → KB-011\n    KB article version differs from the rule. Rules pointed to different articles. Rules were set to hint only. Agrees with final decision (KB-011).',
+  );
+  expect(details).toContain(
+    'Tier 1 · R02 → KB-999\n    Article missing from the KB (diagnostic only). Rules pointed to different articles. Disagrees',
+  );
+  expect(details).toContain(
+    'Tier 2 · openai/m\\u000a → KB-015 (probability 0.98)\n    Conflicting rule vote. Disagrees with final decision (KB-011).',
+  );
+  expect(details).not.toContain('0.02');
+});
+
+it('distinguishes final none from a failed run without inventing a score', () => {
+  const trail: Trail = {
+    classifier: {
+      kind: 'hint',
+      provider: 'openai',
+      modelId: 'm',
+      reason: 'No probabilities returned',
+      top: [{ articleId: 'none', probability: null }],
+    },
+    matcher: { ...matcher, answer: 'none', candidates: [] },
+    verify: { route: 'render', reasons: ['none'], candidates: [] },
+  };
+  expect(formatTicketDetails(renderResult({ ...base, trail }))).toContain(
+    '→ none\n    No probabilities returned. Agrees with final decision (none).',
+  );
+  const failed = renderResult({ ...base, trail, failure: { stage: 'render', error: 'failure' } });
+  expect(formatTicketDetails(failed)).toContain('No final decision (failed).');
+});
