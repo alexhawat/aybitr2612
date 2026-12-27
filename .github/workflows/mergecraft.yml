@@ -4,8 +4,10 @@
 # Local changes: the Action pin, the primary Claude reviewer and OpenAI
 # Agents SDK fallback, CI_JOB_PREFIX, job-level skips for Dependabot,
 # and a gate that fails closed when a review produced no result.
-# Copied from alexhawat/my-ci for this repository: the reviewed base branch is
-# `test`. Branch flow and required checks are in CONTRIBUTING.md.
+# Copied from alexhawat/my-ci for this repository, with two changes: the
+# reviewed base branch is `test`, and the two git fetches authenticate for one
+# command each, because this repository is private. Branch flow and required
+# checks are in CONTRIBUTING.md.
 #
 # Auto-reviews PRs on open / ready / new commits, posting inline comments plus a
 # summary, and (with `status_checks: enabled`) the `mergecraft` and
@@ -292,10 +294,15 @@ jobs:
         if: github.event_name == 'pull_request_target'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # This repository is private, and checkout persists no credential
+          # (see above), so the fetch authenticates for this one command only.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           base="${BASE_REF}"
-          git fetch --no-tags origin "${base}:refs/remotes/origin/${base}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=${auth}" \
+            fetch --no-tags origin "${base}:refs/remotes/origin/${base}"
           # pull_request_target checks out the DEFAULT branch. When the PR targets
           # that same branch, `git branch -f` fails because it is the active
           # worktree — and origin/<base> is already fetched above.
@@ -672,8 +679,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Private repository: authenticate this one fetch, persist nothing.
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags origin "${BASE_SHA}" "${HEAD_SHA}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=${auth}" \
+            fetch --no-tags origin "${BASE_SHA}" "${HEAD_SHA}"
           python3.12 -m venv "${RUNNER_TEMP}/review-sdk"
           "${RUNNER_TEMP}/review-sdk/bin/pip" install --disable-pip-version-check \
             --require-hashes --only-binary=:all: -r .github/requirements/review-sdk.txt

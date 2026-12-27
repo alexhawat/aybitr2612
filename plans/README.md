@@ -4,7 +4,7 @@ One plan per branch and pull request. Each plan lists its waves, the tests writt
 
 | Plan | Scope | Spec | Depends on | Can run alongside | Status |
 |------|-------|------|------------|-------------------|--------|
-| [0000](0000-quality-gates-wave-plan.md) | Quality gates: lint and size limits, CI, the test branch, mergeCraft review | `docs/ARCHITECTURE.md` | — | — | TODO |
+| [0000](0000-quality-gates-wave-plan.md) | Quality gates: lint and size limits, CI, the test branch, mergeCraft review | `docs/ARCHITECTURE.md` | — | — | Built; rulesets and secret open |
 | [0001](0001-foundation-wave-plan.md) | Foundation: contracts, configuration, shared utilities | `docs/specs/01-data-contracts.md` | 0000 | — | TODO |
 | [0010](0010-load-and-parse-wave-plan.md) | Load and parse: ticket file, IDs, deterministic parser | `docs/specs/02-load-and-parse.md` | 0001 | 0050 | TODO |
 | [0020](0020-rules-wave-plan.md) | Tier 1: rule engine and rule table | `docs/specs/03-rules.md` | 0001, 0010 | 0030, 0040, 0050 | TODO |
@@ -51,7 +51,7 @@ work branch (wave/NNNN-name)  --pull request, squash-->  test  --pull request, m
 | `test` | `ci-test.yml` (fast) | `CI gate`, `mergeCraft review` | mergeCraft |
 | `main` (from `test` only) | `ci-main.yml` (stricter) | `Release gate`, `Merge source (test only)` | none; already reviewed on `test` |
 
-Plan 0000 sets this up. Until it has run, there is no `test` branch and pull requests still go to `main`.
+Plan 0000 set this up. The rulesets that enforce it are in `.github/rulesets/` and are applied by an administrator.
 
 ## Live gates
 
