@@ -259,13 +259,22 @@ describe('branch rules and review [W4]', () => {
   });
 
   it('reviews with Claude first and DeepSeek flash as the backup', () => {
-    const config = readFileSync('.mergecraft/config.yaml', 'utf8');
-    const first = config.indexOf('- anthropic/claude-sonnet-5-5');
-    const second = config.indexOf('- opencode-go/deepseek-v4.1-flash');
-    expect(first).toBeGreaterThan(-1);
-    expect(second).toBeGreaterThan(first);
-    const wf = readFileSync('.github/workflows/mergecraft.yml', 'utf8');
-    expect(wf).toContain('model_pin: disabled');
-    expect(wf).toContain('OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}');
+    const config = parse(readFileSync('.mergecraft/config.yaml', 'utf8')) as {
+      models: string[];
+      providers: { label: string; harness: string; envIndex: number }[];
+    };
+    expect(config.models.slice(0, 2)).toEqual([
+      'anthropic/claude-sonnet-5-5',
+      'opencode-go/deepseek-v4.1-flash',
+    ]);
+    const provider = config.providers.find(({ label }) => label === 'opencode-go');
+    expect(provider).toMatchObject({ harness: 'opencode', envIndex: 9 });
+    const steps = workflow('mergecraft.yml').jobs.primary!.steps!;
+    const reviewer = steps.find(({ uses }) => uses?.startsWith('alexhawat/mergeCraft@'));
+    const key = '${{ secrets.OPENCODE_GO_API_KEY }}';
+    expect(reviewer).toMatchObject({
+      with: { model: config.models[0], model_pin: 'disabled' },
+      env: { OPENCODE_GO_API_KEY: key, [`LLM_PROVIDER_${provider!.envIndex}_API_KEY`]: key },
+    });
   });
 });
