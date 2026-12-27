@@ -209,6 +209,6 @@ Under [wave 0080 D8](0080-data-and-freeze-wave-plan.md#decisions), labelled Clau
 
 The design records the experimental Haiku matcher and the [evaluation appendix](../docs/EVALUATION.md#subscription-reruns) distinguishes unconfirmed ChatGPT diagnostics from qualified model results. The [six mixed subscription runs](../docs/EVALUATION.md#cross-provider-subscription-results) are development checks only. The perfect ChatGPT and Opus run matched its judge-off replay.
 
-## Reviewer terminal report in REPORT_PR
+## Reviewer terminal report in [PR #77](https://github.com/alexhawat/aybitr2612/pull/77)
 
 The [Make shortcuts](../docs/specs/07-cli-and-config.md#setup-and-shortcuts) suppress routine readiness and command echoes. The [terminal report](../docs/specs/06-render-and-output.md) aligns outcomes and articles, groups run totals, explains child errors and points to both saved files. JSON contracts and inference settings are unchanged.
