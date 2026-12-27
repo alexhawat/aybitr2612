@@ -21,7 +21,10 @@
 # review job to let those PRs through with a warning instead (see the comment
 # there).
 #
-# A same-repository PR can use the OpenAI Agents SDK when Claude cannot run.
+# Reviewer order: Claude first; if its key is missing or the call fails in a
+# retryable way, the same step moves on to DeepSeek flash through OpenCode Go
+# (`OPENCODE_GO_API_KEY`). The chain is `models:` in `.mergecraft/config.yaml`.
+# A same-repository PR can also use the OpenAI Agents SDK when neither can run.
 # A completed Claude verdict stays authoritative. The required job fails if
 # neither reviewer can finish or if the effective reviewer reports blockers.
 #
@@ -250,10 +253,11 @@ jobs:
       # Same-repo guard: fork PRs must never receive repository secrets under
       # pull_request_target.
       IS_SAME_REPO: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
-      # Only the primary reviewer receives the Anthropic secret. The SDK job
+      # Only the primary reviewer receives the Anthropic and OpenCode Go
+      # secrets; either one is enough to run it. The SDK job
       # has its own runner, checkout and credential.
       HAS_SDK_AUTH: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository && secrets.OPENAI_API_KEY != '' }}
-      HAS_AUTH: ${{ secrets.ANTHROPIC_API_KEY != '' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      HAS_AUTH: ${{ (secrets.ANTHROPIC_API_KEY != '' || secrets.OPENCODE_GO_API_KEY != '') && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
       # What this job concludes when HAS_AUTH is false and no review runs (fork
       # PR, or no provider credential). `fail` (default): the job fails, so a
       # required check never passes unreviewed; fork PRs then need a maintainer
@@ -318,14 +322,14 @@ jobs:
         if: env.HAS_AUTH != 'true'
         run: |
           if [ "${HAS_SDK_AUTH}" = "true" ]; then
-            echo "::notice::Anthropic key unavailable. Using the OpenAI Agents SDK backup."
+            echo "::notice::No Anthropic or OpenCode Go key. Using the OpenAI Agents SDK backup."
             echo "reviewer=sdk" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           if [ "${IS_SAME_REPO}" != "true" ]; then
             reason="Fork PR — secrets are withheld, so no review ran."
           else
-            reason="No provider credential is set, so no review ran. Set ANTHROPIC_API_KEY for Claude or OPENAI_API_KEY for the PR backup."
+            reason="No provider credential is set, so no review ran. Set ANTHROPIC_API_KEY for Claude, OPENCODE_GO_API_KEY for the DeepSeek backup, or OPENAI_API_KEY for the SDK backup."
           fi
           if [ "${SKIPPED_REVIEW:-fail}" = "pass" ]; then
             echo "::warning title=mergeCraft skipped::${reason} SKIPPED_REVIEW=pass, so this job passes without a review."
@@ -401,10 +405,12 @@ jobs:
           # the only diagnostic is lost. 5 minutes of headroom lets it exit
           # cleanly and report failure instead.
           timeout: 25m
-          # The backup uses the Agents SDK in a separate job. Keep the native
-          # action pinned to Claude so it cannot spend another provider first.
+          # Claude is the head of the chain. `model_pin: disabled` keeps the
+          # rest of `models:` from `.mergecraft/config.yaml` as the tail, which
+          # mergeCraft walks only on a missing credential or a retryable
+          # failure, so the backup is never spent first.
           model: anthropic/claude-sonnet-5-5
-          model_pin: enabled
+          model_pin: disabled
           push: disabled
           shell: disabled
           status_checks: enabled
@@ -431,6 +437,7 @@ jobs:
           # mismatch. Keep it equal to the `uses:` ref.
           MERGECRAFT_ACTION_SHA: c63574a2e92b8f4692b9b1a956d940f99bc1babb
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
 
       - name: mergeCraft review incomplete (non-fatal)
         if: env.HAS_AUTH == 'true' && steps.mergecraft.outcome != 'success'

@@ -1,7 +1,10 @@
 # mergeCraft repo config. Under `pull_request_target` this file is read from the
 # default branch, so a pull request cannot change the settings of its own review.
+# Tried in order. The second runs only when the first has no credential or
+# fails in a retryable way. It needs the OPENCODE_GO_API_KEY repository secret.
 models:
 - anthropic/claude-sonnet-5-5
+- opencode-go/deepseek-v4.1-flash
 
 # Review-only: the reviewer may not push, run repo commands, approve or merge.
 push: disabled
