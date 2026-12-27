@@ -8,7 +8,7 @@ parallel_with: [0030, 0040, 0050]
 
 # Tier 1: rule engine and rule table — wave plan
 
-**Status:** DONE · [PR #36](https://github.com/alexhawat/aybi-ticket-resolver/pull/36) into `test`.
+**Status:** DONE · [PR #36](https://github.com/alexhawat/aybitr2612/pull/36) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `ae3d51e7a9973d9eb246eee1d31d71d34f69f9b9` · **Branch:** `wave/0020-rules` · one worktree, one PR into `test`
@@ -18,7 +18,7 @@ parallel_with: [0030, 0040, 0050]
 
 ## Execution record
 
-- Baseline CI passed after [load and parse PR #33](https://github.com/alexhawat/aybi-ticket-resolver/pull/33). All 24 article dates match the reviewed snapshot. The table stores those dates as literals.
+- Baseline CI passed after [load and parse PR #33](https://github.com/alexhawat/aybitr2612/pull/33). All 24 article dates match the reviewed snapshot. The table stores those dates as literals.
 - W1 proved 31 failing tests against the empty table and stub engine. At W1, W2 and W3 the final marker check rejected 31, 27 and 14 temporary expected failures respectively. Lint, formatting, types and the wrapped test suite passed at each step. W4 removed all markers.
 - The engine supplies no outcome or votes in off mode. With the local KB-028 added, the heartbeat symptom produces no hit and R01 still selects KB-003. Plan 0060 owns the downstream routing and model call assertions for these cases.
 

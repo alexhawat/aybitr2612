@@ -8,7 +8,7 @@ parallel_with: [0050]
 
 # Load and parse: ticket file, IDs, deterministic parser — wave plan
 
-**Status:** DONE · [PR #33](https://github.com/alexhawat/aybi-ticket-resolver/pull/33) into `test`.
+**Status:** DONE · [PR #33](https://github.com/alexhawat/aybitr2612/pull/33) into `test`.
 **Plan storage:** committed (`plans/`; index in `plans/README.md`)
 **Date:** 2026-12-26
 **Base:** `test` @ `de0d0c8e81fd288672c95fac6021522d065be291` · **Branch:** `wave/0010-load-and-parse` · one worktree, one PR into `test`
@@ -18,7 +18,7 @@ parallel_with: [0050]
 
 ## Execution record
 
-- Baseline CI at the merge of [foundation PR #32](https://github.com/alexhawat/aybi-ticket-resolver/pull/32) passed all 203 tests.
+- Baseline CI at the merge of [foundation PR #32](https://github.com/alexhawat/aybitr2612/pull/32) passed all 203 tests.
 - W0 found no KB loading changes needed. The existing loader retries transient failures and replaces the whole source on fallback. Additional spec 02 regression checks cover timeouts while reading the body, successful retry, permanent failures, malformed JSON, bypass and unusable snapshots. The loader reports the source. It does not log the fallback reason, which spec 02 does not require.
 - During development the final marker check rejects temporary expected failures. The full check runs again once the last markers are removed.
 
