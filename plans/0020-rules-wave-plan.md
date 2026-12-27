@@ -105,7 +105,7 @@ A rule selects a current article with no model call when at least two independen
 | D5 | Votes | Downstream votes are the distinct article IDs still in the KB, including stale or vetoed ones. Missing IDs stay in diagnostics. |
 | D6 | Evidence | Earliest match of each required expression, then the original span from the earliest start to the latest end, using source offsets so whitespace and line endings survive. R14 quotes the terminal wrapper sentence; R16 quotes the duration line. |
 | D7 | Category veto | Only R04, R06, R07, R18, R22 and R23 declare areas. A default or missing category never blocks a rule. |
-| D8 | Challenge set | The 50 challenge tickets are run for information and must produce no decision that contradicts a proposed label. Their labels are unreviewed, so the count is reported, not asserted. |
+| D8 | Challenge set | Check all 50 reviewed labels. SET_PR binds the [eight negative regressions](../docs/NEGATIVE_REGRESSIONS_SET2.md) from [PR #61](https://github.com/alexhawat/aybitr2612/pull/61) to the reviewed answers in both rule modes. |
 
 ## Out of scope
 
@@ -201,7 +201,7 @@ Serial within. Runs in parallel with 0030, 0040 and 0050.
 
 - [x] **WV.1** Proof (`out/evidence/0020-rules/`, not committed):
   - per-ticket table for the 34 reviewed tickets: hits, reasons, outcome, expected label
-  - the same table for the 50 challenge tickets, with any decision that contradicts a proposed label highlighted
+  - the same table for the 50 challenge tickets, with any decision that contradicts a reviewed label highlighted
   - a run with `--rules off` semantics showing no outcome is produced
 - [x] **WV.2** Escapes:
   - no `it.fails` marker left

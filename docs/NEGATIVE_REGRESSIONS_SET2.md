@@ -1,8 +1,8 @@
 # Required negative regressions: Set 2 no-match tickets
 
-These eight Set 2 tickets have proposed `no_match` labels. Every one must continue to return `{ "kind": "none" }` from `evaluateRules` with all Tier 1 rules and the pinned KB: zero rule hits, not merely a vetoed or conflicting hint.
+These eight Set 2 tickets have [human-confirmed `no_match` labels](../eval/golden-set2.json). Every one must continue to return `{ "kind": "none" }` from `evaluateRules` with all Tier 1 rules and the pinned KB in both `decide` and `hint` modes. A decision, hint, veto or conflict fails the regression.
 
-Tier 1 alone renders these cases as `deferred`; it cannot conclude `no_match`. That conclusion belongs to the later model stages. The labels remain proposed until the documented human review is complete.
+Tier 1 alone renders these cases as `deferred`; it cannot conclude `no_match`. That conclusion belongs to the later model stages. Human review confirmed all 50 proposals in [PR #55](https://github.com/alexhawat/aybitr2612/pull/55).
 
 The executable regression is `tests/rules-negative-set2.test.ts`. When generalizing a rule, add or retain a specific negative fixture for every distinction below. Do not weaken these tests to obtain a higher decision count.
 
