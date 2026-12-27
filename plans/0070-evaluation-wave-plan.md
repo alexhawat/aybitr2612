@@ -225,3 +225,7 @@ Temporary expected failures were verified with focused test runs. The repository
 | 08 §Thresholds, §Dev-only selection | W3 |
 | 08 §Comparisons and its subsections | W4 |
 | 07 §Commands and flags (eval) | W2 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+Reports and freezes record [shared prompt hashes](../src/prompts/versions.ts). All matchers use 0.80. The [cross-provider comparison](../docs/EVALUATION.md#cross-provider-subscription-results) excludes unconfirmed models from rankings. Frozen scoring requires API authentication.

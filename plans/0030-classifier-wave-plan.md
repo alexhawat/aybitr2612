@@ -210,3 +210,7 @@ Serial within. Runs in parallel with 0020, 0040 and 0050.
 | 04 §Classifier as the last tier | out of scope, 0060 |
 | 01 §ClassifierOutcome | W3 |
 | 07 §Request limits | W2 |
+
+## Follow-up in [PR #45](https://github.com/alexhawat/aybitr2612/pull/45)
+
+The classifier imports its instructions and fallback criterion from [classifier.json](../src/prompts/classifier.json).
