@@ -4,40 +4,103 @@ A Mastra workflow for proposing a knowledge base article and its resolution step
 
 ## Quick start with Make
 
-With GNU Make, Node.js 22.x (22.13 or newer) and npm, run these commands from the repository root. You can also [use npm directly](#resolve-new-tickets-from-the-cli).
+**You need** GNU Make on Linux, macOS or Windows under WSL, and one API key (OpenAI or Anthropic). Node.js 22.13+ (22.x) and npm are also required, but `make` fetches them if they are missing.
+
+Run one command from the repository root, with your own ticket file:
 
 ```sh
-make setup
-make sample-offline
+make resolve path/to/tickets.json
 ```
 
-`make setup` runs `npm ci`, creates `out/` and copies `.env.example` only if `.env` is missing. The offline sample needs no key.
-
-**For new tickets**, set `OPENAI_API_KEY` in `.env`, save the [JSON input](#resolve-new-tickets-from-the-cli) as `out/tickets.json`, then run
+or paste a single ticket:
 
 ```sh
-make resolve
+make resolve paste
 ```
 
-This runs the exact inference command below. Rules run first, then GPT-6 Luna handles unresolved tickets with the recommended settings. Tier 2 and judging are off. `make resolve`, `make paste` and `make sample` can send ticket and KB content to the configured provider and incur charges.
+The ticket file is a [JSON array](#resolve-new-tickets-from-the-cli). For a path that contains spaces use `make resolve FILE="my tickets.json"`. With no argument, `make resolve` reads `out/tickets.json`. Results go to `out/new-results.json`, or `out/pasted-result.json` for a pasted ticket.
+
+**What the first run does, in order.** Each step is skipped when already done.
+
+| Step | Target | What it does |
+|---|---|---|
+| 1 | `make setup-resolve` | Checks for Node.js 22.13+ and npm. If missing, downloads the official Node.js 22 build into `.tools/node` in this folder and verifies its checksum. Nothing is installed system-wide and no administrator rights are needed. It needs `curl` or `wget`, and `tar`. |
+| 2 | `make install` | Runs `npm ci`. Skipped while the installed packages match the lockfile. |
+| 3 | `make check-resolve` | Creates `.env` from [.env.example](.env.example) and `out/` if absent. If no usable key is set, asks you to paste one in the terminal and saves it to `.env`. Input is hidden. A key starting `sk-ant-` is saved as `ANTHROPIC_API_KEY`, any other as `OPENAI_API_KEY`. |
+| 4 | `make resolve` | Runs rules first, then the model for unresolved tickets. |
+
+A usable key is a nonblank `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` whose `OPENAI_AUTH` or `ANTHROPIC_AUTH` is `api`, the default. A key exported in your shell also counts. With the default `.env`, an OpenAI key selects GPT-6 Luna and an Anthropic key selects Claude Sonnet 5.6. Tier 2 and judging are off.
+
+`make resolve`, `make paste` and `make sample` send ticket and KB content to the configured provider and can incur charges. To try without a key, run `make sample-offline`.
+
+**If something goes wrong.** Run the command from the repository root, the folder that holds `Makefile`. Elsewhere Make itself answers `No targets specified and no makefile found` or `No rule to make target 'resolve'`, before anything of this project runs.
+
+| Message | Cause and fix |
+|---|---|
+| `No ticket file at "..."` | The path is wrong. Give a file, or use `make resolve paste` |
+| `Ticket file contains invalid JSON` or `must contain a JSON array` | Fix the file. See the [input format](#resolve-new-tickets-from-the-cli) |
+| `Empty ticket on standard input` | `make resolve paste` received nothing. Paste the ticket, then Enter and Ctrl+D |
+| `No API key found. Set OPENAI_API_KEY ...` | There is no terminal to ask in. Put the key in `.env` |
+| `... is set, but ..._AUTH is '...'` | Set that `_AUTH` value to `api` in `.env` |
+| `Chat credentials required`, or a matcher failure on every ticket | The key is missing, rejected or out of credit. Check it with the provider |
+| `Could not download Node.js` or `npm ci failed` | No network, or a proxy is needed. Set `HTTPS_PROXY`, or install Node.js 22 yourself |
+| `Cannot write ...` | The folder is read-only or the disk is full |
+| `Automatic setup supports Linux and macOS` or `Unsupported processor` | Install Node.js 22 yourself, then rerun |
+| A syntax error from `make` itself | The `make` on this machine is not GNU Make. Install it and run `gmake` |
+
+Make cannot take `--paste`: it reads words that start with a dash as its own options. Use the word `paste`. When there is no terminal to ask in, for example in CI, `make check-resolve` stops and tells you to set the key in `.env`. On Windows without WSL, install Node.js 22 yourself and use the [commands without Make](#the-same-steps-without-make).
 
 | Command | What it does |
 |---|---|
 | `make` or `make help` | List shortcuts without running inference |
-| `make install` | Install locked dependencies only |
-| `make resolve` / `make offline` | Write `out/new-results.json` or rules-only `out/new-results-offline.json` |
-| `make paste` / `make paste-offline` | Read [one pasted ticket](#paste-one-ticket) with the recommended tiers or local rules only |
+| `make setup-resolve` | Check Node.js and npm, or download them into `.tools/node` |
+| `make install` | Install locked dependencies when they are out of date |
+| `make check-resolve` or `make setup` | Prepare `.env` and ask for a key if none is set |
+| `make resolve <file>` / `make offline` | Write `out/new-results.json` or rules-only `out/new-results-offline.json` |
+| `make resolve paste` or `make paste` / `make paste-offline` | Read [one pasted ticket](#paste-one-ticket) with the recommended tiers or local rules only |
 | `make sample` / `make sample-offline` | Run the bundled tickets into `out/sample-results.json` or `out/sample-results-offline.json` |
 | `make eval-offline` | Score rules on development and Set 2 |
 | `make test`, `make lint`, `make typecheck` | Run individual checks |
 | `make ci` | Run local CI and check documentation links |
 | `make kb` | Start the [local KB server](#test-a-new-kb-article-locally) |
 
+### The same steps without Make
+
+These are the commands the targets run, for Linux, macOS or WSL. Start from the repository root with Node.js 22.13+ (22.x) and npm installed, for example from [nodejs.org](https://nodejs.org/en/download).
+
+```sh
+node --version
+```
+
+```sh
+npm ci
+```
+
+```sh
+cp -n .env.example .env
+```
+
+```sh
+mkdir -p out
+```
+
+Open `.env` in an editor and set `OPENAI_API_KEY=` to your key. Leave `OPENAI_AUTH=api`. Then resolve a file:
+
+```sh
+npm run resolve -- path/to/tickets.json --tiers 1,3 --judge off --offline-kb --out out/new-results.json
+```
+
+or one pasted ticket, ending with Enter then Ctrl+D:
+
+```sh
+npm run resolve -- - --tiers 1,3 --judge off --offline-kb --out out/pasted-result.json
+```
+
 Each resolver command also writes a `.metrics.json` file next to the results. Repeating a command replaces its previous output.
 
 ## Paste one ticket
 
-Run `make paste` after setup. Paste **one** ticket into the running command, press **Enter**, then **Ctrl+D** on an empty line (macOS or Linux). Paste the original multiline text or a quoted JSON string like this one, including both double quotes.
+Run `make resolve paste` (or `make paste`). Paste **one** ticket into the running command, press **Enter**, then **Ctrl+D** on an empty line (macOS or Linux). Paste the original multiline text or a quoted JSON string like this one, including both double quotes.
 
 ```text
 "Ticket OPS-17\nMessage:\nInternalServerError executing request"
