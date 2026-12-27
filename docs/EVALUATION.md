@@ -2,6 +2,56 @@
 
 **Independent score pending.** Development tickets informed the rules. Set 2 also influenced rule design. Neither estimates performance on unseen tickets. The [evaluation protocol](specs/08-evaluation.md) defines the metrics and the order of experiments.
 
+## Anthropic API development runs
+
+**All 34 reviewed development tickets matched their expected outcomes in the default run.** That includes 30 correct articles, three of which required a child error, and four correct abstentions. These tickets informed rule design. An independent estimate still requires the reviewed holdout.
+
+### Qualification and setup
+
+All six role checks passed with the API at low effort. The matcher returned the expected article and a verbatim evidence span. The judge confirmed that the article explained the ticket. Each response confirmed the requested model ID.
+
+| Anthropic model ID | Matcher | Judge | Use |
+| --- | --- | --- | --- |
+| `claude-haiku-5-5` | Pass | Pass | Candidate |
+| `claude-sonnet-5-6` | Pass | Pass | Existing default for both roles |
+| `claude-opus-5-6` | Pass | Pass | Candidate |
+
+The baseline used the 27-article snapshot, concurrent processing of up to four tickets, default matcher confidence 0.80 and automatic judging. The classifier was inactive. All complete live runs below used Sonnet for each active role. The default run used `npm run eval`. Subsequent rows used the flags shown with `npm run eval --`. The two judge rows are separate runs within one comparison.
+
+| Run in execution order | Exact | Matcher calls | Judge calls | Input tokens | Output tokens | Batch seconds | Mean ms | p50 ms | p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default | 34/34 | 5 | 8 | 40,518 | 3,145 | 8.631 | 827.2 | 0.6 | 6,564.9 |
+| `--tiers 1` | 29/34 | 0 | 0 | 0 | 0 | 0.019 | 0.7 | 0.3 | 2.7 |
+| `--tiers 3` | 34/34 | 34 | 9 | 220,361 | 14,265 | 31.348 | 3,336.5 | 2,843.6 | 7,585.6 |
+| `--tiers 1,3` | 34/34 | 5 | 8 | 40,518 | 3,370 | 9.211 | 886.9 | 0.5 | 7,551.7 |
+| `--tiers 1,3 --rules hint` | 34/34 | 34 | 8 | 219,534 | 13,836 | 30.398 | 3,301.4 | 2,852.3 | 7,421.8 |
+| `--compare judge` off | 34/34 | 34 | 0 | 209,468 | 12,821 | 26.288 | 2,927.1 | 2,825.4 | 4,311.6 |
+| `--compare judge` auto | 34/34 | 34 | 8 | 218,981 | 14,267 | 30.944 | 3,376.3 | 2,905.8 | 7,908.4 |
+
+In the default run rules made 29/34 decisions, the matcher made 1/34 alone and the matcher with judge made 4/34. Each decider was correct on all its decisions. Classifier accuracy is undefined at 0/0. Article accuracy was 30/30, missed matches 0/30, abstention recall 4/4, coverage and decision accuracy 34/34, false matches 0/34, deferrals 0/34 and failures 0/34. Throughput was 3.94 inputs per primary second. All complete chat runs had the same final outcomes. The five rules-only deferrals are explained below.
+
+Elapsed times measure primary batch work. Each configuration ran once. Calls equaled attempts and reported cached input tokens were zero. API spend and cost per ticket are unknown because no provider charge or deployment rate table was available. The two rules-only timings in this appendix are separate observations. Detailed private reports include per-ticket measurements, file hashes, prompt versions and source revisions. The first four rows used `a979b69`, hints used `4040d25`, and the judge comparison used `31eaa74`. Only documentation changed across those revisions.
+
+### What the comparisons establish
+
+- Letting rules decide reduced calls from 43 to 13 versus chat alone. Passing rules as hints still required 34 matcher calls. The tier subset was run individually because the full matrix requires a decision provider. OpenAI Decisions and TypeSafe were unavailable, so their comparison remains unmeasured.
+- In the judge comparison, automatic judging checked eight candidates across four tickets. Judge calls used 9,513 input and 1,161 output tokens with zero retries and 14.458 seconds of cumulative stage time. The observed batch difference was +4.656 seconds. Mean, p50 and p95 ticket latency changed by +449.2, +80.4 and +3,596.8 ms. Exact and false-match rates changed by zero percentage points. Neither run failed any tickets. The dollar difference is unknown.
+- Both raw matcher and final choices scored 34/34 in each judge arm. Replaying the same verified answers from the enabled run with judging off scored 34/34. There were zero corrections, regressions or changes between wrong answers. Neither the independent runs nor the replay establishes a general benefit from judging.
+- Low effort produced no observed errors on these completed development runs. No other effort level was tested.
+
+### Limits and next experiment
+
+The three-model matcher comparison stopped yielding valid responses after four Sonnet tickets. The provider rejected the remaining 98 requests for insufficient credits. No model completed that comparison. All three arms are excluded from rankings. Qualification establishes that each ID works in its role on the synthetic test case.
+
+No tuning override was written. An offline routing check on two recorded rules-off runs sent four tickets to the judge at both 0.70 and 0.80. Raising confidence to 0.90 would send six and eight tickets respectively. The additional judge decisions have not been observed. The active threshold remains 0.80 pending a complete sweep and rules-enabled recheck.
+
+After API access resumes, repeat the entire matcher comparison before tuning. Keep each run independent.
+
+```sh
+npm run eval -- --compare models --judge off --matcher-models anthropic/claude-sonnet-5-6,anthropic/claude-haiku-5-5,anthropic/claude-opus-5-6
+npm run eval -- --tune --tier2 off
+```
+
 ## Development baseline with rules only
 
 Run `npm run eval -- --tiers 1` from the repository root. This uses the pinned 27-article snapshot, excludes the classifier and chat stages, and makes zero provider calls. The report in `out/eval/` records the source revision, file hashes, settings, per-ticket predictions and timings.
@@ -39,4 +89,4 @@ All 29 decisions came from rules. Of those, 26 selected an article directly and 
 3. Commit the data hashes. Qualify available API models and record the default dev baseline, independent comparisons and threshold sweep before choosing the final configuration. Provider comparisons require both decision APIs. Candidate IDs remain provisional until the served ID and structured response are confirmed.
 4. With the selected API settings exported, run `node --import tsx scripts/freeze.ts config` with the selected evaluation flags. Commit the manifest, run `node --import tsx scripts/freeze.ts verify`, then check dev and challenge at that revision. Use the same settings for one held-out evaluation. A change informed by its result retires the set to regression use.
 
-The human reviews, provider experiments, final freeze and single held-out run are pending. No model ranking or threshold change follows from the rules-only measurements.
+The human reviews, remaining comparisons, tuning, final freeze and single held-out run are pending.
