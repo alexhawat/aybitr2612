@@ -55,7 +55,7 @@ function consistent(entry: z.infer<typeof complete>) {
     tiers.includes(2) === !!models.classifier &&
     tiers.includes(3) === !!models.matcher &&
     !!models.judge === (judgePolicy !== 'off') &&
-    (!models.judge || !!models.matcher)
+    (!models.judge || (!!models.matcher && models.judge !== models.matcher))
   );
 }
 const verified = complete.refine(consistent).refine(consistentAuth);

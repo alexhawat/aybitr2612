@@ -88,7 +88,20 @@ it.each(['matcher', 'judge'] as const)(
     const { parseResolveArgs } = await import('../src/lib/config.js');
     const { parseTicket } = await import('../src/lib/parse.js');
     vi.stubEnv('OPENAI_AUTH', 'api');
-    const config = parseResolveArgs(['tickets.json', '--tiers', '3'], { OPENAI_API_KEY: 'mock' });
+    const config = parseResolveArgs(
+      [
+        'tickets.json',
+        '--tiers',
+        '3',
+        '--judge',
+        'auto',
+        '--matcher-model',
+        role === 'matcher' ? 'openai/gpt-6-luna' : 'openai/gpt-6.3-astra',
+        '--judge-model',
+        role === 'judge' ? 'openai/gpt-6-luna' : 'openai/gpt-6.3-astra',
+      ],
+      { OPENAI_API_KEY: 'mock' },
+    );
     const deps = tier3Deps(
       config,
       {},

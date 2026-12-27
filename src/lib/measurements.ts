@@ -154,6 +154,7 @@ export type MeasurementRow = z.input<typeof rowSchema>;
 
 const inputSchema = z.strictObject({
   startedAt: z.iso.datetime(),
+  generationId: z.uuid().optional(),
   ticketsFile: text,
   primaryElapsedMs: amount,
   elapsedMs: amount,

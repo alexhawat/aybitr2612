@@ -1,6 +1,6 @@
 # Evaluation results
 
-**Current configuration.** Sonnet 5.6 remains the default at 0.80. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. The initial three-model API comparison stopped for insufficient credits. The [new API runs](#distinct-model-api-comparison) used explicit model pairs and separate credentials for each provider.
+**Current configuration.** The provisional defaults are rules and GPT-6 Luna at 0.80, with Sonnet 5.6 for Anthropic-only matching. Tier 2 and judging require opt-in. Historical results below include same-model pairs that are no longer accepted. All models use the shared matcher. The archived Haiku prompt and 0.70 trial require repeated validation on separate development cases that did not inform the rules. Subscription runs provide development evidence only. The initial three-model API comparison stopped for insufficient credits. The [new API runs](#distinct-model-api-comparison) used explicit model pairs and separate credentials for each provider.
 
 **Independent score pending.** Development tickets informed the rules. Set 2 also influenced rule design. Neither estimates performance on unseen tickets. The [evaluation protocol](specs/08-evaluation.md) defines the metrics and the order of experiments.
 
@@ -15,7 +15,7 @@ All six role checks passed with the API at low effort. The matcher returned the 
 | Anthropic model ID | Matcher | Judge | Use |
 | --- | --- | --- | --- |
 | `claude-haiku-5-5` | Pass | Pass | Candidate |
-| `claude-sonnet-5-6` | Pass | Pass | Existing default for both roles |
+| `claude-sonnet-5-6` | Pass | Pass | Historical default for both roles |
 | `claude-opus-5-6` | Pass | Pass | Candidate |
 
 The baseline used the 27-article snapshot, concurrent processing of up to four tickets, default matcher confidence 0.80 and automatic judging. The classifier was inactive. All complete live runs below used Sonnet for each active role. The default run used `npm run eval`. Subsequent rows used the flags shown with `npm run eval --`. The two judge rows are separate runs within one comparison.
@@ -144,7 +144,7 @@ Cumulative role time can exceed batch time under concurrency. The paired replay 
 | 8 | 183.61 | 38.14 | 0 | 0 | — | — | INC-21265 |
 | 9 | 183.67 | 42.02 | 0 | 0 | — | — | — |
 
-All three Haiku arms recovered KB-026 on INC-61993. The Haiku judge also rejected KB-004 on INC-21265 and the Opus judge rejected KB-024 on INC-52445. With Opus matching and Sonnet judging, INC-21265 was already wrong under the off-policy replay. Sonnet as matcher scored 34/34 with all three judges and without one. Keep Sonnet as the default. The limited paired samples cannot identify a universally better judge.
+All three Haiku arms recovered KB-026 on INC-61993. The Haiku judge also rejected KB-004 on INC-21265 and the Opus judge rejected KB-024 on INC-52445. With Opus matching and Sonnet judging, INC-21265 was already wrong under the off-policy replay. Sonnet as matcher scored 34/34 with all three judges and without one. These results supported the Anthropic-only matcher choice. The limited paired samples cannot identify a universally better judge.
 
 For each fixed matcher, the counts of identical routed candidate lists were as follows. In every nonempty subset both judges were correct on every shared input. Different candidate lists and routing confound the full-batch comparisons.
 
@@ -259,7 +259,7 @@ Across the six runs, all 204 evaluations of the 34 tickets completed and neither
 
 ## API cost projections and judge value
 
-**Rules followed by Haiku without a judge is the lowest-cost candidate we measured that makes a decision on all 34 tickets.** On the saved rules-first batch, removing Sonnet judging in replay left one missed article. Keeping the judge recovered that article at an estimated additional $1.26 per 1,000 inputs. This is a candidate for further evaluation. The default configuration is unchanged.
+**In the historical Claude comparison, rules followed by Haiku without a judge was the lowest-cost candidate reaching a decision on all 34 tickets.** On the saved rules-first batch, removing Sonnet judging in replay left one missed article. Keeping the judge recovered that article at an estimated additional $1.26 per 1,000 inputs. This is a candidate for further evaluation. The default configuration is unchanged.
 
 ### Cost per ticket and at scale
 

@@ -10,8 +10,8 @@ See the [reviewer quick start](../../README.md#reviewer-quick-start) for setup a
 | --- | --- | --- | --- |
 | Both | `--tiers <list>` | See below | Ordered subset of `1,2,3` for inference or scoring |
 | Both | `--rules <mode>` | `decide` | `decide`, `hint` or `off` per [03](03-rules.md). `--no-rules` aliases `--rules off` |
-| Both | `--tier2 <provider>` | `DECISION_PROVIDER` or `auto` | `auto`, `off`, `openai` or `typesafe` (Jev) |
-| Both | `--judge <policy>` | `auto` with tier 3 | `off`, `auto` or `always` per [judge selection](#judge-selection) |
+| Both | `--tier2 <provider>` | `DECISION_PROVIDER` or `off` | `auto`, `off`, `openai` or `typesafe` (Jev) |
+| Both | `--judge <policy>` | `off` | `off`, `auto` or `always` per [judge selection](#judge-selection) |
 | Both | `--matcher-model <provider/id>` | `MATCHER_MODEL` or automatic | Select the tier 3 matcher independently |
 | Both | `--judge-model <provider/id>` | `JUDGE_MODEL` or automatic | Select the enabled judge independently |
 | Eval | `--matcher-models <list>` | None | Comma-separated matcher IDs for `--compare models` |
@@ -42,7 +42,7 @@ Use the same plan for `resolve`, individual `eval` runs and programmatic inferen
 
 Stop at the first decision. An omitted tier contributes no calls, hints, vetoes or credential requirements. Tier 3 always includes its verification policy. For a plan ending before tier 3, use [06](06-render-and-output.md) to distinguish a deliberate deferral from a processing failure.
 
-- Without a list, start with all three tiers and remove tier 1 for `--rules off` or `--no-rules`, and tier 2 for `--tier2 off` or an effective provider setting of `off`.
+- Without a list, start with tiers 1 and 3. Remove tier 1 for `--rules off` or `--no-rules`. Include tier 2 only when `--tier2` or `DECISION_PROVIDER` explicitly selects `auto`, `openai` or `typesafe`.
 - With a list, require one of the seven exact forms above. Reject explicit switches that contradict membership. For example, reject `--tiers 2 --tier2 off` and `--tiers 3 --rules hint`. An explicit `--tier2` value other than `off` requires tier 2. Explicit inclusion of tier 2 overrides an environment default of `off` with `auto`. Ignore environment settings for omitted roles.
 - Reject rules in hint mode without a later tier, audit unless both tier 3 and an earlier decision-capable tier are present, and an explicit list with `--tune` or `--compare`. Experiments own their plans. An explicit tier list requires usable credentials for the selected models before processing. An explicit rules-only plan needs no model key.
 
@@ -52,21 +52,21 @@ Both commands and the programmatic workflow option `judgePolicy` use the same th
 
 | Policy | When to call the judge |
 | --- | --- |
-| `off` | Never. Use the [matcher-only decision](05-matcher-verify-judge.md#verification). |
-| `auto` (default) | Only when verified candidates remain and verification records a reason. |
+| `off` (default) | Never. Use the [matcher-only decision](05-matcher-verify-judge.md#verification). |
+| `auto` | Only when verified candidates remain and verification records a reason. |
 | `always` | Whenever verified candidates remain, including a clean high-confidence answer. |
 
 Without tier 3 the effective policy is `off`. Reject explicit `auto` or `always` on such a plan. With `off`, ignore judge-specific environment settings and skip judge initialization, credentials and calls. The matcher still needs an authenticated chat provider. `JUDGE_MODEL` chooses the model when enabled. It never enables judging by itself.
 
-For [the judge comparison](08-evaluation.md#judge-comparison), `--judge` selects the enabled arm. Reject `off` there and reject explicit tier, rule or classifier controls. Other comparisons retain the chosen policy on arms containing tier 3 and disable judging on the rest. Reject `--judge off` or `always` with `--tune` because only `auto` uses the confidence threshold to route candidates.
+For [the judge comparison](08-evaluation.md#judge-comparison), `--judge` selects the enabled arm. Require `--judge auto` or `--judge always` there and reject explicit tier, rule or classifier controls. Other comparisons retain the chosen policy on arms containing tier 3 and disable judging on the rest. Require `--judge auto` with `--tune` because only `auto` uses the confidence threshold to route candidates.
 
 ## Chat model selection
 
-Use the same model resolver for inference and evaluation. Programmatic callers supply `matcherModel` and `judgeModel` on the workflow configuration. For each enabled role, resolve an explicit CLI or programmatic value first, then its environment variable, then the provider defaults below. Accept `openai/<id>` or `anthropic/<id>`. Allow the same model for both roles, different models on one provider, or different providers. Changing either chat role leaves the tier 2 classifier unchanged.
+Use the same model resolver for inference and evaluation. Programmatic callers supply `matcherModel` and `judgeModel` on the workflow configuration. For each enabled role, resolve an explicit CLI or programmatic value first, then its environment variable, then the provider defaults below. Accept `openai/<id>` or `anthropic/<id>`. Require different models for the two active roles. They may share a provider. Changing either chat role leaves the tier 2 classifier unchanged.
 
-Reject explicit models for roles omitted from the entire invocation, including a judge model with `--judge off`. Ignore environment values for disabled roles. In multi-arm experiments apply a role's selection only in arms where it runs. Validate all requested models and credentials up front against the supported structured-output registry. On a runtime denial or unsupported response, apply [05](05-matcher-verify-judge.md) to that role and record the error. Never silently substitute a different model.
+Reject explicit models for roles omitted from the entire invocation, including judge flags without `--judge auto` or `--judge always`. Ignore environment values for disabled roles. In multi-arm experiments apply a role's selection only in arms where it runs. Validate all requested models and credentials up front against the supported structured-output registry. On a runtime denial or unsupported response, apply [05](05-matcher-verify-judge.md) to that role and record the error. Never silently substitute a different model.
 
-For [model comparisons](08-evaluation.md#model-comparison), require at least one plural list and at least two distinct configurations. Each list replaces that role's environment setting and must contain distinct, nonempty provider-qualified IDs. Reject a singular flag and list for the same role, lists outside this experiment, any judge list with judging off and explicit tier, rule or classifier controls. A singular flag can fix the other role. The experiment always uses tier 3 alone.
+For [model comparisons](08-evaluation.md#model-comparison), require at least one plural list and at least two distinct configurations. Each list replaces that role's environment setting and must contain distinct, nonempty provider-qualified IDs. Reject a singular flag and list for the same role, lists outside this experiment, any judge list with judging off and explicit tier, rule or classifier controls. A singular flag can fix the other role. Reject any overlap between the matcher and judge lists before the first call. The experiment always uses tier 3 alone.
 
 ## Environment and provider selection
 
@@ -95,14 +95,14 @@ Select [native decision models](04-classifier.md#request) independently of the t
 
 ### Tier 3 defaults
 
-| Authenticated chat providers | Matcher | Judge |
+| Authenticated chat providers | Matcher | Judge if explicitly enabled with default matcher |
 | --- | --- | --- |
-| Both | Anthropic | OpenAI |
-| OpenAI only | OpenAI | OpenAI |
-| Anthropic only | Anthropic | Anthropic |
+| Both | GPT-6 Luna | Claude Haiku 5.5 |
+| OpenAI only | GPT-6 Luna | Require an explicit different ID, such as GPT-6.3 Astra |
+| Anthropic only | Claude Sonnet 5.6 | Claude Haiku 5.5 |
 | Neither | Unavailable | Unavailable |
 
-- Resolve the matcher first. Unless overridden, choose the other chat provider for the judge when both chat providers are available, otherwise use the same provider.
+- Judging defaults to off. Resolve all matchers first. With judging enabled, prefer an available judge outside that list in order of Haiku 5.5, Luna and Sonnet 5.6. If none qualifies, require an explicit different judge. Never implicitly select Astra or Opus.
 - The release configuration must pin concrete chat and classifier model IDs after smoke tests with the installed SDK. Test each chat provider with its key alone. Verify the [decision model IDs](04-classifier.md#request) with each provider separately. Record the resolved IDs in the run. Until those defaults are verified, identify them as pending in setup instructions. When judging is enabled, only chat judging is supported. Reject legacy `JUDGE_MODE` values other than `llm`.
 - For the implicit plan without an authenticated chat provider and with valid auto or off settings, keep rule decisions. Every ticket still requiring tier 3 becomes `failed` with an action explaining API and local login options. An audit that lacks a model reports an audit error.
 
@@ -118,11 +118,11 @@ Apply the [data handling policy](../ARCHITECTURE.md#data-handling) to both comma
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Completed, including deferrals, partial ticket failures or an empty resolve batch |
-| 1 | Unexpected error, write failure, all tickets in a nonempty run failed, or no qualifying tuning result |
+| 0 | Completed with no failed resolve rows, including deferrals, abstentions or an empty batch. Evaluation can score partial failures |
+| 1 | Unexpected error, write failure, any failed resolve row, an entirely failed nonempty evaluation run, or no qualifying tuning result |
 | 2 | Invalid invocation, configuration, file-level input, requested evaluation set or unusable KB |
 
-A completed batch writes its results even if every ticket failed. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
+Resolve writes all rows and measurements before returning 1 for any `failed` row, even when other tickets succeeded. Check the current run's publication before consuming files after a write error. Evaluation counts processing failures against accuracy and still saves the report. For multiple sets or comparison arms, report each separately and return 1 if any nonempty run failed entirely. Report diagnostics to stderr.
 
 ## Live model checks
 
@@ -143,7 +143,7 @@ Keep subscription-only models and pacing in [local diagnostics](../SUBSCRIPTION_
 
 - Inspect the low effort field and native schema for all ten API requests and the corresponding local CLI arguments. Test mixed credentials, login failures, unexpected model IDs and absence of billing fallback.
 
-- Check model precedence for both commands and direct inference. Test one-provider and cross-provider pairs, identical roles, disabled roles, hidden environment overrides, invalid IDs, unsupported structured output and a missing key in the last matrix entry. Invalid plans make no calls.
+- Check model precedence for both commands and direct inference. Test one-provider and cross-provider pairs, rejection of identical roles, disabled roles, hidden environment overrides, invalid IDs, unsupported structured output and a missing key in the last matrix entry. Invalid plans make no calls.
 - Check the default and all judge policies for resolve, eval and programmatic inference. Test a mixed plan, omitted tier 3, incompatible comparison flags and a stale judge model override with judging off. Assert no judge initialization or calls with `off`.
 - Exercise all seven plans on both commands and the single-ticket workflow. Assert exact stage order, short-circuiting, absence of skipped model calls, no inherited votes, and identical decisions for the same mocked responses. Reject empty, repeated, descending, unknown and conflicting tier selections. Test TypeSafe alone in explicit classifier-only mode and no credentials in rules-only mode.
 

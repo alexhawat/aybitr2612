@@ -81,7 +81,7 @@ Turn a finished trail into a result, and a batch of results into a file.
 | D4 | Summary | Rule or classifier: the article title, then a dash and up to 200 characters of the first non-blank line of the inner error, falling back to the description. Matcher: its summary when its answer stands; the selected title after a judge acceptance; "No candidate explained this ticket." after a rejection. |
 | D5 | Nearest | Only on a `no_match` with an explicit rejection: the first rejected ID in verified order, its title and the judge reason. Never from a dropped quote or a timed-out check. Its steps are not copied. |
 | D6 | Failure text | `error` holds a sanitised cause: no keys, headers, prompts or raw responses. `sanitize` is one function with its own tests, including a planted secret. |
-| D7 | File write | Build the whole file in memory, write to a temporary file in the same folder, then rename. A crash leaves no partial file. The output path may not be an input path. |
+| D7 | File write | Updated in [PR #58](https://github.com/alexhawat/aybitr2612/pull/58). Validate and stage both files, tag them with a shared generation ID and publish by individual renames with rollback. See [06](../docs/specs/06-render-and-output.md#measurements-and-audit) for recovery. Neither output may overwrite an input. |
 | D8 | Measurements | W0 reads spec 06 §Measurements and audit and records the exact field list. Unknown costs stay unknown; they are never guessed. |
 
 ## Out of scope
@@ -195,7 +195,7 @@ Serial within. Runs in parallel with 0010, 0020, 0030 and 0040; it needs only th
 ## Success criteria
 
 - [x] Five statuses render as specified
-- [x] Results are written atomically in input order
+- [x] Results retain input order. Each file is replaced atomically and paired by generation ID.
 - [x] Measurements are recorded without guessing costs
 - [x] WV `pass`; PR open
 

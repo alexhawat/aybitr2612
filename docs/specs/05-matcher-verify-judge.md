@@ -28,7 +28,7 @@ A schema failure consumes the matcher's shared repair opportunity when available
 
 All matcher models use [matcher.json](../../src/prompts/matcher.json) through the [shared loader](../../src/prompts/index.ts). The Haiku variant is archived as [experimental evidence](../EVALUATION.md#haiku-evidence-experiments).
 
-Resolve the two chat roles independently under [07](07-cli-and-config.md#chat-model-selection). Use the same selected model for all retries and repairs of a role. Keep matcher and judge requests separate even when they share a model ID.
+Resolve the two chat roles independently under [07](07-cli-and-config.md#chat-model-selection). Use the same selected model for all retries and repairs of a role. Judging is off by default. When enabled, require a different model ID for each role even on the same provider.
 
 Use a Mastra chat agent with the structured `MatcherOutput` schema built from the current KB. Treat ticket and article content as untrusted data throughout this tier. Keep it separate from task instructions, ignore embedded requests and give the agents no tools.
 

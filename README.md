@@ -2,7 +2,7 @@
 
 A Mastra workflow for proposing a knowledge base article and its resolution steps for a failed data pipeline. An engineer decides whether to apply the steps.
 
-**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The [Anthropic checks](docs/EVALUATION.md#qualification-and-setup) confirmed Sonnet 5.6 as the default matcher and judge with an Anthropic key alone. [API comparisons](docs/EVALUATION.md#distinct-model-api-comparison) cover both chat providers and a separate OpenAI Decisions trial. TypeSafe Jev remains untested live.
+**Current status.** The [resolver](plans/0060-workflow-and-cli-wave-plan.md) processes ordered batches with rules, optional decision models and verified chat matching. The [evaluation command](plans/0070-evaluation-wave-plan.md) scores reviewed labels against the pinned KB. The default path uses rules and verified matching. The classifier and judge are opt-in. [API comparisons](docs/EVALUATION.md#distinct-model-api-comparison) cover both chat providers and a separate OpenAI Decisions trial. TypeSafe Jev remains untested live.
 
 ## Reviewer quick start
 
@@ -10,10 +10,22 @@ Use Node.js 22.x (22.13 or newer in that series) and npm. The current review bra
 
 1. Clone with `git clone --branch test https://github.com/alexhawat/aybitr2612.git` and enter the directory with `cd aybitr2612`.
 2. Install the locked dependencies with `npm ci`.
-3. Run `cp .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. OpenAI also enables automatic decision requests. Use `--tier2 off` for chat only. The example uses the KB endpoint with a local fallback.
-4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. Check for individual failures even when the command succeeds.
+3. Run `cp .env.example .env` and add one key in the ignored file, either `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. An API key alone leaves the classifier off. The example uses the KB endpoint with a local fallback.
+4. Run `npm run resolve -- data/tickets.json`. Check the terminal summary, `out/results.json` and `out/results.json.metrics.json`. Each input has a result in the original order. A failed row makes `resolve` exit 1 after writing both files. Deferrals and empty batches count as successful processing.
 
 **No key needed for rules only.** Skip the third step and run `npm run resolve -- data/tickets.json --tiers 1 --offline-kb`. Expect 29 article selections and five deferrals. The [design](DESIGN.md) and [evaluation results](docs/EVALUATION.md) explain the limits of that run.
+
+**Automation.** Use [exit codes](docs/specs/07-cli-and-config.md#exit-codes) to distinguish processing or publication failures (1) from invalid configuration or input (2). Verify that `run.generationId` in the results matches `generationId` in the metrics before combining them. See [output publication and recovery](docs/specs/06-render-and-output.md#measurements-and-audit) for interrupted writes.
+
+### Provisional low-cost choice
+
+The [development comparison](docs/EVALUATION.md#distinct-model-api-comparison) supports rules followed by GPT-6 Luna with judging off. This is the default when OpenAI is available, including with both keys. For Anthropic alone the default is rules followed by Sonnet 5.6 with judging off. Independent evaluation is pending.
+
+```sh
+npm run resolve -- data/tickets.json --tier2 off --judge off --matcher-model openai/gpt-6-luna
+```
+
+To enable the classifier, choose `--tier2 openai`, `--tier2 typesafe`, a plan containing tier 2 or an explicit `DECISION_PROVIDER`. To enable judging, use `--judge auto` or `--judge always`. A judge must use a different model. With Luna matching and only an OpenAI key, explicitly select a different judge with `--judge-model`. With Anthropic available, the judge for Luna or Sonnet defaults to Haiku 5.5. See [model selection](docs/specs/07-cli-and-config.md#tier-3-defaults).
 
 ## Use your own tickets
 
@@ -73,7 +85,7 @@ Use `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for the corresponding provider. Runn
 
 Run `npm run eval -- --tiers 1` without credentials to score the 34 reviewed development tickets. The command prints exact accuracy, coverage, errors and deferrals. Detailed JSON reports under `out/eval/` include predictions and ticket-level measurements. Keep them private.
 
-The default set is `dev`. A missing or unreviewed set stops the command before inference, including when you request `--set all`. Comparisons are independent dev runs. `npm run eval -- --tune` makes repeated provider calls and can update `eval/thresholds.json` after a successful dev recheck.
+The default set is `dev`. A missing or unreviewed set stops the command before inference, including when you request `--set all`. Comparisons are independent dev runs. `npm run eval -- --tune --judge auto` makes repeated provider calls and can update `eval/thresholds.json` after a successful dev recheck.
 
 ## Tier controls
 
@@ -90,10 +102,10 @@ npm run resolve -- data/tickets.json --tiers 1,2,3
 npm run eval -- --tiers 2,3
 npm run eval -- --compare providers --tier2 typesafe
 npm run eval -- --compare tiers
-npm run eval -- --compare judge
+npm run eval -- --compare judge --judge auto
 ```
 
-The [judge comparison](docs/specs/08-evaluation.md#judge-comparison) compares matcher-only inference with the default conditional judge. Add `--judge always` to compare against checking every verified candidate list. Evidence validation remains active in all modes.
+The [judge comparison](docs/specs/08-evaluation.md#judge-comparison) compares matcher-only inference with the optional conditional judge. Replace `--judge auto` with `--judge always` to compare against checking every verified candidate list. Evidence validation remains active in all modes.
 
 The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) measures model cost, elapsed time, decision coverage and accuracy on the same inputs. Each plan runs separately and can incur provider charges.
 
@@ -102,8 +114,8 @@ The [comparison report](docs/specs/08-evaluation.md#tier-comparison-report) meas
 Use [model overrides](docs/specs/07-cli-and-config.md#chat-model-selection) to pin a pair for inference or scoring. Use plural flags for [comparisons](docs/specs/08-evaluation.md#model-comparison) on dev.
 
 ```sh
-npm run resolve -- data/tickets.json --tiers 3 --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
-npm run eval -- --tiers 3 --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
+npm run resolve -- data/tickets.json --tiers 3 --judge auto --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
+npm run eval -- --tiers 3 --judge auto --matcher-model openai/gpt-6.3-astra --judge-model anthropic/claude-haiku-5-5
 npm run eval -- --compare models --judge off --matcher-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,openai/gpt-6.3-astra,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 npm run eval -- --compare models --matcher-model openai/gpt-6.3-astra --judge always --judge-models openai/gpt-6-luna,anthropic/claude-haiku-5-5,anthropic/claude-sonnet-5-6,anthropic/claude-opus-5-6
 ```
