@@ -17,6 +17,9 @@ const pricingSchema = z
         input: amount,
         output: amount,
         cachedInput: amount.optional(),
+        cacheWrite: amount.optional(),
+        /** Largest request these rates cover. Providers charge more for longer prompts. */
+        maxInputTokens: count.optional(),
       }),
     ),
   })
@@ -29,9 +32,11 @@ const usageSchema = z
     inputTokens: count.nullable(),
     outputTokens: count.nullable(),
     cachedInputTokens: count.default(0),
+    /** Input tokens billed at the cache-write rate. Absent when the provider reports none. */
+    cacheWriteTokens: count.optional(),
     costUsd: amount.nullish(),
   })
-  .refine((u) => u.inputTokens === null || u.cachedInputTokens <= u.inputTokens);
+  .refine((u) => u.inputTokens === null || u.cachedInputTokens + (u.cacheWriteTokens ?? 0) <= u.inputTokens);
 export type AttemptUsage = z.input<typeof usageSchema>;
 
 const stage = z.enum(['classifier', 'matcher', 'judge']);
@@ -52,15 +57,27 @@ function sum(values: (number | null)[]) {
   return values.reduce<number | null>((a, b) => (a === null || b === null ? null : a + b), 0);
 }
 
+/** Cached and cache-write tokens are part of the input total. Null means a needed rate is missing. */
+function inputCost(total: number, u: z.output<typeof usageSchema>, rate: Pricing['rates'][number]) {
+  const { cachedInputTokens: cached, cacheWriteTokens: written = 0 } = u;
+  if ((cached && rate.cachedInput === undefined) || (written && rate.cacheWrite === undefined)) return null;
+  return (
+    (total - cached - written) * rate.input +
+    cached * (rate.cachedInput ?? 0) +
+    written * (rate.cacheWrite ?? 0)
+  );
+}
+
 function price(request: CallRequest, u: z.output<typeof usageSchema>, pricing?: Pricing) {
   if (u.costUsd != null) return { ...u, source: 'reported' as const, costUsd: u.costUsd };
   const rate = pricing?.rates.find((r) => r.provider === request.provider && r.modelId === request.modelId);
   const unknown = { ...u, source: 'unknown' as const, costUsd: null };
   if (request.auth === 'subscription' || !rate || u.inputTokens === null || u.outputTokens === null)
     return unknown;
-  if (u.cachedInputTokens && rate.cachedInput === undefined) return unknown;
-  const input =
-    (u.inputTokens - u.cachedInputTokens) * rate.input + u.cachedInputTokens * (rate.cachedInput ?? 0);
+  // Decision models report no cache split, so a list price would be a guess.
+  if (request.stage === 'classifier' || u.inputTokens > (rate.maxInputTokens ?? Infinity)) return unknown;
+  const input = inputCost(u.inputTokens, u, rate);
+  if (input === null) return unknown;
   return { ...u, source: 'rate' as const, costUsd: (input + rate.output * u.outputTokens) / 1_000_000 };
 }
 

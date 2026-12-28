@@ -3,6 +3,7 @@ import { relative } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { pastedTicket } from '../lib/pasted-ticket.js';
 import { ConfigError, parseResolveArgs } from '../lib/config.js';
+import { API_PRICES } from '../lib/prices.js';
 import { formatSummaryTable, writeResults } from '../lib/results.js';
 import { terminalText } from '../lib/ticket-details.js';
 import { InputError } from '../lib/tickets.js';
@@ -13,11 +14,10 @@ async function main(argv: string[]) {
   const rows = config.ticketsFile === '-' ? [pastedTicket(await text(process.stdin))] : undefined;
   await preflightSubscriptions(config);
   const { resolveTickets } = await import('../mastra/workflows/resolve-tickets.js');
-  const { output, metrics } = await resolveTickets(
-    config.ticketsFile,
-    config,
-    rows ? { loadTickets: async () => rows } : {},
-  );
+  const { output, metrics } = await resolveTickets(config.ticketsFile, config, {
+    pricing: API_PRICES,
+    ...(rows && { loadTickets: async () => rows }),
+  });
   try {
     await writeResults(config.out, output, metrics);
   } catch {
