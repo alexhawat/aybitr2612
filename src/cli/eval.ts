@@ -9,6 +9,7 @@ import { assertFrozenConfig } from '../lib/eval/freeze.js';
 import { metricTable, type RunArm } from '../lib/eval/report.js';
 import { compare, comparisonArms } from '../lib/eval/compare.js';
 import { tune } from '../lib/eval/tune.js';
+import { API_PRICES } from '../lib/prices.js';
 import { score } from '../lib/scoring.js';
 import { formatSummaryTable } from '../lib/results.js';
 import { InputError } from '../lib/tickets.js';
@@ -22,6 +23,7 @@ function runner({ rows, kb, ticketsFile, labels }: Dataset): RunArm {
   return async (config, settings) => {
     const answers = new Map<string, string>();
     const target = createResolver({
+      pricing: API_PRICES,
       onFirstAnswer: (id, answer) => answers.set(id, answer),
       ...settings,
       loadTickets: async () => rows,

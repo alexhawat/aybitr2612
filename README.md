@@ -200,7 +200,7 @@ Set `OPENAI_API_KEY` in `.env`. The copy command preserves an existing file. Wit
 npm run resolve -- out/tickets.json --tiers 1,3 --judge off --offline-kb --out out/new-results.json
 ```
 
-Open `out/new-results.json` for the status, suggested article and resolution steps in input order. The example matches KB-025. Timing and model usage are in `out/new-results.json.metrics.json`. Change `--out` to keep previous batches. If the status is `needs_child_error`, retrieve the underlying child error before applying a fix.
+Open `out/new-results.json` for the status, suggested article and resolution steps in input order. The example matches KB-025. Timing, model usage and cost are in `out/new-results.json.metrics.json`. Costs use the dated list prices in [`src/lib/prices.ts`](src/lib/prices.ts) and are estimates, not your bill. Change `--out` to keep previous batches. If the status is `needs_child_error`, retrieve the underlying child error before applying a fix.
 
 For a **fully offline** run without an API key, change `--tiers 1,3` to `--tiers 1`. Unresolved tickets return `deferred`. The `--offline-kb` flag alone selects the snapshot and still allows model calls.
 
