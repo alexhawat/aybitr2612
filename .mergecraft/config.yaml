@@ -1,10 +1,8 @@
 # mergeCraft repo config. Under `pull_request_target` this file is read from the
 # default branch, so a pull request cannot change the settings of its own review.
-# Test uses this chain. Main pins the OpenCode Go model in the workflow.
-# Tried in order on test. The second runs only when the first has no credential or
-# fails in a retryable way. It needs the OPENCODE_GO_API_KEY repository secret.
+# The workflow pins this model for pull requests into test and main. It needs the
+# OPENCODE_GO_API_KEY repository secret.
 models:
-- anthropic/claude-sonnet-5-5
 - opencode-go/deepseek-v4.1-flash
 
 # The OpenCode Go reviewer uses the workflow credential at slot 9.
@@ -21,7 +19,7 @@ prApproveEnabled: false
 autoMergeEnabled: false
 
 trust:
-  # Codex sandbox override; unused here (Claude Code or OpenCode).
+  # Codex sandbox override; unused here (OpenCode).
   agentSandbox: 'never'
   # The review runs on `pull_request_target`, where mergeCraft treats every run
   # as untrusted unless this is `full`; an untrusted run can only conclude
@@ -35,5 +33,5 @@ trust:
 review:
   coverage:
     # The hosted reviewer records returned ranges through mergecraft_read_diff.
-    # Supplying a diff or opening it with Claude's native Read gives no credit.
+    # Supplying a diff or opening it with the harness's native Read gives no credit.
     onIncomplete: inconclusive

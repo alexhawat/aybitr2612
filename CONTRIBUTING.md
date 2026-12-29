@@ -47,8 +47,8 @@ Pull requests into `test` and `main` trigger mergeCraft automatically when opene
 
 On a pull request, mergeCraft waits for the CI jobs, posts inline comments and a summary, and fails when it would not approve.
 
-- **Into `main`** the workflow pins `opencode-go/deepseek-v4.1-flash` with `OPENCODE_GO_API_KEY`. It withholds the Anthropic key and disables the SDK fallback. Missing credentials fail the run. The main review token target is 3 million including cached context. Test retains the action default of 2 million. Both keep the existing cost and timeout limits.
-- **Into `test`** Claude Sonnet 5.5 runs first. DeepSeek Flash is the backup for a missing Anthropic key or retryable failure. Automatic reviews can also use the optional OpenAI SDK backup on infrastructure failure.
+- **Into `main`** the workflow pins `opencode-go/deepseek-v4.1-flash` with `OPENCODE_GO_API_KEY`. It disables the SDK fallback. Missing credentials fail the run. The main review token target is 3 million including cached context. Test retains the action default of 2 million. Both keep the existing cost and timeout limits.
+- **Into `test`** the workflow pins the same DeepSeek model and key. Automatic reviews can also use the optional OpenAI SDK backup on infrastructure failure.
 - Keep the `opencode-go` provider at `envIndex: 9` in `.mergecraft/config.yaml`. The workflow maps the Go secret to `LLM_PROVIDER_9_API_KEY`.
 - GitHub loads the automatic workflow from `main`. To review the promotion that introduces this workflow, dispatch the reviewed version from `test`.
 - Its settings are in `.mergecraft/config.yaml`, also read from `main`. `trust.selfReview: full` lets a same-repository pull request reach a passing verdict; without it every run ends `neutral`, which blocks. The reviewer cannot push, run commands, approve or merge.
@@ -61,7 +61,7 @@ In **Actions → mergeCraft → Run workflow**, select `main` and enter the PR n
 gh workflow run mergecraft.yml --ref main -f pr_number=123
 ```
 
-Only the owner can dispatch from `main` or `test`. The destination of the open, ready, same-repository PR selects the model. The workflow loads the current head from GitHub and supplies the structured PR event to mergeCraft. The evidence packet and approval check must agree for that run and commit. Missing approval evidence, incomplete coverage or a changed target blocks approval. Re-run against the latest PR number after updates.
+Only the owner can dispatch from `main` or `test`. Both destinations use the same model. The workflow loads the current head from GitHub and supplies the structured PR event to mergeCraft. The evidence packet and approval check must agree for that run and commit. Missing approval evidence, incomplete coverage or a changed target blocks approval. Re-run against the latest PR number after updates.
 
 ## Size and complexity limits
 
