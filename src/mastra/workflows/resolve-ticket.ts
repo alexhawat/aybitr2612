@@ -49,15 +49,18 @@ const usageSchema = z.object({
   inputTokens: count,
   outputTokens: count,
   cachedInputTokens: count,
+  cacheCreationInputTokens: count,
   inputTokenDetails: z.object({ cacheReadTokens: count }).nullish(),
   costUsd: z.number().nonnegative().nullish().catch(null),
 });
+const cacheWrites = (written?: number | null) => (written ? { cacheWriteTokens: written } : {});
 function tokens(usage: unknown): AttemptUsage {
   const u = usageSchema.safeParse(usage).data;
   return {
     inputTokens: u?.inputTokens ?? null,
     outputTokens: u?.outputTokens ?? null,
     cachedInputTokens: u?.inputTokenDetails?.cacheReadTokens ?? u?.cachedInputTokens ?? 0,
+    ...cacheWrites(u?.cacheCreationInputTokens),
     costUsd: u?.costUsd,
   };
 }
