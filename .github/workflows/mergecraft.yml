@@ -11,8 +11,8 @@
 #
 # Missing credentials or an ineligible target fail closed.
 #
-# Test keeps Claude first, then OpenCode Go and the optional OpenAI SDK.
-# Main pins DeepSeek Flash through OpenCode Go. No Anthropic key is passed.
+# Test and main both pin DeepSeek Flash through OpenCode Go. Automatic test
+# reviews can also use the optional OpenAI SDK backup. No Anthropic key is passed.
 #
 # ---------------------------------------------------------------------------
 # Trigger choice: pull_request_target vs pull_request
@@ -261,8 +261,7 @@ jobs:
     env:
       # The read-only target step rejects forks before this job can start.
       HAS_SDK_AUTH: ${{ needs.wait-for-ci.outputs.base == 'test' && github.event_name == 'pull_request_target' && secrets.OPENAI_API_KEY != '' }}
-      HAS_AUTH: ${{ secrets.OPENCODE_GO_API_KEY != '' || (needs.wait-for-ci.outputs.base == 'test' && secrets.ANTHROPIC_API_KEY != '') }}
-      REVIEW_BASE: ${{ needs.wait-for-ci.outputs.base }}
+      HAS_AUTH: ${{ secrets.OPENCODE_GO_API_KEY != '' }}
       # Forward wait-for-ci outputs for action-side SARIF ingest (D9). Dual
       # MERGECRAFT_* / CI_* aliases match dogfood mergecraft.yml for older templates.
       MERGECRAFT_CI_WAIT_STATE: ${{ needs.wait-for-ci.outputs.state }}
@@ -316,15 +315,11 @@ jobs:
         if: env.HAS_AUTH != 'true'
         run: |
           if [ "${HAS_SDK_AUTH}" = "true" ]; then
-            echo "::notice::No Anthropic or OpenCode Go key. Using the OpenAI Agents SDK backup."
+            echo "::notice::No OpenCode Go key. Using the OpenAI Agents SDK backup."
             echo "reviewer=sdk" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          if [ "$REVIEW_BASE" = main ]; then
-            echo "::error::Main reviews require OPENCODE_GO_API_KEY for DeepSeek."
-          else
-            echo "::error::Set ANTHROPIC_API_KEY or OPENCODE_GO_API_KEY for test reviews."
-          fi
+          echo "::error::Reviews require OPENCODE_GO_API_KEY for DeepSeek."
           exit 1
 
       # Composed in a step rather than inline in `with:` so the CI-context clause
@@ -400,9 +395,9 @@ jobs:
           # the only diagnostic is lost. 5 minutes of headroom lets it exit
           # cleanly and report failure instead.
           timeout: 25m
-          # Test retains the repository chain. Main has only the OpenCode Go model.
-          model: ${{ needs.wait-for-ci.outputs.base == 'main' && 'opencode-go/deepseek-v4.1-flash' || 'anthropic/claude-sonnet-5-5' }}
-          model_pin: ${{ needs.wait-for-ci.outputs.base == 'main' && 'enabled' || 'disabled' }}
+          # Run exactly this model on both destinations, whatever the config lists.
+          model: opencode-go/deepseek-v4.1-flash
+          model_pin: enabled
           push: disabled
           shell: disabled
           status_checks: enabled
@@ -431,7 +426,6 @@ jobs:
           # DeepSeek accounts for cached context at every tool turn. Two
           # full promotion reviews hit the default 2M target before completion.
           MERGECRAFT_TOKEN_BUDGET: ${{ needs.wait-for-ci.outputs.base == 'main' && '3000000' || '' }}
-          ANTHROPIC_API_KEY: ${{ needs.wait-for-ci.outputs.base == 'test' && secrets.ANTHROPIC_API_KEY || '' }}
           # Keep the flat credential for legacy detection. The registered
           # OpenCode harness reads slot 9 from .mergecraft/config.yaml.
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
